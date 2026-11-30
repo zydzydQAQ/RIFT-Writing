@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OSDI '27 Paper Quality, Page-Budget, De-AI-fication & Anonymity Linter."""
+"""OSDI '27 Paper Quality, Page-Budget, SSOT, De-AI-fication & Anonymity Linter."""
 
 from __future__ import annotations
 
@@ -7,21 +7,26 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 ROOT = Path("/root/RIFT-Writing")
 MAIN_PDF = ROOT / "main.pdf"
 MAIN_LOG = ROOT / "main.log"
+MAIN_BLG = ROOT / "main.blg"
 BODY_DIR = ROOT / "body"
+GEN_METRICS = ROOT / "generated/generated_metrics.tex"
+HOTCRP_MD = ROOT / "HOTCRP_ABSTRACT.md"
 
 # Banned AI boilerplate + AGENTS.md forbidden vocabulary (case-insensitive whole-word/phrase)
 BANNED_WORDS = [
-    # AI boilerplate idioms
-    r"\bdelve\b", r"\bcrucial\b", r"\bpivotal\b", r"\bvital\b", r"\bparamount\b",
-    r"\bcomprehensive\b", r"\brobust\b", r"\bseamless(?:ly)?\b", r"\bholistic\b",
+    # AI boilerplate idioms + morphological variants
+    r"\bdelve[sd]?\b", r"\bdelving\b", r"\bcrucial(?:ly)?\b", r"\bpivotal\b",
+    r"\bvital(?:ly)?\b", r"\bparamount\b", r"\bcomprehensive(?:ly)?\b",
+    r"\brobust(?:ness|ly)?\b", r"\bseamless(?:ly)?\b", r"\bholistic(?:ally)?\b",
     r"\bleverage[sd]?\b", r"\bleveraging\b", r"\bfoster(?:s|ed|ing)?\b",
-    r"\bunderscore[sd]?\b", r"\bunlock[sd]?\b", r"\bflagship\b",
-    r"\btaken together\b", r"\bin summary\b", r"\bnot only\b.{0,80}\bbut also\b",
+    r"\bunderscore[sd]?\b", r"\bunderscoring\b", r"\bunlock[sd]?\b", r"\bunlocking\b",
+    r"\bflagship\b", r"\btaken together\b", r"\bin summary\b",
+    r"\bnot only\b", r"\blandscape\b",
     r"\bparadigm shift\b", r"\bgame[- ]changer\b", r"\bsynergy\b",
     r"\bmoreover\b", r"\bfurthermore\b", r"\bmeanwhile\b", r"\bconversely\b",
     # Subjective / emotional / filler / absolutist blacklist from AGENTS.md
@@ -43,37 +48,59 @@ CONTRAST_RE = re.compile(
     re.IGNORECASE,
 )
 LEAK_RE = re.compile(r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9", re.IGNORECASE)
+MATH_UNBRACED_COMMA_RE = re.compile(r"\$[^$]*\d,\d{3}[^$]*\$")
+VERT_RULE_RE = re.compile(r"\\begin\{tabular\}\{[^}]*\|[^}]*\}")
 
 
 def strip_comments(tex: str) -> str:
     return "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in tex.splitlines())
 
 
-def lint_tex_files() -> List[str]:
+def load_ssot_macros() -> Dict[str, str]:
+    macros = {"sysname": "RIFT"}
+    if GEN_METRICS.exists():
+        for line in GEN_METRICS.read_text(errors="ignore").splitlines():
+            m = re.match(r"\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}$", line.strip())
+            if m:
+                macros[m.group(1)] = m.group(2).replace("{,}", ",")
+    return macros
+
+
+def expand_abstract_tex(tex: str, macros: Dict[str, str]) -> str:
+    s = strip_comments(tex)
+    for k, v in sorted(macros.items(), key=lambda x: -len(x[0])):
+        s = re.sub(rf"\\{k}(?:\{{\}}|\b)", v, s)
+    s = re.sub(r"\\begin\{abstract\}|\\end\{abstract\}", "", s)
+    s = re.sub(r"\\(?:emph|texttt|textbf)\{([^}]*)\}", r"\1", s)
+    s = s.replace("{,}", ",").replace("~", " ").replace(r"\,", " ")
+    s = s.replace(r"\%", "%").replace(r"\ ", " ").replace(r"\_", "_")
+    s = s.replace(r"\times", "x").replace(r"{\sim}", "~")
+    s = s.replace(r"\mathrm{ms}", "ms").replace(r"\mathrm{W}", "W").replace(r"\mu\mathrm{s}", "us")
+    s = s.replace(r"\sigma", "sigma").replace(r"\theta", "theta").replace("--", "\u2013").replace("$", "")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def lint_tex_and_hotcrp() -> List[str]:
     issues = []
     tex_files = sorted(BODY_DIR.glob("*.tex"))
     for p in tex_files:
         raw = p.read_text(errors="ignore")
         txt = strip_comments(raw)
 
-        # Zero \todo
         if r"\todo" in txt:
             issues.append(f"[TODO] {p.name} contains \\todo")
-
-        # Zero negative \vspace
         if re.search(r"\\vspace\*?\{-", txt):
             issues.append(f"[FORMAT] {p.name} contains negative \\vspace")
-
-        # Zero leaks
+        if VERT_RULE_RE.search(txt):
+            issues.append(f"[TABLE] {p.name} contains vertical rules in tabular")
+        if r"\arraystretch" in txt:
+            issues.append(f"[TABLE] {p.name} overrides \\arraystretch")
         for m in LEAK_RE.finditer(txt):
             issues.append(f"[ANONYMITY] {p.name}: potential leak '{m.group(0)}'")
-
-        # Zero GPU shorthand (8G/16G/64G/128G)
         for m in GPU_SHORTHAND_RE.finditer(txt):
-            # Ignore 100G RoCE if ever matched (pattern excludes 100G anyway)
             issues.append(f"[SHORTHAND] {p.name}: GPU shorthand '{m.group(0)}' (use 'N~GPUs')")
-
-        # Banned AI & blacklist vocabulary
+        for m in MATH_UNBRACED_COMMA_RE.finditer(txt):
+            issues.append(f"[MATH-COMMA] {p.name}: unbraced thousands comma in math mode '{m.group(0)[:50]}'")
         for pat in BANNED_WORDS:
             for m in re.finditer(pat, txt, flags=re.IGNORECASE | re.DOTALL):
                 snippet = m.group(0).replace("\n", " ")[:60]
@@ -82,12 +109,23 @@ def lint_tex_files() -> List[str]:
         # Paragraph contrast transition count <= 2
         paras = re.split(r"\n\s*\n", txt)
         for idx, para in enumerate(paras, 1):
-            # Skip tables/figures/equations/algorithms
             if re.search(r"\\begin\{(?:table|figure|equation|algorithm|itemize|enumerate)", para):
                 continue
             contrasts = CONTRAST_RE.findall(para)
             if len(contrasts) > 2:
                 issues.append(f"[CONTRAST] {p.name} para #{idx}: {len(contrasts)} contrast transitions ({contrasts})")
+
+    # Check HOTCRP_ABSTRACT.md parity and banned words
+    if HOTCRP_MD.exists():
+        h_lines = HOTCRP_MD.read_text(errors="ignore").splitlines()
+        h_body = re.sub(r"\s+", " ", " ".join(l.strip() for l in h_lines[6:] if l.strip())).strip()
+        for pat in BANNED_WORDS:
+            for m in re.finditer(pat, h_body, flags=re.IGNORECASE):
+                issues.append(f"[BANNED-HOTCRP] HOTCRP_ABSTRACT.md matched '{m.group(0)}'")
+        macros = load_ssot_macros()
+        t_body = expand_abstract_tex((BODY_DIR / "00-abstract.tex").read_text(errors="ignore"), macros)
+        if h_body != t_body:
+            issues.append("[HOTCRP-PARITY] HOTCRP_ABSTRACT.md diverges from macro-expanded body/00-abstract.tex")
 
     return issues
 
@@ -96,13 +134,32 @@ def check_pdf_and_log() -> Tuple[List[str], dict]:
     issues = []
     info = {}
     log = MAIN_LOG.read_text(errors="ignore") if MAIN_LOG.exists() else ""
+    blg = MAIN_BLG.read_text(errors="ignore") if MAIN_BLG.exists() else ""
 
-    overfull = re.findall(r"Overfull \\hbox.*", log)
+    overfull_h = re.findall(r"Overfull \\hbox.*", log)
+    overfull_v = re.findall(r"Overfull \\vbox.*", log)
     undef = re.findall(r"(?:Reference|Citation) .* undefined|There were undefined references", log)
-    if overfull:
-        issues.append(f"[LATEX] {len(overfull)} Overfull \\hbox warnings: {overfull[:5]}")
+    href_warn = re.findall(r"Package hyperref Warning:.*", log)
+    bib_warn = re.findall(r"Warning--.*", blg)
+    if overfull_h:
+        issues.append(f"[LATEX] {len(overfull_h)} Overfull \\hbox warnings: {overfull_h[:5]}")
+    if overfull_v:
+        issues.append(f"[LATEX] {len(overfull_v)} Overfull \\vbox warnings: {overfull_v[:5]}")
     if undef:
         issues.append(f"[LATEX] {len(undef)} undefined refs/citations: {undef[:5]}")
+    if href_warn:
+        issues.append(f"[HYPERREF] {len(href_warn)} hyperref warnings: {href_warn[:3]}")
+    if bib_warn:
+        issues.append(f"[BIBTEX] {len(bib_warn)} BibTeX warnings: {bib_warn[:3]}")
+
+    # Check PDF metadata for anonymity
+    pinfo = subprocess.check_output(["pdfinfo", str(MAIN_PDF)], text=True, errors="ignore")
+    for field in ("Author:", "Title:", "Subject:", "Keywords:"):
+        for line in pinfo.splitlines():
+            if line.startswith(field):
+                val = line[len(field):].strip()
+                if val and LEAK_RE.search(val):
+                    issues.append(f"[PDF-META] Leak in {field} {val}")
 
     pdf_txt = subprocess.check_output(["pdftotext", str(MAIN_PDF), "-"], text=True, errors="ignore")
     pages = [p for p in pdf_txt.split("\f") if p.strip()]
@@ -119,19 +176,37 @@ def check_pdf_and_log() -> Tuple[List[str], dict]:
         issues.append("[TODO] Compiled PDF contains 'TODO'")
     for m in LEAK_RE.finditer(pdf_txt):
         issues.append(f"[ANONYMITY-PDF] Compiled PDF contains '{m.group(0)}'")
+    for m in GPU_SHORTHAND_RE.finditer("\n".join(pages[:body_pages])):
+        issues.append(f"[SHORTHAND-PDF] Compiled PDF body contains GPU shorthand '{m.group(0)}'")
 
-    # Estimate per-section start page
+    # Check compiled body text for comma-space artifact inside 4+ digit numbers (e.g., "2, 520")
+    body_txt = "\n".join(pages[:body_pages])
+    for m in re.finditer(r"(?<!,\s)\b\d{1,3},\s+\d{3}\b", body_txt):
+        ctx = body_txt[max(0, m.start() - 18):m.end() + 18].replace("\n", " ")
+        # Skip genuine numeric lists like "16, 32, 64, 128"
+        if re.search(r"\b\d+,\s+\d+,\s+\d+", ctx):
+            continue
+        issues.append(f"[COMMA-SPACE-PDF] '{m.group(0)}' in '...{ctx}...'")
+
+    # Extract exact section page starts from main.aux labels
+    sec_keys = [
+        ("sec:intro", "Introduction"), ("sec:bg", "Background"), ("sec:mot", "Motivation"),
+        ("sec:design", "Design"), ("sec:impl", "Implementation"), ("sec:eval", "Evaluation"),
+        ("sec:disc", "Discussion"), ("sec:related", "Related Work"), ("sec:conc", "Conclusion"),
+    ]
+    aux = (ROOT / "main.aux").read_text(errors="ignore") if (ROOT / "main.aux").exists() else ""
     sec_starts = []
-    for pno, txt in enumerate(pages[:body_pages], 1):
-        for m in re.finditer(r"(?m)^(\d+)\s+([A-Z][A-Za-z &\-]+)$", txt):
-            sec_starts.append((int(m.group(1)), m.group(2).strip(), pno))
+    for key, title in sec_keys:
+        m = re.search(rf"\\newlabel\{{{re.escape(key)}\}}\{{\{{(\d+)\}}\{{(\d+)\}}", aux)
+        if m:
+            sec_starts.append((int(m.group(1)), title, int(m.group(2))))
     info["sections"] = sec_starts
 
     return issues, info
 
 
 def main():
-    issues = lint_tex_files()
+    issues = lint_tex_and_hotcrp()
     pdf_issues, info = check_pdf_and_log()
     issues.extend(pdf_issues)
 
@@ -148,7 +223,7 @@ def main():
             print("  -", it)
         sys.exit(1)
     else:
-        print("\nALL OSDI '27 CHECKS PASSED (0 errors, 0 Overfull hboxes, 0 banned words, <= 12 body pages).")
+        print("\nALL OSDI '27 CHECKS PASSED (0 errors, 0 Overfull, 0 BibTeX/hyperref warnings, 0 banned words, 0 comma-space, HotCRP parity OK, <= 12 body pages).")
 
 
 if __name__ == "__main__":

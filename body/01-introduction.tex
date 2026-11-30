@@ -1,14 +1,15 @@
 \section{Introduction}
 \label{sec:intro}
 
-Interactive chat, code completion, retrieval-augmented generation (RAG), and reasoning agents now share GPU inference clusters under strict per-tenant Time-to-First-Token (TTFT) and Time-Per-Output-Token (TPOT) Service Level Objectives (SLOs)~\cite{grattafiori2024llama3,qwen2024qwen25,qwen2025qwen3,deepseek2024v2,kwon2023vllm,sun2024llumnix,stojkovic2025dynamollm}.
-As inference traffic dominates datacenter fleets, cluster electricity consumption and power delivery headroom have become primary operational costs~\cite{patel2024polca,stojkovic2025dynamollm,ecoserve2026}.
+Interactive chat, code completion, retrieval-augmented generation (RAG), and reasoning agents share GPU clusters under strict per-tenant Time-to-First-Token (TTFT) and Time-Per-Output-Token (TPOT) Service Level Objectives (SLOs)~\cite{grattafiori2024llama3,qwen2024qwen25,qwen2025qwen3,deepseek2024v2,kwon2023vllm,sun2024llumnix,stojkovic2025dynamollm}.
+As inference workloads dominate datacenter fleets, cluster electricity draw and power headroom have become primary operational costs~\cite{patel2024polca,stojkovic2025dynamollm,ecoserve2026}.
 The core systems challenge is minimizing energy per SLO-compliant output token without degrading tail latency or generation quality.
 
-Existing serving systems commit a cluster to one static execution paradigm.
-Co-located chunked-prefill engines such as vLLM~\cite{kwon2023vllm} and Sarathi-Serve~\cite{agrawal2024sarathi} interleave prefill chunks and decode steps on every GPU to share KV capacity and avoid cross-GPU transfers.
-Applying Dynamic Voltage and Frequency Scaling (DVFS)~\cite{patel2024polca,stojkovic2025dynamollm} to co-located GPUs exposes a hardware conflict we term the \emph{clock-coupling tax} (Figure~\ref{fig:intro_paradigm}(a)): compute-bound prefill reaches its energy optimum near $2,100\,\mathrm{MHz}$, whereas memory-bandwidth-bound decode cuts power by $\MotLlamaDcPowDrop\%$ at $1,200\,\mathrm{MHz}$ for only $\MotLlamaDcLatUp\%$ higher step latency.
-Forcing both phases onto one SM clock either over-clocks decode or stalls prefill and co-running decodes, imposing up to $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat and $\TaxQwenThirtyFourK\,\mathrm{J}$ on Qwen3-30B-A3B-FP8 at $4,096$ cold prompt tokens (\S\ref{sec:mot_coupling}).
+Existing serving engines commit a cluster to one static execution paradigm.
+Co-located chunked-prefill systems such as vLLM~\cite{kwon2023vllm} and Sarathi-Serve~\cite{agrawal2024sarathi} interleave prefill chunks and decode steps on every GPU to share KV capacity and avoid cross-GPU transfers.
+Applying Dynamic Voltage and Frequency Scaling (DVFS)~\cite{patel2024polca,stojkovic2025dynamollm} to co-located GPUs exposes a hardware conflict we call the \emph{clock-coupling tax} (Figure~\ref{fig:intro_paradigm}(a)).
+Compute-bound prefill reaches its energy optimum near $\MotLlamaPfOptFreq\,\mathrm{MHz}$, whereas memory-bandwidth-bound decode cuts power by $\MotLlamaDcPowDrop\%$ at $1{,}200\,\mathrm{MHz}$ for only $\MotLlamaDcLatUp\%$ higher step latency.
+Forcing both phases onto one SM clock either over-clocks decode or stalls co-running decodes, adding up to $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat and $\TaxQwenThirtyFourK\,\mathrm{J}$ on Qwen3-30B-A3B-FP8 at $4{,}096$ cold prompt tokens (\S\ref{sec:mot_coupling}).
 
 \begin{figure}[t]
   \centering
@@ -17,36 +18,38 @@ Forcing both phases onto one SM clock either over-clocks decode or stalls prefil
   \label{fig:intro_paradigm}
 \end{figure}
 
-Prefill-decode (PD) disaggregation engines such as DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, Mooncake~\cite{qin2025mooncake}, and GreenLLM~\cite{greenllm2025} split phases onto separate pools so each pool picks an independent clock (Figure~\ref{fig:intro_paradigm}(b)).
-Hardware profiling across four dense and Mixture-of-Experts (MoE) models over nine L20 clock tiers ($600$--$2,520\,\mathrm{MHz}$) reveals two structural blind spots in unconditional disaggregation (\S\ref{sec:mot_crossover}).
-Short prompts and short generations fail to amortize cross-GPU KV transfer overhead: on Llama-3.1-8B-Instruct at $(L = 64, K = 32)$, pure PD consumes $\MotLlamaShortPd\,\mathrm{J}$ versus $\MotLlamaShortM\,\mathrm{J}$ for Mixed ($+\MotLlamaShortPenaltyPct\%$).
-Automatic Prefix Caching (APC)~\cite{zheng2024sglang,qin2025mooncake} widens this blind spot because prefix hits shrink prefill compute to the uncached suffix $L_u \ll L$, while stateless \texttt{P}$\to$\texttt{D} handoffs still ship all $L$ KV blocks.
-Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverQwenThirtyColdPd/32$ to $\XoverQwenThirtyWarmPd/32$ grid cells on Qwen3-30B-A3B-FP8 and from $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ on Llama-3.1-8B-Instruct; even over a $900\,\mathrm{GB/s}$ NVLink~4 link at $50\%$ APC, Mixed still wins $\ExpOneBNvlNineMQwenThirty/32$--$\ExpOneBNvlNineMLlama/32$ cells across all four models.
-Rigid PD silos also collapse under shifting prompt-to-output ratios: on the warm-prefix Mooncake tool-agent trace, pure disaggregated DVFS passes only $\DesMoonFuDgPass$ runs and GreenLLM passes $\DesMoonGrnPass$.
+Prefill-decode (PD) disaggregation engines such as DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, Mooncake~\cite{qin2025mooncake}, and GreenLLM~\cite{greenllm2025} split phases across dedicated pools so each picks an independent clock (Figure~\ref{fig:intro_paradigm}(b)).
+Hardware profiling across four dense and Mixture-of-Experts (MoE) models over nine L20 clock tiers ($600$--$2{,}520\,\mathrm{MHz}$) exposes two blind spots in unconditional disaggregation (\S\ref{sec:mot_crossover}).
+Short prompts fail to amortize cross-GPU KV transfers: on Llama-3.1-8B-Instruct at $(L = 64, K = 32)$, pure PD burns $\MotLlamaShortPd\,\mathrm{J}$ versus $\MotLlamaShortM\,\mathrm{J}$ for Mixed ($+\MotLlamaShortPenaltyPct\%$).
+Automatic Prefix Caching (APC)~\cite{zheng2024sglang,qin2025mooncake} widens this gap because prefix hits shrink prefill compute to the uncached suffix $L_u \ll L$, while stateless \texttt{P}$\to$\texttt{D} handoffs still ship all $L$ KV blocks.
+Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverQwenThirtyColdPd/32$ to $\XoverQwenThirtyWarmPd/32$ cells on Qwen3-30B-A3B-FP8 and from $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ on Llama-3.1-8B-Instruct.
+Even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNvlNineMQwenThirty/32$--$\ExpOneBNvlNineMLlama/32$ cells across all four models.
+Rigid PD silos also collapse under shifting prompt-to-output ratios: on warm-prefix Mooncake tool-agent traffic, pure disaggregated DVFS passes only $\DesMoonFuDgPass$ runs and GreenLLM passes $\DesMoonGrnPass$.
 
-Production traffic introduces two additional operational challenges (\S\ref{sec:mot_tenant}).
-Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2,520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas locking floor clocks with weights resident cuts draw by $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with ${\sim}150\,\mathrm{ms}$ wake latency.
-Separately, dynamic topology switches and reactive frequency controllers that share the planner's latency threshold oscillate between down-clocking, emergency boosts, and premature paradigm flips.
+Production traffic introduces two additional operational hazards (\S\ref{sec:mot_tenant}).
+Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking cuts draw by $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with ${\sim}150\,\mathrm{ms}$ wake latency.
+Separately, dynamic topology switches and reactive frequency controllers that share one latency threshold oscillate between down-clocking, emergency boosts, and premature paradigm flips.
 
 We present \textbf{\sysname{}}, a request-adaptive GPU control and selective disaggregation system (Figure~\ref{fig:intro_paradigm}(c)).
 All workers run homogeneous vLLM~V1 servers capable of sub-second role transitions across Prefill (\texttt{P}), Decode (\texttt{D}), Mixed (\texttt{M}), and VRAM-resident parked (\texttt{L1}) states.
 A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clock tiers, and an \emph{arrival-realizable} 2D/APC selective disaggregation (SeDG) gate over uncached suffix length and prefix reuse ratio---requiring no output-length oracle at admission.
-A C++ \texttt{PlanSupervisor} enforces three stability gates (PCIe fabric ceiling, live KV/batch escape with symmetric anti-ping-pong vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
+A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, live KV/batch escape with symmetric anti-ping-pong vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
 
 Below the slow loop, a microsecond \texttt{OnlineScheduler} tracks 16-token prefix blocks, scores live-batch delta energy alongside quadratic KV anti-herding, and isolates tight-TTFT short requests onto \texttt{M} in Hybrid mode.
 At 1\,Hz, per-instance slack DVFS trims calm GPU clocks via NVML upper caps, while a margin-separated \texttt{BudgetAwareShield} ($\sigma = 0.80 < \theta = 0.90$) triggers pool-targeted boosts, one-tick urgent L1 wakes, and symmetric pool rescues.
-In the data plane, our vLLM~0.10.1.1~(V1) co-design provides owner-thread generation-fenced RPCs, conflict-free boot NCCL warmup, true-async KV loading, and Decode-APC transfer skipping.
+In the data plane, our vLLM~0.10.1.1~(V1) co-design adds owner-thread generation-fenced RPCs, conflict-free boot NCCL warmup, true-async KV loading, and Decode-APC transfer skipping.
 
-We evaluate \sysname{} on an $8\times$ NVIDIA L20 cluster and calibrated 2--128~GPU simulations across dense GQA, MLA MoE, and FP8 MoE models (\S\ref{sec:eval}).
+We evaluate \sysname{} on an $8\times$ NVIDIA L20 server and calibrated 2--128~GPU simulations across dense GQA, MLA MoE, and FP8 MoE models (\S\ref{sec:eval}).
 On the finalized 3-point live hardware gate, \sysname{} passes $\GateRiftPass$ regimes and cuts GPU energy by $\GateRiftGpuGeo\%$ GeoMean (up to $\GateAzureGpuSav\%$, zero live NCCL initializations).
-Across the $\LiveStageOneCurves/15$ completed live Stage-1 rate-scale curves ($\LiveStageOneCells$ cells), \sysname{} matches vLLM's exact $\LiveRiftPass$ SLO coverage while cutting GPU energy by $\LiveRiftGpuSav\%$ and uncontaminated whole-server RAPL energy by $\LiveRiftWsSav\%$ (vs.\ GreenLLM falling to $\LiveGrnPass$).
-Across $\DesSweepTotalRuns$ 5-seed sweep runs, \sysname{} reaches $\DesRiftPassPct\%$ SLO coverage and $\DesRiftIsoSav\%$ Iso-SLO GeoMean saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ over NoDG+DVFS; $+\DesRiftOverFuDgPassPp\,\mathrm{pp}$ higher coverage than FuDG+DVFS), sustains $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ savings across 16--128~GPUs, and solves 8-GPU / 64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ / $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$.
-We also document three mechanisms built, measured, and disabled by default---temporal windowing, L2 \texttt{CuMem} TP scaling, and dynamic Mixed chunk co-control (\S\ref{sec:disc}).
+Across the $\LiveStageOneCurves/15$ completed live Stage-1 curves ($\LiveStageOneCells$ cells), \sysname{} matches vLLM's exact $\LiveRiftPass$ SLO coverage while cutting GPU energy by $\LiveRiftGpuSav\%$ and clean whole-server RAPL energy by $\LiveRiftWsSav\%$ (vs.\ GreenLLM falling to $\LiveGrnPass$).
+Across $\DesSweepTotalRuns$ 5-seed sweep runs, \sysname{} achieves $\DesRiftPassPct\%$ SLO coverage and $\DesRiftIsoSav\%$ Iso-SLO GeoMean saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ over NoDG+DVFS; $+\DesRiftOverFuDgPassPp\,\mathrm{pp}$ higher coverage than FuDG+DVFS).
+It sustains $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ savings across 16--128~GPUs while solving 8-GPU and 64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ and $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$.
+We also report three mechanisms built, evaluated, and disabled by default---temporal windowing, L2 \texttt{CuMem} TP scaling, and dynamic Mixed chunk co-control (\S\ref{sec:disc}).
 
 We make four contributions:
 \begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
   \item \textbf{Clock-Coupling and Crossover Study (\S\ref{sec:mot}):} Nine-tier L20 profiling across four dense and MoE models quantifies the clock-coupling tax, the APC full-$L$ handoff penalty, and crossover persistence up to $900\,\mathrm{GB/s}$ NVLink~4.
   \item \textbf{Adaptive Planning and 3-Gate Supervision (\S\ref{sec:design}):} An exact C++17 \texttt{PoolPlanner} with arrival-realizable 2D/APC SeDG gating and a 3-gate \texttt{PlanSupervisor} spanning Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
   \item \textbf{Fast Routing, Slack DVFS, and Deadband Shield (\S\ref{sec:design}):} A microsecond \texttt{OnlineScheduler}, 4-multiplier calibrator, right-censored output estimator, per-instance slack DVFS, L1 parking, and 1\,Hz \texttt{BudgetAwareShield}.
-  \item \textbf{vLLM~V1 Co-Design and Evaluation (\S\ref{sec:impl}--\S\ref{sec:disc}):} True-async P2P loading and boot-time mesh warmup evaluated across live 8$\times$L20 hardware, 5-seed sweeps, 16--128~GPU scale-out, and three negative findings.
+  \item \textbf{vLLM~V1 Co-Design and Evaluation (\S\ref{sec:impl}--\S\ref{sec:disc}):} True-async P2P loading and boot-time mesh warmup evaluated across live $8\times$L20 hardware, 5-seed sweeps, 16--128~GPU scale-out, and three empirical negative findings.
 \end{itemize}

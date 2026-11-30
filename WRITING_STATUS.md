@@ -1,6 +1,6 @@
 # RIFT OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
-- **Last SSOT Sync**: `2026-11-30 22:35 UTC`
+- **Last SSOT Sync**: `2026-11-30 22:55 UTC`
 - **Tracked Codebase (`/root/RIFT` HEAD)**: `ee1c97f` (`39` core runtime files, `30,684` raw / `28,666` non-blank LOC)
 - **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
 - **Scientific Integrity Guards Active**:

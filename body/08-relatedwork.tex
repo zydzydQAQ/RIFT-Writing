@@ -3,14 +3,17 @@
 
 \paragraph{Continuous Batching and Multi-Tenant LLM Serving.}
 Orca~\cite{yu2022orca} introduced iteration-level continuous batching, and vLLM~\cite{kwon2023vllm} eliminated KV fragmentation with PagedAttention.
-Sarathi-Serve~\cite{agrawal2024sarathi} adds chunked prefill to curb decode stalls on co-located GPUs, SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse, AlpaServe~\cite{li2023alpaserve} multiplexes multi-model placements, and Llumnix~\cite{sun2024llumnix} migrates live requests across replicas to reduce tail queueing.
-These systems operate at fixed maximum GPU clocks and leave the clock-coupling energy tax unaddressed.
+Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill slices to curb decode stalls on co-located GPUs, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
+AlpaServe~\cite{li2023alpaserve} multiplexes multi-model placements, while Llumnix~\cite{sun2024llumnix} migrates live requests across replicas to reduce tail queueing.
+These engines run at fixed maximum SM clocks and leave both the clock-coupling tax and active-idle power floor unaddressed.
 
 \paragraph{Prefill-Decode Disaggregation and Orchestration.}
-DistServe~\cite{zhong2024distserve} and Splitwise~\cite{patel2024splitwise} separate prefill and decode onto dedicated pools to eliminate phase interference, while Mooncake~\cite{qin2025mooncake} centers cluster scheduling around a distributed KV cache pool.
-EcoServe~\cite{ecoserve2026} reduces cross-instance orchestration overhead on commodity GPU clusters via data-reduced transfers and rolling pool adjustments.
-Unlike \sysname{}, unconditional disaggregation pays full-$L$ KV handoff penalties on warm-APC and short-prompt traffic, fragments silos across shifting workload mixes, and does not co-optimize selective disaggregation with per-instance GPU DVFS.
+DistServe~\cite{zhong2024distserve} and Splitwise~\cite{patel2024splitwise} place prefill and decode on separate pools to eliminate phase interference, while Mooncake~\cite{qin2025mooncake} centers scheduling around a distributed KV cache pool.
+EcoServe~\cite{ecoserve2026} reduces cross-instance orchestration overhead on commodity clusters via data-reduced transfers and rolling pool adjustments.
+Unlike \sysname{}, unconditional disaggregation pays full-$L$ KV handoff penalties on warm-APC and short-prompt traffic, fragments silos across shifting mixes, and does not co-optimize selective disaggregation with per-instance GPU DVFS.
 
-\paragraph{Energy-Efficient LLM Serving and GPU DVFS.}
-POLCA~\cite{patel2024polca} characterizes cloud LLM power capping, DynamoLLM~\cite{stojkovic2025dynamollm} clusters Mixed GPUs into frequency-scaled pools yet retains clock coupling on long cold prompts, and GreenLLM~\cite{greenllm2025} pairs disaggregated pools with SLO-aware DVFS yet collapses on high-APC and bursty mixes (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
+\paragraph{Energy-Efficient Serving and GPU DVFS.}
+POLCA~\cite{patel2024polca} characterizes datacenter LLM power capping opportunities.
+DynamoLLM~\cite{stojkovic2025dynamollm} clusters Mixed GPUs into frequency-scaled pools yet retains clock coupling on long cold prompts.
+GreenLLM~\cite{greenllm2025} pairs disaggregated pools with SLO-aware DVFS yet collapses on high-APC and bursty workloads (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
 \sysname{} unifies Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies under a 3-gate \texttt{PlanSupervisor}, combining arrival-realizable 2D/APC SeDG, per-instance slack DVFS, L1 parking, and deadband-protected 1\,Hz shielding.

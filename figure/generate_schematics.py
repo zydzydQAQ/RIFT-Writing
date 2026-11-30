@@ -167,7 +167,7 @@ def build_fig1():
     rbox(ax, 0.09, y2 + 0.06, 0.78, 0.42, fc=F_TEAL, ec=C_TEAL, lw=0.85, r=0.03, z=2)
     ax.text(0.48, y2 + 0.37, "2D/APC", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_TEAL, zorder=4)
     ax.text(0.48, y2 + 0.25, "SeDG Gate", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(0.48, y2 + 0.12, "($\\tau$, APC ratio)", ha="center", va="center", fontsize=5.9, color=C_INK, zorder=4)
+    ax.text(0.48, y2 + 0.12, "($\\tau$, $\\gamma_{\\mathrm{apc}}$)", ha="center", va="center", fontsize=5.9, color=C_INK, zorder=4)
 
     arrow(ax, (0.87, y2 + 0.35), (1.04, y2 + 0.39), color=C_RED, lw=0.85, ms=4.8)
     arrow(ax, (0.87, y2 + 0.19), (1.04, y2 + 0.16), color=C_AMBER, lw=0.85, ms=4.8)
@@ -399,7 +399,7 @@ def build_fig5():
     cards = [
         (1.32, 0.27, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",          ""),
         (0.93, 0.27, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",          ""),
-        (0.59, 0.27, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · $c_M$=2048, $f_M$",    ""),
+        (0.59, 0.27, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · $c_M$=2,048, $f_M$",   ""),
         (0.26, 0.27, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (31\u201340 W)",         "VRAM-resident (~150 ms)"),
     ]
     for cy, ch, fc, ec, tc, ls, l1, l2 in cards:
@@ -444,7 +444,7 @@ def build_fig6():
     ax.text(2.78, ay0 + 0.285, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=5.6, color=C_INK, zorder=4)
 
     arrow(ax, (0.58, ay0 + 0.535), (1.17, ay0 + 0.73), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.12)
-    ax.text(0.60, ay0 + 0.76, "Gate 3: 3% hyst.\n15s cd \u00b7 2-streak", ha="center", va="center",
+    ax.text(0.60, ay0 + 0.76, "Gate 3: 3% hyst.\n15 s cd \u00b7 2/3-streak", ha="center", va="center",
             fontsize=5.45, fontweight="bold", color=T_TEAL, linespacing=1.15, zorder=5)
 
     arrow(ax, (2.17, ay0 + 0.73), (2.74, ay0 + 0.535), color=C_BLUE, lw=0.9, style="<|-|>", ms=4.5, rad=-0.12)

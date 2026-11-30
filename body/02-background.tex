@@ -5,13 +5,13 @@
 \label{sec:bg_llm}
 
 Autoregressive LLM inference executes in two phases with opposing hardware bottlenecks~\cite{yu2022orca,kwon2023vllm,dao2024flashattention2} (Figure~\ref{fig:bg_workflow}(a)).
-During \emph{prefill}, the model processes $L$ prompt tokens in parallel via $O(L)$ projections and $O(L^2)$ causal attention~\cite{dao2024flashattention2}, saturating GPU tensor cores (compute-bound) while populating the KV cache and emitting the first token.
+During \emph{prefill}, the model processes $L$ prompt tokens in parallel via $O(L)$ projections and $O(L^2)$ causal attention~\cite{dao2024flashattention2}, saturating tensor cores (compute-bound) while populating the KV cache and emitting the first token.
 During \emph{decode}, the model generates $K$ tokens sequentially over mean context $C = L + K/2$; each step streams full model weights and $B \cdot C$ KV entries for batch $B$, leaving decode memory-bandwidth-bound.
 
-Production model families span wide compute and KV-cache ratios.
+Production model families span wide compute and KV-cache footprints.
 Dense Grouped-Query Attention (GQA) models---Llama-3.1-8B-Instruct~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B-Instruct~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$)---activate all parameters per token.
-Sparse MoE models activate a fraction of experts: DeepSeek-V2-Lite-Chat~\cite{deepseek2024v2} uses Multi-Head Latent Attention (MLA) to compress KV state to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B-Instruct), while Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$ KV cache.
-Tensor parallelism (TP) of degree $g$ partitions an $N$-GPU cluster into $S = N/g$ slots.
+Sparse MoE models activate a fraction of experts: DeepSeek-V2-Lite-Chat~\cite{deepseek2024v2} uses Multi-Head Latent Attention (MLA) to compress KV state to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B-Instruct).
+Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$ KV state, and tensor parallelism (TP) of degree $g$ partitions an $N$-GPU cluster into $S = N/g$ slots.
 
 Multi-turn chat, RAG, and tool agents share long prefixes across requests~\cite{zheng2024sglang,qin2025mooncake}.
 Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token KV blocks in GPU memory; at hit ratio $h$, prefill computes only the uncached suffix $L_u = (1 - h)L$, while decode still attends over full $C = L + K/2$.
@@ -27,16 +27,17 @@ Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-tok
 \label{sec:bg_dvfs}
 
 At cluster arrival rate $r$, serving engines adopt either co-located or disaggregated execution.
-\emph{Mixed} engines~\cite{kwon2023vllm,agrawal2024sarathi} run continuous iteration-level batching~\cite{yu2022orca} with chunked prefill, bounding each step's prefill slice to at most $c_M$ tokens alongside $B$ active decode sequences on the same GPU.
+\emph{Mixed} engines~\cite{kwon2023vllm,agrawal2024sarathi} run continuous iteration-level batching~\cite{yu2022orca} with chunked prefill, bounding each step's prefill slice to at most $c_M$ tokens alongside $B$ active decode sequences on one GPU.
 \emph{PD-disaggregated} engines~\cite{zhong2024distserve,patel2024splitwise,qin2025mooncake} assign prefill and decode to separate GPU pools and ship KV blocks from \texttt{P} to \texttt{D} over PCIe, NVLink, or RDMA.
 
 GPU DVFS~\cite{patel2024polca,stojkovic2025dynamollm} adjusts discrete SM frequency caps $f \in \mathcal{F}$ to trade kernel latency against super-linear dynamic power.
-Let $E_P(L_u, f_P) = P_P\,t_P$ denote prefill energy over $L_u$ uncached tokens at clock $f_P$, $E_D(B, C, f_D) = P_D\,t_D$ denote per-step decode energy at clock $f_D$, and $E_{\mathrm{kv}}(L)$ denote cross-GPU KV transfer energy (zero under local Mixed execution where $f_P = f_D = f_M$).
+Let $E_P(L_u, f_P) = P_P\,t_P$ denote prefill energy over $L_u$ uncached tokens at clock $f_P$, and $E_D(B, C, f_D) = P_D\,t_D$ denote per-step decode energy at clock $f_D$.
+Let $E_{\mathrm{kv}}(L)$ denote cross-GPU KV transfer energy (zero under local Mixed execution where $f_P = f_D = f_M$).
 The amortized active energy per request is:
 \begin{equation}
   E_{\mathrm{req}} = E_P(L_u, f_P) + \frac{K}{B}\,E_D(B, C, f_D) + E_{\mathrm{kv}}(L).
   \label{eq:bg_energy}
 \end{equation}
 Cluster energy sums Eq.~\ref{eq:bg_energy} across all completed requests plus active-idle draw $P_{\mathrm{idle}}$ on unutilized GPUs, standby draw $P_{L1}$ on parked GPUs, and transition energy.
-Under multi-tenant serving~\cite{li2023alpaserve,sun2024llumnix}, each request carries per-tenant latency targets $(T_{\mathrm{ttft}}, T_{\mathrm{tpot}})$ and counts as SLO-compliant only if both TTFT and TPOT fall within target.
+Under multi-tenant serving~\cite{li2023alpaserve,sun2024llumnix}, each request carries per-tenant latency targets $(T_{\mathrm{ttft}}, T_{\mathrm{tpot}})$ and counts as SLO-compliant only when both TTFT and TPOT fall within target.
 Following an \emph{Iso-SLO} discipline, we measure cluster energy per SLO-compliant output token ($\mathrm{J/gT}$) strictly on regimes sustaining $\ge 90.0\%$ request SLO attainment, paired with whole-server CPU, DRAM, and GPU accounting on live hardware.
