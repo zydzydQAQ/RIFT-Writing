@@ -1,0 +1,11 @@
+regime,system,iso_sav,pass
+SLO_Scale,ecoserve,-2.38,2/6
+Burst_CV,ecoserve,0.27,1/8
+SLO_Scale,dynamollm,0.0,0/6
+Burst_CV,dynamollm,16.42,1/8
+SLO_Scale,distserve,16.48,6/6
+Burst_CV,distserve,15.35,8/8
+SLO_Scale,greenllm,29.98,6/6
+Burst_CV,greenllm,28.45,8/8
+SLO_Scale,rift,34.62,6/6
+Burst_CV,rift,29.17,8/8

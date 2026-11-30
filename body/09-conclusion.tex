@@ -1,0 +1,7 @@
+\section{Conclusion}
+\label{sec:conc}
+
+Energy-efficient multi-tenant LLM serving cannot rely on a single static serving paradigm.
+Co-located mixed engines pay a hardware clock-coupling tax on long cold prompts, while unconditional PD disaggregation wastes KV handoff energy on short or warm-prefix traffic and fragments capacity under shifting mixes.
+\sysname{} resolves this tension by unifying Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies inside an exact C++17 branch-and-bound \texttt{PoolPlanner} guarded by a 3-gate \texttt{PlanSupervisor}, an arrival-realizable 2D/APC routing gate, per-instance slack DVFS, ${\sim}150\,\mathrm{ms}$ L1 parking, and a margin-separated 1\,Hz \texttt{BudgetAwareShield} co-designed with vLLM~V1.
+Across dense and MoE models on live $8\times$L20 hardware and calibrated 16--128~GPU clusters, \sysname{} cuts GPU energy by $\GateRiftGpuGeo\%$--$\LiveRiftGpuSav\%$ ($\LiveRiftWsSav\%$ whole-server RAPL) live and $\DesRiftIsoSav\%$--$\ScaleRiftMaxSav\%$ across 5-seed sweeps while avoiding the SLO collapses of static baselines.

@@ -1,0 +1,12 @@
+\section{Discussion and Limitations}
+\label{sec:disc}
+
+\paragraph{Empirical Negative Findings (Disabled by Default).}
+During \sysname{}'s development, we implemented and evaluated three appealing mechanisms that proved neutral or net-negative end-to-end and are therefore disabled in the default configuration:
+\emph{Mixed-Pool Temporal Windowing} (\texttt{ALLOW\_TEMPORAL\_WINDOW=0}), which pauses decode admission for short prefills to run pure-phase bursts, yielded $\NegTwMaxDeltaPct\%$ $\Delta\mathrm{J/gT}$ across $\NegTwPairedRuns$ paired 8-GPU runs (and across 2/4/8-GPU sweeps) because per-instance slack DVFS and vLLM's Decode-First scheduler already absorb short bursts while NVML clock switches ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$) exceed sub-$10\,\mathrm{ms}$ windows.
+\emph{Tier-2 \texttt{CuMem} $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ Elasticity} (\texttt{ALLOW\_TP\_SCALING=0}) completed standalone live weight resharding in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ (freeing ${>}20\,\mathrm{GB/GPU}$ VRAM), yet degraded end-to-end diurnal $\mathrm{J/gT}$ by $+\NegLTwoEtoEWorseMin\%$ to $+\NegLTwoEtoEWorseMax\%$ while pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ of host RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ standby VRAM; fixed TP paired with L1 parking strictly dominated it.
+\emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2,048$ pinned) hurt tail latency whenever shrinking $c_M$ inflated kernel-launch overhead and stalled long prompts after SeDG already offloaded cold heavy prefills.
+
+\paragraph{Plant Mismatch and Experimental Scope.}
+Under injected $+25\%$ hardware latency mismatch, \sysname{}'s 4-multiplier calibrator preserves $\NegMismatchShareSlo\%$ SLO ($\NegMismatchShareSav\%$ energy saving) on ShareGPT, whereas tight-margin Agentic RAG+CoT drops to $\NegMismatchAgenticMinSlo\%$--$\NegMismatchAgenticMaxSlo\%$ SLO before calibrator updates converge; faster per-step residual tracking remains future work.
+Finally, our live hardware validation targets a single-node $8\times$L20 PCIe Gen4 server (with 16--128~GPU multi-node NVLink/RoCE evaluated via calibrated DES), and the remaining Stage-1 curves plus live Stages~2--5 remain queued on the hardware testbed.

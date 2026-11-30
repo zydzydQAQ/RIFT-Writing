@@ -14,7 +14,10 @@
 \usepackage{algpseudocode}
 
 \newcommand{\sysname}{RIFT}
-\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+%% Toggleable OSDI '27 AI coding-assistant disclosure (rendered at end of Sec. 5)
+\newif\ifshowaidisclosure
+\showaidisclosuretrue
 
 \definecolor{insightbg}{RGB}{246,248,250}
 \definecolor{insightframe}{RGB}{120,130,140}
@@ -27,9 +30,12 @@
   }\par\vskip\smallskipamount%
 }
 
+%% Single-Source-of-Truth (SSOT) metrics emitted by scripts/build_ssot.py
+\input{generated/generated_metrics}
+
 \begin{document}
 
-\title{\Large \bf \sysname{}: Energy-Efficient Multi-Tenant LLM Serving via Spatial-Temporal-Frequency Disaggregation}
+\title{\Large \bf \sysname{}: Request-Adaptive GPU Control and Selective Disaggregation for Multi-Tenant LLM Serving}
 
 \author{Anonymous OSDI '27 Submission \#XXX}
 
@@ -40,9 +46,11 @@
 \input{body/02-background}
 \input{body/03-motivation}
 \input{body/04-design}
-\input{body/05-evaluation}
-\input{body/06-relatedwork}
-\input{body/07-conclusion}
+\input{body/05-implementation}
+\input{body/06-evaluation}
+\input{body/07-discussion}
+\input{body/08-relatedwork}
+\input{body/09-conclusion}
 
 \clearpage
 \bibliographystyle{plain}

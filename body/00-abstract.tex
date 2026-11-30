@@ -1,14 +1,11 @@
 \begin{abstract}
-Multi-tenant Large Language Model (LLM) serving clusters face strict Time-to-First-Token (TTFT) and Time-Per-Output-Token (TPOT) Service Level Objectives (SLOs), while GPU electricity draw has become a primary operational cost.
-Existing serving architectures leave major energy savings unrealized across three coupled dimensions.
-Co-located mixed engines lock compute-bound prefill and memory-bound decode to one physical clock, imposing a \emph{clock-coupling tax}.
-Pure prefill-decode (PD) disaggregation removes clock coupling but wastes cross-GPU Key-Value (KV) transfer energy and fragments capacity on short prompts, short outputs, and warm Automatic Prefix Caching (APC) traffic.
-Meanwhile, static GPU allocations burn over $80\,\mathrm{W}$ of active-idle power per GPU during traffic valleys and fail to isolate bursty co-located prefills from tight tenant SLOs.
+Multi-tenant Large Language Model (LLM) clusters serve diverse interactive chat, code completion, and agentic reasoning traffic under strict Time-to-First-Token (TTFT) and Time-Per-Output-Token (TPOT) Service Level Objectives (SLOs).
+Reducing cluster energy per SLO-compliant output token exposes a physical conflict between two serving paradigms.
+Co-located mixed engines lock compute-bound prefill and memory-bandwidth-bound decode onto a single SM clock, imposing a \emph{clock-coupling tax}.
+Pure prefill-decode (PD) disaggregation separates clocks across pools, yet burns cross-GPU Key-Value (KV) transfer energy on short requests and warm Automatic Prefix Caching (APC) hits while fragmenting capacity across rigid silos.
 
-We present \sysname{}, a spatial-temporal-frequency disaggregation framework for energy-efficient multi-tenant LLM serving.
-(1)~A C++17 branch-and-bound \texttt{PoolPlanner} co-runs frequency-specialized Prefill, Decode, and chunk-controlled Mixed pools via a 2D APC-aware selective disaggregation gate, slack-gated temporal windowing, and per-instance DVFS.
-(2)~A microsecond-scale \texttt{OnlineScheduler} provides 16-token prefix affinity and tightest-SLO co-tenant guarding, protected by a margin-separated, zero-Joule-first 1\,Hz \texttt{BudgetAwareShield}.
-(3)~Two-tier elasticity pairs ${\sim}150\,\mathrm{ms}$ Tier-1 clock-floor parking ($35.8$--$37.6\,\mathrm{W}$) with $15.6$--$19.7\,\mathrm{s}$ Tier-2 \texttt{CuMem} Sleep tensor-parallel transitions atop vLLM~V1.
-Evaluated across dense GQA, MLA MoE, and FP8 MoE models on 8$\times$ NVIDIA L20 GPUs and calibrated 16--128 GPU clusters, \sysname{} reduces energy per SLO-good token by up to $30.8\%$ live ($23.8\%$ live Iso-SLO GeoMean), $28.9\%$ across 1,120 sweep runs, and $20.8\%$--$23.8\%$ at scale over vLLM.
-Across these regimes, \sysname{} consistently outperforms DistServe, DynamoLLM, EcoServe, and GreenLLM.
+We present \sysname{}, a request-adaptive GPU control and selective disaggregation system built atop vLLM~V1.
+A C++17 branch-and-bound \texttt{PoolPlanner} and 3-gate \texttt{PlanSupervisor} dynamically transition clusters among Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies using an arrival-realizable 2D/APC routing gate, paired with per-instance real-time slack DVFS and ${\sim}150\,\mathrm{ms}$ VRAM-resident L1 idle parking ($\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$).
+A microsecond-scale \texttt{OnlineScheduler} balances live KV pressure and prefix affinity across co-tenants, guarded by a 1\,Hz \texttt{BudgetAwareShield} separated from planning by an explicit latency deadband ($\sigma = 0.80 < \theta = 0.90$) and backed by true-async NCCL P2P loading.
+Evaluated across dense GQA, MLA MoE, and FP8 MoE models, \sysname{} reduces GPU energy per SLO-good token by $\GateRiftGpuGeo\%$ GeoMean (up to $\GateAzureGpuSav\%$, $\GateRiftPass$ SLO pass, zero live NCCL initializations) on the live 8$\times$L20 hardware gate, cuts energy by $\DesRiftIsoSav\%$ across $\DesSweepTotalRuns$ calibrated 5-seed rate-sweep runs ($\DesRiftPassPct\%$ SLO pass vs.\ $\DesFuDgPassPct\%$ for pure disaggregated DVFS and $\DesGrnPassPct\%$ for GreenLLM), sustaining $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ savings across 16--128~GPUs while solving 8-GPU and 64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ and $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$.
 \end{abstract}

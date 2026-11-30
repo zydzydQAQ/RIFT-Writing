@@ -1,0 +1,41 @@
+# RIFT OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
+
+- **Last SSOT Sync**: `2026-11-30 22:35 UTC`
+- **Tracked Codebase (`/root/RIFT` HEAD)**: `ee1c97f` (`39` core runtime files, `30,684` raw / `28,666` non-blank LOC)
+- **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
+- **Scientific Integrity Guards Active**:
+  - `C1`: `gate_live_3pt.csv` whole-server RAPL excluded (concurrent CPU DES contamination); clean RAPL (`331.7--392.2 W`) sourced exclusively from `exp2_aligned_rate_scale.csv`.
+  - `C2`: `-1.0` SLO-infeasible sentinel checked (`> 0`) in `exp1_crossover_*` and `exp1b_interconnect_*`.
+  - `C3`: `des_preview/` explicitly tagged as *DES Preview (Pending Live Stage 2--5)* in captions and plots.
+
+## Dataset Provenance & Live Campaign Progress
+
+| Dataset / Artifact | Provenance SHA | Rows / Scope | Status |
+| --- | --- | --- | --- |
+| Hardware Profiles (`profiles/*_tp*_*.json`) | `v3` | 4 models x 9 clock tiers | `FINAL_V3` |
+| Planner Overhead (`exp0_env_and_planner_overhead.json`) | `4e96f0e` | 8 GPUs (`666.4` / `748.4 us`), 64 GPUs (`3.77` / `3.79 ms`) | `FINAL_V3` |
+| 2D Crossover & Interconnect (`exp1*`, `exp1b*`) | `4e96f0e` | 4 models x 32 cells x APC/BW | `FINAL_V3` |
+| 3-Point Live Gate (`gate_live_3pt.csv`, GPU-only NVML) | `4ee51d9` | 15 rows (`3/3` pass, `21.16%` GPU GeoMean) | `FINAL_V3` |
+| 5-Seed DES Rate Sweep (`exp2c_des_full_rate_sweep.csv`) | `4e96f0e` | `5,600` runs (`655/700`, `22.77%` Iso-SLO) | `FINAL_V3` |
+| 5-Seed Cluster Scale-Out (`exp6_scaleout_*.csv`) | `4e96f0e` | 6 configs x 320 rows (16--128 GPUs + NVLink/RoCE) | `FINAL_V3` |
+| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..ee1c97f` | `216` rows, `36` cells (`24.90%` GPU / `20.91%` WS) | `INTERIM_LIVE_V3 (7/15 curves, 216 rows)` |
+| Live Stage 2 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `PENDING_LIVE (DES Preview fallback)` |
+| Live Stage 3 Burst CV (`exp3b_aligned_burst_cv.csv`) | `des_preview` (pre-`4e96f0e`) | 48 rows | `PENDING_LIVE (DES Preview fallback)` |
+| Live Stage 4 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | `des_preview` (pre-`4e96f0e`) | 6 rows + 1,800s timeseries | `PENDING_LIVE (DES Preview fallback)` |
+| Live Stage 5 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows | `PENDING_LIVE (DES Preview fallback)` |
+| Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `18` pairs (`0.0000%`), L2 `+1.4--13.2%` | `FINAL_V3` |
+
+## Section, Figure & Table Sync Matrix
+
+| Artifact | File | Status |
+| --- | --- | --- |
+| HotCRP Abstract | `HOTCRP_ABSTRACT.md` / `body/00-abstract.tex` | `FINAL_V3` (anchored strictly on finalized v3 metrics) |
+| Sec. 1--5, 7--9 | `body/01-introduction.tex` .. `05`, `07`..`09` | `FINAL_V3` (aligned to `ee1c97f`) |
+| Sec. 6 Evaluation | `body/06-evaluation.tex` | `INTERIM_LIVE_V3 (7/15 curves, 216 rows)` + `FINAL_V3` DES + `PENDING_LIVE` Stages 2--5 |
+| Fig. 1, 2, 5, 6 | `figure/{01,02,04}-*/fig{1,2,5,6}_*.pdf` | `FINAL_V3` |
+| Fig. 3, 4 | `figure/03-motivation/fig{3,4}_*.pdf` | `FINAL_V3` |
+| Fig. 7 | `figure/06-evaluation/fig7_eval_live_main.pdf` | `INTERIM_LIVE_V3 (7/15 curves, 216 rows)` |
+| Fig. 8 | `figure/06-evaluation/fig8_eval_des_ratesweep.pdf` | `FINAL_V3` |
+| Fig. 9 | `figure/06-evaluation/fig9_eval_scaleout.pdf` | Panel (a) `FINAL_V3` / Panel (b) `PENDING_LIVE (DES Preview fallback)` |
+| Fig. 10 | `figure/06-evaluation/fig10_eval_ablation_diurnal.pdf` | Panel (a) `PENDING_LIVE (DES Preview fallback)` / Panel (b) `PENDING_LIVE (DES Preview fallback)` |
+| Tables 1--3 | `body/04-design.tex`, `body/06-evaluation.tex` | `FINAL_V3` |

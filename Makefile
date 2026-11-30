@@ -1,12 +1,38 @@
 LATEX    := pdflatex
 BIBTEX   := bibtex
+PYTHON   := python3
 MAIN     := main
 LATEX_FLAGS := -interaction=nonstopmode -halt-on-error
-TEX_DEPS := $(MAIN).tex $(wildcard body/*.tex) ref.bib
 
-.PHONY: all pdf check clean distclean
+GEN_METRICS := generated/generated_metrics.tex
+SCHEMATIC_FIGS := \
+	figure/01-introduction/fig1_intro_paradigm.pdf \
+	figure/02-background/fig2_llm_dvfs_background.pdf \
+	figure/04-design/fig5_rift_architecture.pdf \
+	figure/04-design/fig6_supervisor_shield.pdf
+DATA_FIGS := \
+	figure/03-motivation/fig3_clock_coupling_power.pdf \
+	figure/03-motivation/fig4_crossover_apc.pdf \
+	figure/06-evaluation/fig7_eval_live_main.pdf \
+	figure/06-evaluation/fig8_eval_des_ratesweep.pdf \
+	figure/06-evaluation/fig9_eval_scaleout.pdf \
+	figure/06-evaluation/fig10_eval_ablation_diurnal.pdf
+
+TEX_DEPS := $(MAIN).tex $(GEN_METRICS) $(wildcard body/*.tex) ref.bib $(SCHEMATIC_FIGS) $(DATA_FIGS)
+
+.PHONY: all ssot pdf check qa clean distclean
 
 all: $(MAIN).pdf
+
+ssot:
+	$(PYTHON) scripts/build_ssot.py
+	$(PYTHON) figure/generate_schematics.py
+
+$(GEN_METRICS) $(DATA_FIGS): scripts/build_ssot.py
+	$(PYTHON) scripts/build_ssot.py
+
+$(SCHEMATIC_FIGS): figure/generate_schematics.py
+	$(PYTHON) figure/generate_schematics.py
 
 pdf: $(MAIN).pdf
 
@@ -17,13 +43,20 @@ $(MAIN).pdf: $(TEX_DEPS)
 	$(LATEX) $(LATEX_FLAGS) $(MAIN).tex
 
 check: $(MAIN).pdf
-	@echo "=== OSDI '27 Quality & Format Check ==="
-	@python3 -c 'import re, subprocess, sys; log = open("$(MAIN).log", errors="ignore").read(); overfull = re.findall(r"Overfull \\hbox.*", log); undef = re.findall(r"(?:Reference|Citation) .* undefined|There were undefined references", log); pages_txt = [p for p in subprocess.check_output(["pdftotext", "$(MAIN).pdf", "-"], text=True, errors="ignore").split("\f") if p.strip()]; total_pages = len(pages_txt); ref_page = next((i for i, t in enumerate(pages_txt, 1) if re.search(r"(?m)^References\s*$$", t)), None); body_pages = (ref_page - 1) if ref_page else total_pages; print(f"Overfull hboxes : {len(overfull)}"); [print("  ", o) for o in overfull[:20]]; print(f"Undefined refs  : {len(undef)}"); [print("  ", u) for u in undef[:20]]; print(f"Total PDF pages : {total_pages}"); print(f"Main body pages : {body_pages} (OSDI limit <= 12, References start: p.{ref_page})"); sys.exit(1 if (body_pages > 12 or overfull or undef) else 0)'
+	@echo "=== OSDI '27 Quality, Format & Prose Lint Check ==="
+	$(PYTHON) scripts/lint_paper.py
+
+qa: $(MAIN).pdf
+	mkdir -p qa_pages
+	rm -f qa_pages/page-*.png
+	pdftoppm -png -r 150 $(MAIN).pdf qa_pages/page
+	ls -la qa_pages/
 
 clean:
 	rm -f $(MAIN).aux $(MAIN).bbl $(MAIN).blg $(MAIN).log $(MAIN).out \
 	      $(MAIN).toc $(MAIN).fls $(MAIN).fdb_latexmk $(MAIN).synctex.gz \
-	      body/*.aux
+	      body/*.aux generated/*.aux
 
 distclean: clean
 	rm -f $(MAIN).pdf
+	rm -rf qa_pages

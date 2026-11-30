@@ -1,0 +1,24 @@
+\section{Implementation}
+\label{sec:impl}
+
+\sysname{} comprises $\LocTotalRaw$ raw ($\LocTotalNonBlank$ non-blank) core runtime LOC across $\LocTotalFiles$ files: a C++17 engine ($\LocCppTotalRaw$ LOC across $\LocCppHeadersFiles$ headers and $\LocCppSourcesFiles$ sources: $\LocPlanner$ \texttt{PoolPlanner}, $\LocScheduler$ \texttt{OnlineScheduler}, $\LocSupervisor$ \texttt{PlanSupervisor}, $\LocShield$ \texttt{BudgetAwareShield}), a Python control/proxy/adapter plane ($\LocPyRuntimeRaw$ LOC, $\LocPyRuntimeFiles$ files), and a SHA256-verified $\LocOverlayFiles$-file vLLM~0.10.1.1~(V1) P2P overlay ($\LocOverlayRaw$ full replacement lines across \texttt{p2p\_nccl\_engine.py} and \texttt{p2p\_nccl\_connector.py}), leaving model code, kernels, and CUDA graphs untouched.
+
+\paragraph{Owner-Thread V1 Control and Generation Fencing.}
+\texttt{RiftV1Scheduler} and \texttt{RiftV1Worker} attach via native vLLM plugin flags and handle \texttt{/rift/*} control RPCs (\texttt{telemetry}, \texttt{control}, \texttt{drain}, \texttt{purge\_kv}, \texttt{reset}) strictly on \texttt{EngineCoreProc}'s owner thread.
+Every mutation carries a monotonic epoch generation verified against the worker's current generation, rejecting stale in-flight control calls with HTTP~409 while preserving vLLM's FCFS preemption invariants.
+
+\paragraph{Hardened P2P KV Plane and Boot-Time Mesh Warmup.}
+Under \texttt{kv\_both}, our two-file overlay resolves \texttt{P}, \texttt{D}, and \texttt{M} roles dynamically per request from \texttt{X-Request-Id} metadata, supporting both GQA and 3D MLA~\cite{deepseek2024v2} layouts while protecting shared APC blocks from premature eviction.
+Lazy first-use \texttt{ncclCommInitRank} stalls live requests for $1$--$2\,\mathrm{s}$; \texttt{LiveVllmAdapter} eliminates these stalls by pre-warming all $S(S-1)$ directed NCCL pairs at boot in conflict-free circle-method rounds (achieving zero live-phase NCCL initializations in evaluation).
+On Decode receivers, ref-counted \texttt{\_PinnedFlatSlab} and \texttt{\_GpuFlatSlab} pools eliminate TOCTOU allocation races using per-slice CUDA events and a $30\,\mathrm{s}$ orphan TTL.
+Two default data-plane optimizations cut handoff latency and redundant PCIe traffic: true-asynchronous KV loading (\texttt{RIFT\_LOAD\_KV\_ASYNC=1}) overlaps incoming DMA copies with active decode iterations instead of blocking the engine loop, and Decode-APC skipping (\texttt{RIFT\_P2P\_APC\_SKIP=1}) omits transferring prefix KV blocks already resident on the target Decode GPU.
+
+\paragraph{Proxy Streaming and NVML Coalescing.}
+\texttt{PdStreamSession} short-circuits single-token generations directly onto \texttt{P\_ONLY} (avoiding KV transfer altogether), overlaps Token-1 SSE delivery with Stage-2 Decode launch, and triggers asynchronous \texttt{/rift/purge\_kv} cleanup upon EOS.
+\texttt{LiveVllmAdapter} funnels all NVML frequency locks through a single-thread last-write-wins coalescing queue paired with a $20\,\mathrm{ms}$ NVML power integrator (and Intel/AMD RAPL sysfs polling on the host), keeping per-GPU frequency transitions within $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$.
+
+\ifshowaidisclosure
+\paragraph{Use of AI Coding Assistants.}
+During development of \sysname{}'s C++17 bindings, plotting automation, and vLLM~V1 integration scaffolding, we used interactive AI coding assistants for boilerplate code generation, refactoring, and diagnostic script drafting.
+All systems insights, control-plane algorithms, experimental methodology, hardware validation, and manuscript claims were conceived, verified against raw telemetry, and audited by the authors.
+\fi
