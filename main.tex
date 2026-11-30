@@ -1,0 +1,51 @@
+%% OSDI 2027 Research Track Submission — Official USENIX Template (usenix-2020-09.sty)
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix-2020-09}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\newcommand{\sysname}{RIFT}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\definecolor{insightbg}{RGB}{246,248,250}
+\definecolor{insightframe}{RGB}{120,130,140}
+\newcommand{\insightbox}[2]{%
+  \par\vskip\smallskipamount\noindent
+  \fcolorbox{insightframe}{insightbg}{%
+    \parbox{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}{%
+      \textbf{#1:} #2%
+    }%
+  }\par\vskip\smallskipamount%
+}
+
+\begin{document}
+
+\title{\Large \bf \sysname{}: Energy-Efficient Multi-Tenant LLM Serving via Spatial-Temporal-Frequency Disaggregation}
+
+\author{Anonymous OSDI '27 Submission \#XXX}
+
+\maketitle
+
+\input{body/00-abstract}
+\input{body/01-introduction}
+\input{body/02-background}
+\input{body/03-motivation}
+\input{body/04-design}
+\input{body/05-evaluation}
+\input{body/06-relatedwork}
+\input{body/07-conclusion}
+
+\clearpage
+\bibliographystyle{plain}
+\bibliography{ref}
+
+\end{document}

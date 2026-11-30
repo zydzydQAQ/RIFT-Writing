@@ -1,0 +1,3 @@
+model_label,drain_ms,redistribute_s,verify_ms,total_l2_s,cold_restart_s,speedup_vs_cold_pct,measured_energy_kj,pinned_h2d_gb,weight_checksum
+"Qwen3-30B-A3B (FP8, 30.5 GB)",3.0,15.592,45.0,15.64,28.0,44.1,2.52,30.5,13756775012762665669
+"Qwen2.5-14B (BF16, 29.5 GB)",3.0,19.693,70.0,19.766,28.0,29.4,3.23,29.5,4176807108129761698

@@ -1,0 +1,8 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented \sysname{}, an energy-proportional LLM serving system grounded in the physical trade-off between the clock-coupling tax of collocated NoDG execution and the KV-transfer and pool-fragmentation taxes of rigid FuDG disaggregation.
+\sysname{} unifies spatial, temporal, and frequency control through a calibrated 4-mode, 9-tier hardware profiler ($<5\%$ held-out MAPE across dense GQA, MLA MoE, and FP8 sparse MoE models) and a sub-millisecond C++17 SeDG and chunk-frequency co-controller (724.8\,$\mu$s P50 on 8~GPUs).
+It couples this planner with prefix- and tenant-SLO-aware routing guarded by a 1\,Hz \texttt{BudgetAwareShield}, alongside two-tier L1 clock-floor parking (35.8--37.6\,W standby) and transactional L2 \texttt{CuMem} sleep $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ scaling (15.59--19.69\,s live transitions).
+On live $8\times$ NVIDIA L20 hardware, \sysname{} achieves 23.78\% Iso-SLO GeoMean energy saving (up to 30.76\% via hybrid SeDG+L1 on \texttt{Qwen3-30B-A3B-FP8}) and passes 3/3 qualification gate workloads (19.25\% saving) where rigid FuDG collapses on short-output code traffic.
+Across 1,120 calibrated DES runs and scale-out to 128~GPUs and 50\,Gbps RoCE fabrics, \sysname{} delivers 28.90\% Iso-SLO GeoMean energy saving (40.33\% at low load) and sustains 20.78\%--23.79\% multi-node savings, showing that joint topology-frequency disaggregation unlocks substantial, SLO-safe energy efficiency at scale.

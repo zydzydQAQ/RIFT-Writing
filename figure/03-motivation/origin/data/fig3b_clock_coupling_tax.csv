@@ -1,0 +1,5 @@
+model,short,arch,mixed_weight_amort,decode_excess_w_2520_vs_1200,decode_excess_pct_2520_vs_1200,mean_coupling_tax_pct,p90_coupling_tax_pct,max_coupling_tax_pct,mean_coupling_tax_j
+Llama-3.1-8B-Instruct,Llama-8B,Dense,0.294,63.0,31.0,0.77,2.24,2.84,1.51
+Qwen2.5-14B-Instruct,Qwen-14B,Dense,0.265,59.6,28.6,0.87,1.55,5.1,5.13
+Qwen3-30B-A3B-FP8,Qwen3-30B,Sparse MoE,0.122,63.5,39.6,7.99,19.9,24.02,15.05
+DeepSeek-V2-Lite-Chat,DS-V2-Lite,Sparse MoE,0.0,49.1,26.3,13.8,26.94,33.39,25.05

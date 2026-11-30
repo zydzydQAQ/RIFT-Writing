@@ -1,0 +1,157 @@
+\section{Evaluation}
+\label{sec:eval}
+
+We evaluate \sysname{} on a live $8\times$ NVIDIA L20 cluster and via calibrated cluster-scale discrete-event simulation (DES) across five open-weight models, seven public-dataset workloads, and seven baselines, answering five questions:
+\textbf{(1)}~How accurately does our 4-mode, 9-tier profiler predict latency and energy across dense GQA, MLA MoE, and FP8 sparse MoE models (\S\ref{sec:eval-setup})?
+\textbf{(2)}~What end-to-end Iso-SLO energy savings does \sysname{} deliver on live $8\times$L20 hardware (\S\ref{sec:eval-live})?
+\textbf{(3)}~How much gain comes from Selective Disaggregation (SeDG) vs.\ DVFS and L1 parking alone across the full load range (\S\ref{sec:eval-des})?
+\textbf{(4)}~Do gains persist at 16--128~GPUs and under constrained $50\,\mathrm{Gbps}$ RoCE, and how closely does DES match live hardware (\S\ref{sec:eval-scaleout})?
+\textbf{(5)}~What are the live overheads of our C++17 planner, L1 parking, and L2 \texttt{CuMem} $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ elasticity (\S\ref{sec:eval-micro})?
+
+\subsection{Experimental Setup and Profile Validation}
+\label{sec:eval-setup}
+
+\paragraph{Testbed, Models, and Workloads.}
+Live experiments run on $8\times$ NVIDIA L20 GPUs ($48\,\mathrm{GB}$ GDDR6, Ada FP8/BF16, PCIe Gen4 $\times 16$) running vLLM~0.10.1.1~V1~\cite{kwon2023vllm} with APC enabled and hardened \texttt{P2pNcclConnector} (\texttt{PUT\_ASYNC}).
+Energy comes from NVML's hardware accumulator (\texttt{nvmlDeviceGetTotalEnergyConsumption}) sampled every $20\,\mathrm{ms}$ into active compute, active idle, L1-parked, and transition buckets; all runs use our non-oracle output estimator.
+We evaluate four flagship models: \texttt{Llama-3.1-8B-Instruct} (BF16 dense, $16.1\,\mathrm{GB}$)~\cite{grattafiori2024llama3}, \texttt{Qwen2.5-14B-Instruct} (BF16 dense, $29.5\,\mathrm{GB}$, TP1/TP2)~\cite{qwen2024qwen25}, \texttt{DeepSeek-V2-Lite-Chat} (BF16 16B MLA MoE, $15\%$ active, $31.5\,\mathrm{GB}$)~\cite{deepseek2024v2}, and \texttt{Qwen3-30B-A3B-FP8} (FP8 30B/3B-active MoE, $30.5\,\mathrm{GB}$, TP1/TP2)~\cite{qwen2025qwen3}, plus \texttt{Qwen2.5-7B-Instruct} ($15.2\,\mathrm{GB}$) for smoke qualification.
+Seven public-dataset workloads (capped at $16,384$ tokens) span all $(L, K)$ quadrants: \emph{ShareGPT} ($1,224/254$, SLO $3.5\,\mathrm{s}/120\,\mathrm{ms}$, $0\%$ APC), \emph{Azure-Code}~\cite{patel2024splitwise} ($2,872/31$, $2.0\,\mathrm{s}/80\,\mathrm{ms}$, $0\%$), \emph{LongBench-Ext}~\cite{bai2024longbench} ($7,700/120$, $8.0\,\mathrm{s}/120\,\mathrm{ms}$, $0\%$), \emph{Reasoning-CoT} ($304/1,958$, $1.5\,\mathrm{s}/60\,\mathrm{ms}$, $0\%$), \emph{Agentic-RAG-CoT} ($7,320/1,700$, $2.2\,\mathrm{s}/75\,\mathrm{ms}$, $60\%$ semantic APC), \emph{Mooncake-ToolAgent}~\cite{qin2025mooncake} ($5,320/596$, $2.4\,\mathrm{s}/80\,\mathrm{ms}$, $35\%$ hash APC), and \emph{Multi-Tenant Mix} ($35\%$ Alpaca [$0.8\,\mathrm{s}/60\,\mathrm{ms}$], $20\%$ Azure-Code [$1.8\,\mathrm{s}/80\,\mathrm{ms}$], $25\%$ LongBench-Ext [$3.2\,\mathrm{s}/100\,\mathrm{ms}$], $20\%$ Agentic-RAG-CoT [$2.2\,\mathrm{s}/75\,\mathrm{ms}$], $50\%$ APC on code/agentic).
+
+\paragraph{Baselines and Iso-SLO Protocol.}
+We compare against five published engines---\emph{vLLM}~\cite{kwon2023vllm} (NoDG at $2,520\,\mathrm{MHz}$, chunk $2,048$), \emph{DistServe}~\cite{zhong2024distserve} (static goodput-optimal FuDG at $2,520\,\mathrm{MHz}$), \emph{DynamoLLM}~\cite{stojkovic2025dynamollm} (9-shape multi-subpool NoDG, $5\,\mathrm{s}$ DVFS), \emph{EcoServe}~\cite{ecoserve2026} (rotating temporal P/D windows), and \emph{GreenLLM}~\cite{greenllm2025} (FuDG phase-slack DFS without Mixed fallback or L1 park)---plus two controlled attribution baselines running \sysname{}'s exact DVFS, L1 park, and Shield under locked topology: \emph{NoDG+DVFS} and \emph{FuDG+DVFS}.
+Cluster capacity is calibrated per (model, workload) as the maximum rate where \texttt{vLLM} at $2,520\,\mathrm{MHz}$ achieves $\ge 95\%$ SLO and $\le 85\%$ peak KV utilization.
+Standard runs use $30\,\mathrm{s}$ warmup plus $90\,\mathrm{s}$ steady state ($60\,\mathrm{s} + 120\,\mathrm{s}$ for Long-CoT) with dual-boundary cleaning.
+Our primary metric is \textbf{Iso-SLO GeoMean Energy Saving} in $\mathrm{J/good\text{-}token}$ over \texttt{vLLM} strictly across paired cells where both systems achieve $\ge 90.0\%$ SLO, paired with all-cell GeoMean and SLO pass counts.
+
+\begin{table*}[t]
+\centering
+\caption{4-mode, 9-tier ($600$--$2,520\,\mathrm{MHz}$) hardware profile calibration and held-out MAPE validation across six primary model/TP configurations on $8\times$ NVIDIA L20. Every configuration passes our $<5\%$ OSDI accuracy gate across latency and energy.}
+\label{tab:eval_profiles}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Arch / Dtype} & \textbf{TP} & \textbf{Wt.\,(GB)} & \textbf{KV\,(B/t)} & \textbf{TTFT\,(\%)} & \textbf{TPOT\,(\%)} & \textbf{All\,E\,(\%)} & \textbf{Mix\,E\,(\%)} & \textbf{PD\,E\,(\%)} & \textbf{Wall\,(s)} \\
+\midrule
+Llama-3.1-8B-Instruct  & Dense / BF16     & 1 & 16.1 & 131,072 & 2.61 & 4.36 & 4.57 & 3.67 & 3.34 & 2,302 \\
+Qwen2.5-14B-Instruct   & Dense / BF16     & 1 & 29.5 &  98,304 & 2.81 & 1.53 & 3.05 & 2.28 & 2.74 & 2,254 \\
+Qwen2.5-14B-Instruct   & Dense / BF16     & 2 & 29.5 &  98,304 & 1.65 & 2.84 & 2.58 & 1.92 & 1.40 & 3,225 \\
+DeepSeek-V2-Lite-Chat  & MLA MoE / BF16   & 1 & 31.5 &  18,432 & 3.42 & 3.16 & 3.75 & 4.93 & 3.35 & 1,509 \\
+Qwen3-30B-A3B-FP8      & Sparse MoE / FP8 & 1 & 30.5 &  98,304 & 1.98 & 2.72 & 3.35 & 3.70 & 2.47 & 1,359 \\
+Qwen3-30B-A3B-FP8      & Sparse MoE / FP8 & 2 & 30.5 &  98,304 & 1.05 & 4.61 & 3.90 & 2.78 & 4.37 & 1,903 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{Profile Calibration Validation.}
+Table~\ref{tab:eval_profiles} reports held-out accuracy across all six primary profiles ($178$--$214$ train, $31$--$36$ held-out test samples each; one-time wall time $22.6$--$53.8\,\mathrm{min}$).
+Every configuration clears our $<5\%$ gate: TTFT MAPE $1.05\%$--$3.42\%$, TPOT $1.53\%$--$4.61\%$, overall energy $2.58\%$--$4.57\%$, Mixed energy $1.92\%$--$4.93\%$, and PD energy $1.40\%$--$4.37\%$ (\texttt{Qwen2.5-7B-Instruct} matches at $1.76\%$/$3.78\%$/$4.30\%$).
+The models capture architectural physics---such as MLA's $7.1\times$ smaller KV state ($18,432\,\mathrm{B/tok}$) and FP8 MoE sublinear decode power---that directly govern the SeDG crossover.
+
+\subsection{End-to-End \texorpdfstring{8$\times$L20}{8xL20} Live Cluster Evaluation}
+\label{sec:eval-live}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figure/05-evaluation/fig7_eval_live_main.pdf}
+\caption{Live $8\times$L20 evaluation (Exp2a, $0.65$ load, 12 cells across 3 models $\times$ 4 workloads) and 3-point live qualification gate. (a)~Normalized $\mathrm{J/good\text{-}token}$ vs.\ vLLM ($=1.0$); red ``$\times$'' marks cells below the $90.0\%$ Iso-SLO threshold. (b)~Mean SLO attainment across workloads and the 3-point gate.}
+\label{fig:eval_live_main}
+\end{figure*}
+
+Figure~\ref{fig:eval_live_main} summarizes our live $8\times$L20 matrix (12 cells at $0.65$ calibrated load) across six systems.
+\sysname{} delivers \textbf{23.78\% Iso-SLO GeoMean energy saving} ($9/12$ passing cells, $94.33\%$ mean SLO) and the \textbf{highest all-cell GeoMean saving at 22.15\%}.
+\texttt{DynamoLLM} reaches $14.54\%$ Iso-SLO saving ($12.34\%$ all-cell, $10/12$ pass) because Mixed clock coupling limits down-clocking, while \texttt{EcoServe} saves $3.15\%$ Iso-SLO ($0.22\%$ all-cell, $10/12$ pass) by running rotating windows at $2,520\,\mathrm{MHz}$.
+Pure-FuDG baselines suffer severe SLO collapse: \texttt{DistServe} passes $7/12$ cells ($12.07\%$ Iso-SLO, $-25.87\%$ all-cell, $70.02\%$ mean SLO), and \texttt{GreenLLM} falls to $8.21\%$ all-cell ($85.07\%$ mean SLO) despite $24.23\%$ Iso-SLO saving on its 10 passing cells.
+
+\paragraph{Hybrid SeDG Wins and 3-Point Gate.}
+On \texttt{Qwen3-30B-A3B-FP8}, \sysname{} passes all $4/4$ live cells ($96.73\%$--$100.00\%$ SLO) with \textbf{23.88\%--30.76\%} lower $\mathrm{J/good\text{-}token}$.
+On \emph{ShareGPT} ($15.49\,\mathrm{req/s}$), \sysname{} adopts hybrid \texttt{P2/D3/M1 + L1:2} ($92.8\%$ hybrid time, $c_M = 512$) to cut energy by \textbf{30.76\%} ($0.3420$ vs.\ $0.4939\,\mathrm{J/good\text{-}token}$, $99.93\%$ SLO; $1,362.2\,\mathrm{W}$ vs.\ $2,005.6\,\mathrm{W}$) while \texttt{DistServe} collapses to $23.07\%$ SLO ($30.58\,\mathrm{s}$ P95 TPOT).
+On \texttt{DeepSeek-V2-Lite-Chat}, \sysname{} leads all systems on \emph{Multi-Tenant Mix} (\textbf{29.39\%} saving, $98.43\%$ SLO vs.\ \texttt{DistServe} $73.55\%$ and \texttt{EcoServe} $65.57\%$) and \emph{Agentic-RAG-CoT} (\textbf{25.57\%}, $98.86\%$ SLO), and switches to hybrid \texttt{P2/D2/M4} on $25.68\,\mathrm{req/s}$ \emph{ShareGPT} ($96.26\%$ SLO, $12.93\%$ saving) where \texttt{DistServe} ($36.36\%$) and \texttt{GreenLLM} ($28.36\%$) collapse.
+On \texttt{Llama-3.1-8B-Instruct}, \sysname{} likewise runs hybrid \texttt{P4/D3/M1} on \emph{ShareGPT} ($26.02\%$ saving, $96.87\%$ SLO) and holds $97.85\%$ SLO ($13.93\%$ saving) on \emph{Multi-Tenant Mix} where \texttt{DynamoLLM} dips to $87.38\%$.
+
+In the 3-point live qualification gate (\texttt{Llama-3.1-8B} \emph{Azure-Code} and \emph{Agentic-RAG-CoT}, plus \texttt{Qwen3-30B-A3B-FP8} \emph{Multi-Tenant Mix}), \sysname{} is the sole energy-saving system passing $3/3$ cells ($96.79\%$ mean SLO, \textbf{19.25\%} Iso-SLO saving).
+On short-output \emph{Azure-Code} ($K = 31$, $5.69\,\mathrm{req/s}$), \texttt{FuDG+DVFS} collapses to $37.76\%$ SLO ($-70.96\%$ efficiency) and \texttt{EcoServe} misses at $86.41\%$, whereas \sysname{} collapses to \texttt{M8} ($c_M = 512$) to sustain $94.59\%$ SLO with $7.37\%$ lower energy.
+
+\paragraph{Hard Live Cells.}
+\sysname{} finishes below $90\%$ SLO on three Exp2a cells while still lowering energy: \texttt{DeepSeek-V2-Lite} \emph{Mooncake-ToolAgent} ($86.96\%$ SLO, $19.69\%$ saving), \texttt{Llama-3.1-8B} \emph{Mooncake-ToolAgent} ($73.03\%$, $14.26\%$), and \texttt{Llama-3.1-8B} \emph{Agentic-RAG-CoT} ($88.32\%$, $17.13\%$).
+On \emph{Mooncake-ToolAgent}, TTFT attainment ($96.1\%$--$100.0\%$) and steady-state P95 TPOT ($53.1$--$60.2\,\mathrm{ms}$) stay within the $80\,\mathrm{ms}$ SLO, whereas inclusive P95 TPOT spikes ($110.8$ and $404.8\,\mathrm{ms}$) during 4P$\to$4D PCIe \texttt{PUT\_ASYNC} bursts; pure-FuDG fails far worse (\texttt{DistServe} $0.00\%$--$15.48\%$, \texttt{GreenLLM} $14.37\%$).
+\todo{PENDING LIVE EXP2B: Insert 8xL20 load-sweep curves across load\_fraction in \{0.25, 0.45, 0.65, 0.85, 1.00\} once Stage 2b completes.}
+
+\subsection{Full Rate Sweep and Attribution (DES)}
+\label{sec:eval-des}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figure/05-evaluation/fig8_eval_des_ratesweep.pdf}
+\caption{Full 1,120-run calibrated DES rate sweep (Exp2c, 4 models $\times$ 7 workloads $\times$ 5 loads $\times$ 8 systems on 8~GPUs). (a)~Iso-SLO energy saving across load fractions $0.25$--$1.00$. (b)~Per-workload Iso-SLO GeoMean saving illustrating controlled attribution against \texttt{NoDG+DVFS} and \texttt{FuDG+DVFS}.}
+\label{fig:eval_des_sweep}
+\end{figure*}
+
+Figure~\ref{fig:eval_des_sweep} reports our 1,120-run calibrated DES sweep across all eight systems ($140$ cells/system).
+\sysname{} achieves \textbf{28.90\% Iso-SLO GeoMean saving} ($91/140$ pass, $82.76\%$ mean SLO) and the \textbf{highest all-cell GeoMean saving at 13.45\%}, surpassing \texttt{GreenLLM} ($23.41\%$ Iso-SLO, $57.9\%$ pass, $3.70\%$ all-cell), \texttt{DistServe} ($14.48\%$, $62.9\%$ pass), \texttt{DynamoLLM} ($14.00\%$, $60.7\%$ pass), and \texttt{EcoServe} ($9.05\%$, $68.6\%$ pass).
+
+\paragraph{Controlled Attribution and Load Scaling.}
+Locking \sysname{}'s exact DVFS, L1 park, and Shield to NoDG (\texttt{NoDG+DVFS}) halves Iso-SLO saving to \textbf{14.50\%} ($69.3\%$ pass, $5.40\%$ all-cell) due to clock coupling.
+Locking to pure FuDG (\texttt{FuDG+DVFS}) saves $30.90\%$ on the $61.4\%$ ($86/140$) of cells where pure PD survives, but degrades reliability ($80.10\%$ mean SLO, $12.01\%$ all-cell; e.g., $69.48\%$ vs.\ \sysname{}'s $88.76\%$ on \emph{ShareGPT}).
+Thus, topology freedom lets \sysname{} retain $93.5\%$ of \texttt{FuDG+DVFS}'s peak Iso-SLO savings while expanding SLO coverage.
+Across loads (Figure~\ref{fig:eval_des_sweep}(a)), \sysname{} saves \textbf{40.33\%} at $0.25$ load (parking $2.89$ GPUs/cell in L1 vs.\ $24.79\%$ for \texttt{GreenLLM} without L1), \textbf{28.45\%} at $0.45$, \textbf{23.62\%} at $0.65$, \textbf{19.91\%} at $0.85$ ($76.99\%$ mean SLO vs.\ $61.03\%$ for \texttt{GreenLLM}), and \textbf{10.89\%} at $1.00$ saturation (shifting Mixed time from $3\%$ to $43\%$).
+Savings remain consistent across all seven workloads ($17.92\%$ on \emph{Azure-Code} to $35.47\%$ on \emph{Agentic-RAG-CoT}) and all four models ($24.76\%$--$34.71\%$).
+
+\subsection{Scale-Out, Interconnect, and Sim-to-Real}
+\label{sec:eval-scaleout}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figure/05-evaluation/fig9_eval_scaleout.pdf}
+\caption{Multi-node scale-out, interconnect sensitivity, and Sim-to-Real parity (Exp6). (a)~Iso-SLO energy saving across 16--128~GPUs and 64-GPU constrained $50\,\mathrm{Gbps}$ RoCE. (b)~2/4/8-GPU DES scaling anchored to live $8\times$L20 runs plus all-12-cell parity ($2.4\%$ MAPE, $R = 0.95$).}
+\label{fig:eval_scaleout}
+\end{figure*}
+
+Figure~\ref{fig:eval_scaleout}(a) evaluates multi-node clusters ($16$--$128$ GPUs, 8~GPUs/node) on all four models across \emph{Multi-Tenant Mix} and \emph{Agentic-RAG-CoT} ($0.70$ load).
+\sysname{} sustains \textbf{20.78\%--23.52\% Iso-SLO saving} from 16 to 128~GPUs ($22.20\%$ at 16G, $20.78\%$ at 32G, $23.52\%$ at 64G, $22.62\%$ at 128G where it matches \texttt{vLLM}'s $7/8$ pass rate at $95.59\%$ mean SLO while parking 96 cumulative L1 slots).
+Under constrained $50\,\mathrm{Gbps}$ RoCE ($6.25\,\mathrm{GB/s}$) at 64~GPUs, \texttt{FuDG+DVFS} drops from $62.5\%$ to $50.0\%$ pass rate as cross-node KV serialization hurts \texttt{Qwen2.5-14B} \emph{Agentic-RAG-CoT} ($87.60\%$ SLO); \sysname{}'s locality-aware routing holds that cell at $90.08\%$ SLO and achieves the top Iso-SLO saving at \textbf{23.79\%}.
+On \texttt{Qwen3-30B-A3B-FP8} \emph{Agentic-RAG-CoT} under $50\,\mathrm{Gbps}$ RoCE, both \sysname{} and \texttt{FuDG+DVFS} still dip to $73.08\%$ SLO under \texttt{P7/D57}, motivating stricter cross-node headroom margins.
+
+\paragraph{Sim-to-Real Parity.}
+Comparing 8-GPU DES against identical live $8\times$L20 runs (Figure~\ref{fig:eval_scaleout}(b)) shows $2.4\%$ MAPE ($R = 0.95$) across passing cells.
+On \texttt{Llama-3.1-8B-Instruct} \emph{Multi-Tenant Mix}, DES matches live $\mathrm{J/good\text{-}token}$ within $0.6\%$--$4.7\%$ ($1.2\%$ for \sysname{}: $1.3914$ vs.\ $1.3755$); on \texttt{Qwen3-30B-A3B-FP8}, DES preserves the exact system efficiency ranking and matches \sysname{}'s live SLO within $1.0$ percentage point ($99.7\%$ vs.\ $98.7\%$).
+DES also captures small-cluster quantization: on 2~GPUs, rigid FuDG (\texttt{P1/D1}) collapses to $37.3\%$--$42.4\%$ SLO on \texttt{Qwen3-30B-A3B-FP8}, whereas 4--8~GPUs restore $96.6\%$--$99.7\%$ SLO.
+
+\subsection{Elasticity, Microbenchmarks, and Pending Studies}
+\label{sec:eval-micro}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figure/05-evaluation/fig10_eval_l2_elasticity.pdf}
+\caption{Live $8\times$L20 L2 \texttt{CuMem} sleep $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ phase latency and transition energy for \texttt{Qwen2.5-14B-Instruct} and \texttt{Qwen3-30B-A3B-FP8} (Exp7) vs.\ a ${\sim}28\,\mathrm{s}$ cold restart.}
+\label{fig:eval_l2}
+\end{figure}
+
+\paragraph{Live L2 Elasticity and Microbenchmarks.}
+Figure~\ref{fig:eval_l2} shows live L2 \texttt{CuMem} $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ transitions (Exp7): \texttt{Qwen2.5-14B} ($29.5\,\mathrm{GB}$) completes in \textbf{19.77\,s} ($0.003\,\mathrm{s}$ drain, $19.693\,\mathrm{s}$ H2D redistribution, $0.070\,\mathrm{s}$ Golden Verify) consuming \textbf{3.23\,kJ}, and \texttt{Qwen3-30B-A3B-FP8} ($30.5\,\mathrm{GB}$) completes in \textbf{15.64\,s} ($0.003\,\mathrm{s}$ / $15.592\,\mathrm{s}$ / $0.045\,\mathrm{s}$) consuming \textbf{2.52\,kJ}, both with zero dropped requests and bitwise checksum validation.
+Smoke tests on \texttt{Qwen2.5-7B} confirm $20.29\,\mathrm{GB/GPU}$ VRAM release ($21.47\to 1.18\,\mathrm{GB}$) in $8.11\,\mathrm{s}$, $0.63\,\mathrm{s}$ wake, and bitwise greedy parity between Mixed and PD.
+Table~\ref{tab:eval_microbench} details our hardware and control primitives: the C++17 \texttt{PoolPlanner} solves in $724.8\,\mu\mathrm{s}$ (8~GPUs) and $8.61\,\mathrm{ms}$ (64~GPUs, $0.14\%$ of the $6\,\mathrm{s}$ period); L1 parking cuts standby power $43\%$--$55\%$ to $35.79$--$37.64\,\mathrm{W}$ (from $63.9$--$81.7\,\mathrm{W}$ idle); and PCIe Gen4 \texttt{PUT\_ASYNC} sustains $17.26$--$29.82\,\mathrm{GB/s}$.
+
+\begin{table}[t]
+\centering
+\caption{Control-plane and hardware primitive microbenchmarks measured on $8\times$ NVIDIA L20 (Exp0, profiles, and Exp7).}
+\label{tab:eval_microbench}
+\footnotesize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Primitive} & \textbf{Measured} & \textbf{Context / Scale} \\
+\midrule
+Planner 8G (P50/P95)  & 724.8 / 769.6\,$\mu$s & 2,754 candidates \\
+Planner 64G (P50/P95) & 8.61 / 8.63\,ms       & 27,547 candidates \\
+L1 Standby Power      & 35.79--37.64\,W       & 210/405\,MHz (idle 64--82\,W) \\
+PCIe P2P KV BW        & 17.26--29.82\,GB/s    & 6 model/TP profiles \\
+PCIe P2P Handshake    & 4.03--8.39\,ms        & NCCL \texttt{PUT\_ASYNC} \\
+L2 Drain / Verify     & 3.0 / 45--70\,ms      & 14B BF16 \& 30B FP8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pending Live Stress, Diurnal, and Ablation Studies.}
+Four live $8\times$L20 suites remain queued on the testbed: \emph{Exp3} (Gamma bursts $\mathrm{CV}\in\{1.5, 2.5\}$ and $0.8\times$ tight SLOs for Shield stress), \emph{Exp4} (1,800\,s 5-phase \texttt{diurnal\_phase\_shift} tide for L1/L2 elasticity and probe backoff), \emph{Exp5a} (7-factor leave-one-out ablation isolating chunk co-control, temporal windowing, per-instance DVFS, Shield, L1 park, per-tenant routing, and L2 TP scaling), and \emph{Exp5b} (\texttt{Qwen2.5-14B} TP1/TP2 live generalization).
+\todo{PENDING LIVE EXP3/4/5: Insert 8xL20 burst/tight-SLO (Exp3), 30-minute diurnal timeline (Exp4), 7-factor leave-one-out ablation (Exp5a), and Qwen2.5-14B TP1/TP2 live results (Exp5b) once Stages 3--5 complete.}

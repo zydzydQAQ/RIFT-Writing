@@ -1,0 +1,183 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{grattafiori2024llama3,qwen2024qwen25,qwen2025qwen3,deepseek2024v2}
+\citation{kwon2023vllm,sun2024llumnix,stojkovic2025dynamollm}
+\citation{patel2024polca,stojkovic2025dynamollm,ecoserve2026}
+\citation{kwon2023vllm}
+\citation{agrawal2024sarathi}
+\citation{patel2024polca,stojkovic2025dynamollm}
+\citation{zhong2024distserve}
+\citation{patel2024splitwise}
+\citation{qin2025mooncake}
+\citation{greenllm2025}
+\citation{zheng2024sglang,qin2025mooncake}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\newlabel{sec:intro}{{1}{1}{Introduction}{section.1}{}}
+\citation{yu2022orca,kwon2023vllm,dao2024flashattention2}
+\citation{dao2024flashattention2}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces LLM serving paradigms on shared GPUs. (a)~Mixed chunked serving forces prefill and decode onto one clock, paying a clock-coupling tax. (b)~Pure PD disaggregation decouples clocks but wastes KV transfer energy on short or warm-prefix traffic and fragments pools. (c)~RIFT{} co-runs frequency-specialized Prefill (\texttt  {P}), Decode (\texttt  {D}), and chunk-controlled Mixed (\texttt  {M}) pools with L1-parked GPUs via a 2D APC-aware gate.}}{2}{figure.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:intro_paradigm}{{1}{2}{LLM serving paradigms on shared GPUs. (a)~Mixed chunked serving forces prefill and decode onto one clock, paying a clock-coupling tax. (b)~Pure PD disaggregation decouples clocks but wastes KV transfer energy on short or warm-prefix traffic and fragments pools. (c)~\sysname {} co-runs frequency-specialized Prefill (\texttt {P}), Decode (\texttt {D}), and chunk-controlled Mixed (\texttt {M}) pools with L1-parked GPUs via a 2D APC-aware gate}{figure.caption.1}{}}
+\citation{grattafiori2024llama3}
+\citation{qwen2024qwen25}
+\citation{deepseek2024v2}
+\citation{qwen2025qwen3}
+\citation{zheng2024sglang,qin2025mooncake}
+\citation{kwon2023vllm,zheng2024sglang}
+\citation{kwon2023vllm,agrawal2024sarathi}
+\citation{yu2022orca}
+\citation{zhong2024distserve,patel2024splitwise,qin2025mooncake}
+\citation{patel2024polca,stojkovic2025dynamollm}
+\citation{li2023alpaserve,sun2024llumnix}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Background}{3}{section.2}\protected@file@percent }
+\newlabel{sec:bg}{{2}{3}{Background}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Two-Phase LLM Inference and Prefix Caching}{3}{subsection.2.1}\protected@file@percent }
+\newlabel{sec:bg_llm}{{2.1}{3}{Two-Phase LLM Inference and Prefix Caching}{subsection.2.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Serving Paradigms, DVFS, and Multi-Tenant SLOs}{3}{subsection.2.2}\protected@file@percent }
+\newlabel{sec:bg_dvfs}{{2.2}{3}{Serving Paradigms, DVFS, and Multi-Tenant SLOs}{subsection.2.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces LLM execution and GPU DVFS background. (a)~Prefill ($L_u$ uncached tokens) saturates SM compute whereas decode ($B \cdot C$ KV reads) is HBM-bandwidth-bound, creating opposite DVFS optima under one shared GPU clock domain. (b)~Warm APC skips prefill compute ($L_u \ll L$), yet stateless \texttt  {P}$\to $\texttt  {D} disaggregation still transfers full-$L$ KV state via \texttt  {PUT\_ASYNC} with energy $E_{\mathrm  {kv}}(L)$.}}{3}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:bg_workflow}{{2}{3}{LLM execution and GPU DVFS background. (a)~Prefill ($L_u$ uncached tokens) saturates SM compute whereas decode ($B \cdot C$ KV reads) is HBM-bandwidth-bound, creating opposite DVFS optima under one shared GPU clock domain. (b)~Warm APC skips prefill compute ($L_u \ll L$), yet stateless \texttt {P}$\to $\texttt {D} disaggregation still transfers full-$L$ KV state via \texttt {PUT\_ASYNC} with energy $E_{\mathrm {kv}}(L)$}{figure.caption.2}{}}
+\newlabel{eq:bg_energy}{{1}{3}{Serving Paradigms, DVFS, and Multi-Tenant SLOs}{equation.2.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Motivation}{3}{section.3}\protected@file@percent }
+\newlabel{sec:mot}{{3}{3}{Motivation}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Divergent Phase Scaling and Clock-Coupling Tax}{4}{subsection.3.1}\protected@file@percent }
+\newlabel{sec:mot_coupling}{{3.1}{4}{Divergent Phase Scaling and Clock-Coupling Tax}{subsection.3.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}2D Crossover: APC and Short-Output Blind Spots}{4}{subsection.3.2}\protected@file@percent }
+\newlabel{sec:mot_crossover}{{3.2}{4}{2D Crossover: APC and Short-Output Blind Spots}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Multi-Tenant Interference and Elasticity Cliffs}{4}{subsection.3.3}\protected@file@percent }
+\newlabel{sec:mot_tenant}{{3.3}{4}{Multi-Tenant Interference and Elasticity Cliffs}{subsection.3.3}{}}
+\newlabel{sec:mot_elastic}{{3.3}{4}{Multi-Tenant Interference and Elasticity Cliffs}{subsection.3.3}{}}
+\citation{agrawal2024sarathi}
+\citation{zhong2024distserve,patel2024splitwise}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Hardware DVFS profiling on NVIDIA L20 ($600$--$2,520\,\mathrm  {MHz}$). (a)~Measured prefill ($L = 3,072$) vs.\ decode ($B = 16, C = 1,024$) power and normalized latency alongside the ${\sim }37\,\mathrm  {W}$ L1 clock-floor baseline. (b)~Clock-coupling energy tax on Mixed GPUs across dense (Llama-3.1-8B, Qwen2.5-14B) and sparse MoE (Qwen3-30B-A3B-FP8, DeepSeek-V2-Lite) models, plus decode power drop from $2,520$ to $1,200\,\mathrm  {MHz}$.}}{5}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:mot_coupling}{{3}{5}{Hardware DVFS profiling on NVIDIA L20 ($600$--$2,520\,\mathrm {MHz}$). (a)~Measured prefill ($L = 3,072$) vs.\ decode ($B = 16, C = 1,024$) power and normalized latency alongside the ${\sim }37\,\mathrm {W}$ L1 clock-floor baseline. (b)~Clock-coupling energy tax on Mixed GPUs across dense (Llama-3.1-8B, Qwen2.5-14B) and sparse MoE (Qwen3-30B-A3B-FP8, DeepSeek-V2-Lite) models, plus decode power drop from $2,520$ to $1,200\,\mathrm {MHz}$}{figure.caption.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces 2D Mixed-vs.-PD energy crossover across $(L, K)$, APC hit rate, and link bandwidth. (a)~On Qwen3-30B-A3B-FP8, raising APC from $0\%$ to $60\%$ shrinks uncached compute ($L_u$) while keeping cross-GPU KV transfer proportional to full $L$, reducing the PD-beneficial area from $47\%$ to $28\%$. (b)~Model KV footprint (MLA $18\,\mathrm  {KB/tok}$ vs.\ GQA $128\,\mathrm  {KB/tok}$) governs the PD-preferred fraction far more strongly than interconnect speed ($12$--$300\,\mathrm  {GB/s}$).}}{5}{figure.caption.4}\protected@file@percent }
+\newlabel{fig:mot_crossover}{{4}{5}{2D Mixed-vs.-PD energy crossover across $(L, K)$, APC hit rate, and link bandwidth. (a)~On Qwen3-30B-A3B-FP8, raising APC from $0\%$ to $60\%$ shrinks uncached compute ($L_u$) while keeping cross-GPU KV transfer proportional to full $L$, reducing the PD-beneficial area from $47\%$ to $28\%$. (b)~Model KV footprint (MLA $18\,\mathrm {KB/tok}$ vs.\ GQA $128\,\mathrm {KB/tok}$) governs the PD-preferred fraction far more strongly than interconnect speed ($12$--$300\,\mathrm {GB/s}$)}{figure.caption.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}RIFT{} Design}{5}{section.4}\protected@file@percent }
+\newlabel{sec:design}{{4}{5}{\sysname {} Design}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}System Overview}{5}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:design:overview}{{4.1}{5}{System Overview}{subsection.4.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Three Timescales and Narrow Seams.}{5}{section*.7}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces RIFT{} dual-timescale architecture. A compiled C++17 core (\texttt  {rift.\_core}) drives microsecond routing, 1\,Hz protection and slack DVFS, and periodic STF planning across three narrow seams (\texttt  {ClusterPolicy}, \texttt  {Actuator}, and \texttt  {RuntimeCatalog}).}}{6}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:design_arch}{{5}{6}{\sysname {} dual-timescale architecture. A compiled C++17 core (\texttt {rift.\_core}) drives microsecond routing, 1\,Hz protection and slack DVFS, and periodic STF planning across three narrow seams (\texttt {ClusterPolicy}, \texttt {Actuator}, and \texttt {RuntimeCatalog})}{figure.caption.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Canonical symbols in RIFT{}'s modeling and control.}}{6}{table.caption.6}\protected@file@percent }
+\newlabel{tab:design_notations}{{1}{6}{Canonical symbols in \sysname {}'s modeling and control}{table.caption.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}STF Planning and Mixed-Pool Co-Control}{6}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:design:stf}{{4.2}{6}{STF Planning and Mixed-Pool Co-Control}{subsection.4.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{4-Mode 9-Tier Physical Model.}{6}{section*.8}\protected@file@percent }
+\newlabel{eq:coupling_tax}{{2}{6}{4-Mode 9-Tier Physical Model}{equation.4.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{2D APC-Aware SeDG Gating.}{6}{section*.9}\protected@file@percent }
+\newlabel{eq:kmin}{{3}{6}{2D APC-Aware SeDG Gating}{equation.4.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Exact Separable Branch-and-Bound DP.}{6}{section*.10}\protected@file@percent }
+\newlabel{eq:planner_obj}{{4}{6}{Exact Separable Branch-and-Bound DP}{equation.4.4}{}}
+\citation{stojkovic2025dynamollm}
+\citation{zheng2024sglang}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Mixed-pool co-control and dual-timescale protection. (a)~Short prefills fitting inside decode slack pause decode (\texttt  {admit\_decode=False}) for pure-phase prefill at $f_M$, then resume pure decode at $f_{M,\mathrm  {dec}}$ upon first token; long prompts use Decode-First chunking ($c_M$). (b)~The $\theta - \sigma = 0.10$ margin gap triggers zero-Joule $c_M \downarrow 512$ tightening before pool-targeted L1--L3 boosts.}}{7}{figure.caption.11}\protected@file@percent }
+\newlabel{fig:design_tw}{{6}{7}{Mixed-pool co-control and dual-timescale protection. (a)~Short prefills fitting inside decode slack pause decode (\texttt {admit\_decode=False}) for pure-phase prefill at $f_M$, then resume pure decode at $f_{M,\mathrm {dec}}$ upon first token; long prompts use Decode-First chunking ($c_M$). (b)~The $\theta - \sigma = 0.10$ margin gap triggers zero-Joule $c_M \downarrow 512$ tightening before pool-targeted L1--L3 boosts}{figure.caption.11}{}}
+\@writefile{toc}{\contentsline {paragraph}{Mixed-Pool Co-Control and Per-Instance Slack DVFS.}{7}{section*.12}\protected@file@percent }
+\newlabel{eq:prefill_dvfs}{{5}{7}{Mixed-Pool Co-Control and Per-Instance Slack DVFS}{equation.4.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{Online Calibration and Output Estimation.}{7}{section*.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Prefix-Aware Routing and Protection}{7}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:design:routing}{{4.3}{7}{Prefix-Aware Routing and Protection}{subsection.4.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Multi-Tenant Prefix-Aware Routing.}{7}{section*.14}\protected@file@percent }
+\newlabel{eq:route_score}{{6}{7}{Multi-Tenant Prefix-Aware Routing}{equation.4.6}{}}
+\citation{kwon2023vllm}
+\citation{deepseek2024v2}
+\citation{kwon2023vllm}
+\citation{grattafiori2024llama3}
+\citation{qwen2024qwen25}
+\citation{deepseek2024v2}
+\citation{qwen2025qwen3}
+\citation{patel2024splitwise}
+\citation{bai2024longbench}
+\citation{qin2025mooncake}
+\@writefile{toc}{\contentsline {paragraph}{1\,Hz \texttt  {BudgetAwareShield}.}{8}{section*.15}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}Two-Tier Elasticity and vLLM V1 Co-Design}{8}{subsection.4.4}\protected@file@percent }
+\newlabel{sec:design:elasticity}{{4.4}{8}{Two-Tier Elasticity and vLLM V1 Co-Design}{subsection.4.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{Tier-1 L1 Parking and Soft Decode Isolation.}{8}{section*.16}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Tier-2 L2 \texttt  {CuMem} Transactional TP Switching.}{8}{section*.17}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Minimal-Invasion vLLM V1 Co-Design.}{8}{section*.18}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Evaluation}{8}{section.5}\protected@file@percent }
+\newlabel{sec:eval}{{5}{8}{Evaluation}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Experimental Setup and Profile Validation}{8}{subsection.5.1}\protected@file@percent }
+\newlabel{sec:eval-setup}{{5.1}{8}{Experimental Setup and Profile Validation}{subsection.5.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Testbed, Models, and Workloads.}{8}{section*.19}\protected@file@percent }
+\citation{kwon2023vllm}
+\citation{zhong2024distserve}
+\citation{stojkovic2025dynamollm}
+\citation{ecoserve2026}
+\citation{greenllm2025}
+\@writefile{toc}{\contentsline {paragraph}{Baselines and Iso-SLO Protocol.}{9}{section*.20}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Profile Calibration Validation.}{9}{section*.22}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}End-to-End 8$\times $L20 Live Cluster Evaluation}{9}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:eval-live}{{5.2}{9}{End-to-End \texorpdfstring {8$\times $L20}{8xL20} Live Cluster Evaluation}{subsection.5.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Hybrid SeDG Wins and 3-Point Gate.}{9}{section*.24}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Hard Live Cells.}{9}{section*.25}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 4-mode, 9-tier ($600$--$2,520\,\mathrm  {MHz}$) hardware profile calibration and held-out MAPE validation across six primary model/TP configurations on $8\times $ NVIDIA L20. Every configuration passes our $<5\%$ OSDI accuracy gate across latency and energy.}}{10}{table.caption.21}\protected@file@percent }
+\newlabel{tab:eval_profiles}{{2}{10}{4-mode, 9-tier ($600$--$2,520\,\mathrm {MHz}$) hardware profile calibration and held-out MAPE validation across six primary model/TP configurations on $8\times $ NVIDIA L20. Every configuration passes our $<5\%$ OSDI accuracy gate across latency and energy}{table.caption.21}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Live $8\times $L20 evaluation (Exp2a, $0.65$ load, 12 cells across 3 models $\times $ 4 workloads) and 3-point live qualification gate. (a)~Normalized $\mathrm  {J/good\text  {-}token}$ vs.\ vLLM ($=1.0$); red ``$\times $'' marks cells below the $90.0\%$ Iso-SLO threshold. (b)~Mean SLO attainment across workloads and the 3-point gate.}}{10}{figure.caption.23}\protected@file@percent }
+\newlabel{fig:eval_live_main}{{7}{10}{Live $8\times $L20 evaluation (Exp2a, $0.65$ load, 12 cells across 3 models $\times $ 4 workloads) and 3-point live qualification gate. (a)~Normalized $\mathrm {J/good\text {-}token}$ vs.\ vLLM ($=1.0$); red ``$\times $'' marks cells below the $90.0\%$ Iso-SLO threshold. (b)~Mean SLO attainment across workloads and the 3-point gate}{figure.caption.23}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Full Rate Sweep and Attribution (DES)}{10}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:eval-des}{{5.3}{10}{Full Rate Sweep and Attribution (DES)}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Controlled Attribution and Load Scaling.}{10}{section*.27}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Scale-Out, Interconnect, and Sim-to-Real}{10}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:eval-scaleout}{{5.4}{10}{Scale-Out, Interconnect, and Sim-to-Real}{subsection.5.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Full 1,120-run calibrated DES rate sweep (Exp2c, 4 models $\times $ 7 workloads $\times $ 5 loads $\times $ 8 systems on 8~GPUs). (a)~Iso-SLO energy saving across load fractions $0.25$--$1.00$. (b)~Per-workload Iso-SLO GeoMean saving illustrating controlled attribution against \texttt  {NoDG+DVFS} and \texttt  {FuDG+DVFS}.}}{11}{figure.caption.26}\protected@file@percent }
+\newlabel{fig:eval_des_sweep}{{8}{11}{Full 1,120-run calibrated DES rate sweep (Exp2c, 4 models $\times $ 7 workloads $\times $ 5 loads $\times $ 8 systems on 8~GPUs). (a)~Iso-SLO energy saving across load fractions $0.25$--$1.00$. (b)~Per-workload Iso-SLO GeoMean saving illustrating controlled attribution against \texttt {NoDG+DVFS} and \texttt {FuDG+DVFS}}{figure.caption.26}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Multi-node scale-out, interconnect sensitivity, and Sim-to-Real parity (Exp6). (a)~Iso-SLO energy saving across 16--128~GPUs and 64-GPU constrained $50\,\mathrm  {Gbps}$ RoCE. (b)~2/4/8-GPU DES scaling anchored to live $8\times $L20 runs plus all-12-cell parity ($2.4\%$ MAPE, $R = 0.95$).}}{11}{figure.caption.28}\protected@file@percent }
+\newlabel{fig:eval_scaleout}{{9}{11}{Multi-node scale-out, interconnect sensitivity, and Sim-to-Real parity (Exp6). (a)~Iso-SLO energy saving across 16--128~GPUs and 64-GPU constrained $50\,\mathrm {Gbps}$ RoCE. (b)~2/4/8-GPU DES scaling anchored to live $8\times $L20 runs plus all-12-cell parity ($2.4\%$ MAPE, $R = 0.95$)}{figure.caption.28}{}}
+\@writefile{toc}{\contentsline {paragraph}{Sim-to-Real Parity.}{11}{section*.29}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}Elasticity, Microbenchmarks, and Pending Studies}{11}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:eval-micro}{{5.5}{11}{Elasticity, Microbenchmarks, and Pending Studies}{subsection.5.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{Live L2 Elasticity and Microbenchmarks.}{11}{section*.31}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Pending Live Stress, Diurnal, and Ablation Studies.}{11}{section*.33}\protected@file@percent }
+\citation{yu2022orca}
+\citation{kwon2023vllm}
+\citation{li2023alpaserve}
+\citation{agrawal2024sarathi}
+\citation{sun2024llumnix}
+\citation{zhong2024distserve}
+\citation{patel2024splitwise}
+\citation{qin2025mooncake}
+\citation{ecoserve2026}
+\citation{patel2024polca}
+\citation{stojkovic2025dynamollm}
+\citation{greenllm2025}
+\citation{dao2024flashattention2}
+\citation{zheng2024sglang}
+\citation{qin2025mooncake}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Live $8\times $L20 L2 \texttt  {CuMem} sleep $\mathrm  {TP1}\leftrightarrow \mathrm  {TP2}$ phase latency and transition energy for \texttt  {Qwen2.5-14B-Instruct} and \texttt  {Qwen3-30B-A3B-FP8} (Exp7) vs.\ a ${\sim }28\,\mathrm  {s}$ cold restart.}}{12}{figure.caption.30}\protected@file@percent }
+\newlabel{fig:eval_l2}{{10}{12}{Live $8\times $L20 L2 \texttt {CuMem} sleep $\mathrm {TP1}\leftrightarrow \mathrm {TP2}$ phase latency and transition energy for \texttt {Qwen2.5-14B-Instruct} and \texttt {Qwen3-30B-A3B-FP8} (Exp7) vs.\ a ${\sim }28\,\mathrm {s}$ cold restart}{figure.caption.30}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Control-plane and hardware primitive microbenchmarks measured on $8\times $ NVIDIA L20 (Exp0, profiles, and Exp7).}}{12}{table.caption.32}\protected@file@percent }
+\newlabel{tab:eval_microbench}{{3}{12}{Control-plane and hardware primitive microbenchmarks measured on $8\times $ NVIDIA L20 (Exp0, profiles, and Exp7)}{table.caption.32}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Related Work}{12}{section.6}\protected@file@percent }
+\newlabel{sec:related}{{6}{12}{Related Work}{section.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{LLM Serving and Prefill-Decode Disaggregation.}{12}{section*.34}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Energy-Efficient and DVFS-Aware Serving.}{12}{section*.35}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Prefix Caching and GPU Elasticity.}{12}{section*.36}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Conclusion}{12}{section.7}\protected@file@percent }
+\newlabel{sec:conclusion}{{7}{12}{Conclusion}{section.7}{}}
+\bibstyle{plain}
+\bibdata{ref}
+\bibcite{agrawal2024sarathi}{1}
+\bibcite{bai2024longbench}{2}
+\bibcite{dao2024flashattention2}{3}
+\bibcite{deepseek2024v2}{4}
+\bibcite{ecoserve2026}{5}
+\bibcite{kwon2023vllm}{6}
+\bibcite{li2023alpaserve}{7}
+\bibcite{greenllm2025}{8}
+\bibcite{grattafiori2024llama3}{9}
+\bibcite{patel2024polca}{10}
+\bibcite{patel2024splitwise}{11}
+\bibcite{qin2025mooncake}{12}
+\bibcite{qwen2024qwen25}{13}
+\bibcite{qwen2025qwen3}{14}
+\bibcite{stojkovic2025dynamollm}{15}
+\bibcite{sun2024llumnix}{16}
+\bibcite{yu2022orca}{17}
+\bibcite{zheng2024sglang}{18}
+\bibcite{zhong2024distserve}{19}
+\gdef \@abspage@last{14}

@@ -1,0 +1,65 @@
+\section{Motivation}
+\label{sec:mot}
+
+We profile four open-weight models---Llama-3.1-8B-Instruct, Qwen2.5-14B-Instruct, DeepSeek-V2-Lite-Chat, and Qwen3-30B-A3B-FP8---across nine SM clock tiers ($600$--$2,520\,\mathrm{MHz}$) on an $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe Gen4) server running vLLM~0.10.1.1~(V1).
+This study exposes four coupled bottlenecks that guide \sysname{}.
+
+\subsection{Divergent Phase Scaling and Clock-Coupling Tax}
+\label{sec:mot_coupling}
+
+Prefill and decode scale in opposite directions under GPU DVFS (Figure~\ref{fig:mot_coupling}(a)).
+For Llama-3.1-8B-Instruct prefill ($L = 2,048$), dropping the SM clock from $2,520\,\mathrm{MHz}$ to $1,200\,\mathrm{MHz}$ slows execution by $1.93\times$ ($0.30\,\mathrm{s}$ to $0.57\,\mathrm{s}$) and raises energy by $17.3\%$ ($98.1\,\mathrm{J}$ to $115.1\,\mathrm{J}$); minimum prefill energy occurs at $2,100\,\mathrm{MHz}$ ($93.5\,\mathrm{J}$, $278.2\,\mathrm{W}$), whereas $600\,\mathrm{MHz}$ inflates energy by $+78.8\%$.
+Decode ($B = 16, C = 2,048$) shows the inverse curve: lowering the clock from $2,520\,\mathrm{MHz}$ to $1,200\,\mathrm{MHz}$ cuts power by $24.2\%$ ($265.1\,\mathrm{W}$ to $200.9\,\mathrm{W}$) with only $8.3\%$ step slowdown ($29.4\,\mathrm{ms}$ to $31.8\,\mathrm{ms}$), reducing decode energy by $17.9\%$ ($21.3\%$ at $1,800\,\mathrm{MHz}$).
+Larger dense and sparse MoE models exhibit the same split: Qwen2.5-14B-Instruct minimizes prefill energy at $2,100\,\mathrm{MHz}$ yet saves $16.0\%$ decode energy at $1,500\,\mathrm{MHz}$, while Qwen3-30B-A3B-FP8 cuts decode power by $28.8\%$ at $1,800\,\mathrm{MHz}$ ($14.7\%$ less energy) even as prefill needs $2,100$--$2,310\,\mathrm{MHz}$ to avoid a $3.7\times$ slowdown at $600\,\mathrm{MHz}$.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figure/03-motivation/fig3_clock_coupling_power.pdf}
+  \caption{Hardware DVFS profiling on NVIDIA L20 ($600$--$2,520\,\mathrm{MHz}$). (a)~Measured prefill ($L = 3,072$) vs.\ decode ($B = 16, C = 1,024$) power and normalized latency alongside the ${\sim}37\,\mathrm{W}$ L1 clock-floor baseline. (b)~Clock-coupling energy tax on Mixed GPUs across dense (Llama-3.1-8B, Qwen2.5-14B) and sparse MoE (Qwen3-30B-A3B-FP8, DeepSeek-V2-Lite) models, plus decode power drop from $2,520$ to $1,200\,\mathrm{MHz}$.}
+  \label{fig:mot_coupling}
+\end{figure*}
+
+Co-locating chunked prefill and decode on a Mixed GPU locks both phases to one physical clock $f_M$, imposing a \emph{clock-coupling tax} ($\Delta P_{\mathrm{tax}}$) amplified by mixed-iteration interference ($\alpha$) (Figure~\ref{fig:mot_coupling}(b)).
+High $f_M$ ($2,100$--$2,520\,\mathrm{MHz}$) over-clocks every co-running decode step at high voltage, whereas low $f_M$ ($1,200$--$1,500\,\mathrm{MHz}$) dilates prefill chunks and co-tenant TPOT.
+For cold prompts at $(L = 4,096, K = 128)$, the coupling tax reaches $44.5\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat ($+33.1\%$ over PD) and $28.4\,\mathrm{J}$ on Qwen3-30B-A3B-FP8, climbing to $93.7\,\mathrm{J}$ and $69.7\,\mathrm{J}$ at $L = 8,192$.
+
+\insightbox{Insight 1}{Prefill and decode minimize energy at opposite ends of the DVFS curve; sharing one Mixed clock $f_M$ imposes a clock-coupling tax up to $44.5$--$93.7\,\mathrm{J}$ on long cold prompts, especially on sparse MoE models.}
+
+\subsection{2D Crossover: APC and Short-Output Blind Spots}
+\label{sec:mot_crossover}
+
+Pure PD disaggregation decouples $f_P$ and $f_D$, yet routing every request across \texttt{P}$\to$\texttt{D} degrades energy across broad $(L, K)$ regimes (Figure~\ref{fig:mot_crossover}).
+Over PCIe Gen4, each disaggregated request pays $17.3$--$29.8\,\mathrm{GB/s}$ NCCL P2P transfer time, $3.8$--$8.4\,\mathrm{ms}$ handoff latency, and $E_{\mathrm{kv}}(L) = 1.1$--$18.2\,\mathrm{J}$ across $L = 64$--$8,192$.
+For short prompts or short outputs, transfer overhead outweighs clock-coupling savings: on Llama-3.1-8B-Instruct ($128\,\mathrm{KB/tok}$) with cold prompts and DVFS, pure PD burns $20.4\,\mathrm{J}$ vs.\ $15.7\,\mathrm{J}$ for Mixed at $(L = 64, K = 32)$ ($+30.0\%$) and loses across $25/32$ grid cells ($78.1\%$); Qwen3-30B-A3B-FP8 ($96\,\mathrm{KB/tok}$) similarly favors Mixed on $17/32$ cold cells ($L \le 512$).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figure/03-motivation/fig4_crossover_apc.pdf}
+  \caption{2D Mixed-vs.-PD energy crossover across $(L, K)$, APC hit rate, and link bandwidth. (a)~On Qwen3-30B-A3B-FP8, raising APC from $0\%$ to $60\%$ shrinks uncached compute ($L_u$) while keeping cross-GPU KV transfer proportional to full $L$, reducing the PD-beneficial area from $47\%$ to $28\%$. (b)~Model KV footprint (MLA $18\,\mathrm{KB/tok}$ vs.\ GQA $128\,\mathrm{KB/tok}$) governs the PD-preferred fraction far more strongly than interconnect speed ($12$--$300\,\mathrm{GB/s}$).}
+  \label{fig:mot_crossover}
+\end{figure*}
+
+Automatic Prefix Caching widens this blind spot because prefill compute and KV transfer scale with different lengths (Figure~\ref{fig:mot_crossover}(a)).
+At $60\%$ prefix reuse ($h = 0.60$), prefill processes only $L_u = 0.4L$ uncached tokens, cutting the Mixed coupling tax by $2.3\times$--$2.6\times$ (e.g., $28.4\,\mathrm{J}$ to $10.7\,\mathrm{J}$ on Qwen3-30B-A3B-FP8 at $L = 4,096, K = 128$), whereas stateless \texttt{P}$\to$\texttt{D} still transfers all $L$ KV tokens ($4.1\,\mathrm{J}$ on Qwen3-30B-A3B-FP8; $10.0\,\mathrm{J}$ on Llama-3.1-8B-Instruct).
+Raising APC from $0\%$ to $60\%$ thus shrinks PD-preferred cells from $15/32$ ($47\%$) to $9/32$ ($28\%$) on Qwen3-30B-A3B-FP8 and from $7/32$ to $2/32$ on Llama-3.1-8B-Instruct.
+Faster fabrics do not remove this crossover (Figure~\ref{fig:mot_crossover}(b)): sweeping bandwidth across $12$, $50$, and $300\,\mathrm{GB/s}$ at $50\%$ APC leaves Mixed winning $18/32$--$28/32$ cells on GQA and FP8 MoE models even over $300\,\mathrm{GB/s}$ NVLink, whereas compact MLA ($18\,\mathrm{KB/tok}$) favors PD on $25/32$--$26/32$ cells.
+
+\insightbox{Insight 2}{Neither pure Mixed nor pure PD is globally energy-optimal; the crossover forms a 2D surface over uncached length $L_u$, output length $K$, and KV size that persists even over NVLink.}
+
+\subsection{Multi-Tenant Interference and Elasticity Cliffs}
+\label{sec:mot_tenant}
+\label{sec:mot_elastic}
+
+Multi-tenant mixes combine tight-SLO chat and code completion with long-context RAG and CoT agents.
+On shared Mixed GPUs, bursty long prefills inject TPOT spikes into co-running decode batches, so any fixed chunk budget $c_M$ either starves heavy-prompt TTFT or violates the tightest active tenant's $T_{\mathrm{tpot}}$.
+Conversely, pure PD fragments capacity across rigid \texttt{P} and \texttt{D} silos as prompt-to-output ratios shift, causing DistServe to miss the $90.0\%$ SLO target on $5/12$ live $8\times$L20 cells ($70.0\%$ mean SLO, \S\ref{sec:eval}).
+Reactive DVFS controllers sharing the planner's latency threshold further induce clock thrashing between planned down-clocking and reactive jumps to $2,520\,\mathrm{MHz}$.
+
+\insightbox{Insight 3}{Multi-tenant serving requires tightest-SLO co-control of Mixed chunk budgets and temporal windows, plus an explicit margin gap separating steady-state planning from reactive protection.}
+
+Finally, diurnal traffic swings expose two hardware elasticity cliffs.
+First, an active-idle L20 holding weights at $2,520\,\mathrm{MHz}$ draws $P_{\mathrm{idle}} = 80.0$--$81.7\,\mathrm{W}$ ($23\%$ of TDP), whereas locking floor clocks ($210\,\mathrm{MHz}$ SM, $405\,\mathrm{MHz}$ memory) with weights resident cuts draw by $53.4\%$--$54.7\%$ to $P_{L1} = 35.8$--$37.6\,\mathrm{W}$ with ${\sim}150\,\mathrm{ms}$ wake-up.
+Second, $14$B--$30$B models ($29.5$--$30.5\,\mathrm{GB}$) hit a TP1-to-TP2 capacity cliff: moving from TP1 to TP2 expands KV capacity $5.5\times$ on Qwen2.5-14B-Instruct ($44,528$ to $243,392$ tokens, cutting decode step from $53.1$ to $31.6\,\mathrm{ms/tok}$) and $5.9\times$ on Qwen3-30B-A3B-FP8 ($81,680$ to $480,256$ tokens).
+Cold restarts disrupt serving for ${\sim}28\,\mathrm{s}$ or longer, whereas vLLM~V1 \texttt{CuMem} offloading frees ${\sim}95\%$ of VRAM to pinned host RAM and completes transactional $\mathrm{TP1} \leftrightarrow \mathrm{TP2}$ transitions in $15.6$--$19.7\,\mathrm{s}$ (\S\ref{sec:eval}).
+
+\insightbox{Insight 4}{Pairing ${\sim}150\,\mathrm{ms}$ L1 clock-floor parking ($35.8$--$37.6\,\mathrm{W}$) with $15.6$--$19.7\,\mathrm{s}$ L2 \texttt{CuMem} $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ switching delivers zero-downtime elasticity across both fast bursts and diurnal shifts.}

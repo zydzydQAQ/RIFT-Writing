@@ -1,0 +1,17 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{LLM Serving and Prefill-Decode Disaggregation.}
+Iteration-level batching (Orca~\cite{yu2022orca}), paged KV caches (vLLM~\cite{kwon2023vllm}), model-parallel multiplexing (AlpaServe~\cite{li2023alpaserve}), chunked prefill (Sarathi-Serve~\cite{agrawal2024sarathi}), and live migration (Llumnix~\cite{sun2024llumnix}) maximize throughput on homogeneous replicas, yet co-located phases share one GPU clock domain and pay the clock-coupling tax.
+Spatially disaggregated systems---DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, and Mooncake~\cite{qin2025mooncake}---isolate prefill and decode pools for goodput or KV capacity, whereas EcoServe~\cite{ecoserve2026} rotates intra-instance temporal P/D windows on PCIe clusters at full clock.
+\sysname{} unifies spatial, temporal, and frequency control via SeDG, blending \texttt{P}, \texttt{D}, and co-controlled \texttt{M} pools dynamically along the live energy crossover.
+
+\paragraph{Energy-Efficient and DVFS-Aware Serving.}
+POLCA~\cite{patel2024polca} characterizes cluster power headroom under datacenter power caps.
+DynamoLLM~\cite{stojkovic2025dynamollm} partitions homogeneous NoDG clusters into nine shape subpools with $5\,\mathrm{s}$ per-pool DVFS, whereas GreenLLM~\cite{greenllm2025} applies phase-separated DFS across fixed disaggregated pools.
+Both remain bound to static topologies: DynamoLLM pays mixed-iteration clock coupling, while GreenLLM lacks a Mixed fallback pool and L1 standby tier, hurting short-output SLOs and low-load power.
+\sysname{} co-optimizes topology, per-instance clocks, V1 chunk budgets, and L1/L2 elasticity inside a sub-millisecond C++17 planner guarded by a 1\,Hz \texttt{BudgetAwareShield}.
+
+\paragraph{Prefix Caching and GPU Elasticity.}
+FlashAttention-2~\cite{dao2024flashattention2}, SGLang RadixAttention~\cite{zheng2024sglang}, and Mooncake's KV pool~\cite{qin2025mooncake} eliminate redundant prefill compute and directly shift the disaggregation boundary by shrinking $L_u$ while leaving KV handoff proportional to $L$.
+\sysname{} folds realized APC hit rates, per-tenant SLOs, and PCIe/RoCE transfer costs into online planning and routing, and pairs ${\sim}150\,\mathrm{ms}$ L1 clock parking with transactional L2 \texttt{CuMem} $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ switching to bridge burst and diurnal elasticity.
