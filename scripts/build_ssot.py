@@ -623,7 +623,8 @@ def process_profiles_and_motivation(M: Dict[str, str]):
                 cell_fc = cmap(norm_v)
                 ax_a.text(c_i, r_i, lbl, ha="center", va="center", fontsize=5.3, fontweight="bold" if abs(vi) <= 3 else "normal",
                           color=txt_col,
-                          bbox=dict(boxstyle="square,pad=0.07", fc=cell_fc, ec="none", alpha=0.96),
+                          path_effects=[pe.withStroke(linewidth=1.5, foreground=cell_fc)],
+                          bbox=dict(boxstyle="round,pad=0.14", fc=cell_fc, ec="none", alpha=1.0),
                           zorder=7)
 
     Xg, Yg = np.meshgrid(np.arange(len(Ls)), np.arange(len(Ks)))
@@ -714,7 +715,8 @@ def process_profiles_and_motivation(M: Dict[str, str]):
                      edgecolor="#222222", lw=0.45, zorder=4)
         for xi in range(len(models_4b)):
             ax_b.text(xi + dx, m_v[xi] / 2.0, f"{int(m_v[xi])}", ha="center", va="center",
-                      fontsize=5.6, fontweight="bold", color="#111111", zorder=6)
+                      fontsize=5.6, fontweight="bold", color="#111111",
+                      path_effects=[pe.withStroke(linewidth=2.4, foreground="#D68910")], zorder=6)
             ax_b.text(xi + dx, 32.8, "12" if bi == 0 else "900", ha="center", va="bottom",
                       fontsize=5.3, color="#444444", zorder=6)
 
@@ -1049,9 +1051,9 @@ def process_exp2c(M: Dict[str, str]):
                   arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.7), zorder=10)
     ax_a.text(0.65, r_map[0.65] + 2.2, f"{r_map[0.65]:.1f}%", fontsize=5.6, fontweight="bold",
               color="#1B4F72", ha="center", va="bottom", zorder=10)
-    ax_a.text(0.99, 3.0, f"All-cell #1: RIFT {M['DesRiftAllSav']}%\n(FuDG {M['DesFuDgPassPct']}%, Grn {M['DesGrnPassPct']}% pass)",
-              fontsize=5.3, color="#2C3E50", ha="right", va="bottom",
-              bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="#BFC9CA", lw=0.5, alpha=0.94), zorder=9)
+    ax_a.text(1.02, 43.8, f"All-cell #1: RIFT {M['DesRiftAllSav']}%\n(FuDG {M['DesFuDgPassPct']}%, Grn {M['DesGrnPassPct']}% pass)",
+              fontsize=5.3, color="#2C3E50", ha="right", va="top",
+              bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="#BFC9CA", lw=0.5, alpha=0.95), zorder=9)
 
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xlabel("Normalized Load Fraction", labelpad=5.0)
@@ -1554,18 +1556,20 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     st_di  = "FINAL_V3 (Live)" if ab_live["live_di"]      else "PENDING_LIVE (DES Preview fallback)"
     live_tag = "FINAL_V3 (Live 15/15)" if live_info["live_stage1_curves"] >= 15 else f"INTERIM_LIVE_V3 ({live_info['live_stage1_curves']}/15 curves, {live_info['live_stage1_rows']} rows)"
 
-    # Stage 6 (sim2real) & Stage 7 (mooncake_anchor) live status
-    p_s6_live = V3_DIR / "exp6a_aligned_sim2real_des.csv"
+    # Stage 6 (sim2real: live + matched DES) & Stage 7 (mooncake_anchor) live status
+    p_s6_live = V3_DIR / "exp6a_aligned_sim2real_live.csv"
+    p_s6_des_live = V3_DIR / "exp6a_aligned_sim2real_des.csv"
     p_s6_prev = V3_PREV / "exp6a_aligned_sim2real_des.csv"
     if p_s6_live.exists() and p_s6_live.stat().st_size > 200:
-        s6_rows = len(pd.read_csv(p_s6_live))
+        s6_live_rows = len(pd.read_csv(p_s6_live))
+        s6_des_rows = len(pd.read_csv(p_s6_des_live)) if (p_s6_des_live.exists() and p_s6_des_live.stat().st_size > 200) else 0
         s6_prov = f"live (`{M['CodeGitSha']}`)"
-        s6_scope = f"{s6_rows} rows (2/4/8-GPU multi_tenant_mix)"
-        st_s6 = "FINAL_V3 (Live)"
+        s6_scope = f"{s6_live_rows} live / {s6_des_rows} DES rows (2/4/8-GPU multi_tenant_mix)"
+        st_s6 = "FINAL_V3 (Live)" if (s6_live_rows >= 36 and s6_des_rows >= 36) else f"INTERIM_LIVE_V3 ({s6_live_rows} live rows)"
     elif p_s6_prev.exists():
         s6_rows = len(pd.read_csv(p_s6_prev))
         s6_prov = "`des_preview` (pre-`4e96f0e`)"
-        s6_scope = f"{s6_rows} rows (2/4/8-GPU multi_tenant_mix)"
+        s6_scope = f"{s6_rows} DES preview rows (2/4/8-GPU multi_tenant_mix)"
         st_s6 = "PENDING_LIVE (DES Preview only; not plotted)"
     else:
         s6_prov, s6_scope, st_s6 = "queued", "0 rows", "PENDING_LIVE"
@@ -1607,7 +1611,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `{st_slo}` |
 | Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows | `{st_ab}` |
 | Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | `des_preview` (pre-`4e96f0e`) | 6 rows + 1,800s timeseries (Qwen2.5-14B TP2) | `{st_di}` |
-| Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_des.csv`) | {s6_prov} | {s6_scope} | `{st_s6}` |
+| Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_{{live,des}}.csv`) | {s6_prov} | {s6_scope} | `{st_s6}` |
 | Live Stage 7 Mooncake Anchor (`exp2b_aligned_mooncake_anchor.csv`) | {s7_prov} | {s7_scope} | `{st_s7}` |
 | Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `{M['NegTwPairedRuns']}` pairs (`{M['NegTwMaxDeltaPct']}%`), L2 `+{M['NegLTwoEtoEWorseMin']}--{M['NegLTwoEtoEWorseMax']}%` | `FINAL_V3` |
 

@@ -48,7 +48,7 @@ This paper studies how to minimize cluster energy per SLO-compliant output token
 - **Action**: If time permits before the full-paper deadline, add a short time-to-convergence measurement (e.g., replans required for $\kappa$ to stabilize) or per-step residual tracking experiment.
 
 ### M3. Single-Node Live Hardware Scope (`Hardware Constraint`)
-- **Issue**: All live hardware measurements run on a single-node $8\times$L20 PCIe Gen4 server; multi-node 16--128 GPU NVLink/RoCE claims rely on calibrated DES. While the sim-to-real parity is grounded by `<5%` end-to-end model MAPE, adding a live-vs.-DES parity check on the finalized 15/15 Stage-1 live curves (once Stage 6 `exp6a_aligned_sim2real_des.csv` completes) will substantially strengthen reviewer confidence in the 16--128 GPU extrapolation.
+- **Issue**: All live hardware measurements run on a single-node $8\times$L20 PCIe Gen4 server; multi-node 16--128 GPU NVLink/RoCE claims rely on calibrated DES. While the sim-to-real parity is grounded by `<5%` end-to-end model MAPE, adding a live-vs.-DES parity check on the finalized 15/15 Stage-1 live curves (once Stage 6 `exp6a_aligned_sim2real_{live,des}.csv` completes) will substantially strengthen reviewer confidence in the 16--128 GPU extrapolation.
 
 ---
 

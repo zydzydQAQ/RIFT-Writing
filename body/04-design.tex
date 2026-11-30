@@ -113,9 +113,10 @@ Acting blindly on periodic DP outputs destabilizes live clusters during workload
 Our $\LocSupervisor$-line C++ \texttt{PlanSupervisor} (Figure~\ref{fig:design_safety}(a)) enforces three sequential gates before any topology switch commits.
 \emph{Gate~1 (Fabric Ceiling)} estimates single-node PCIe KV transfer load $\rho_{\mathrm{fab}}$ and blocks Pure-PD whenever $\rho_{\mathrm{fab}} \ge 0.88$.
 
-\emph{Gate~2 (Live Saturation Escape \& Anti-Ping-Pong Veto)} first tries in-place Decode growth inside Pure-PD, firing PD$\to$Hybrid/M escape only on Decode KV saturation ($\ge 88\%$ mean with waits or $\ge 96\%$ max) or live TPOT collapse ($<88\%$ with infeasible PD at $\ge 72\%$ mean or $\ge 82\%$ max KV over consecutive stress ticks), while holding healthy Pure-PD ($<80\%$ mean, $<92\%$ max KV, zero waits).
-Symmetrically, Gate~2 vetoes M$\to$PD/Hybrid when projected Decode batch hits $\ge 55\%$ of $B_{\max}$ or cluster KV hits $\ge 70\%$--$72\%$ mean ($\ge 88\%$ max), enforcing $30$--$35\,\mathrm{s}$ post-escape holds (up to $120\,\mathrm{s}$ if KV stays $\ge 62\%$ mean / $\ge 80\%$ max).
-\emph{Gate~3 (Hysteresis \& Streaks)} requires at least $3\%$ horizon energy gain over $\Pi_{\mathrm{cur}}$, enforces a $15\,\mathrm{s}$ cooldown ($6\,\mathrm{s}$ under overload), and demands 2-to-3 consecutive agreeing replans before flipping paradigms.
+\emph{Gate~2 (Live Saturation Escape \& Anti-Ping-Pong Veto)} first grows Decode slots inside Pure-PD, escaping to Hybrid or Mixed on Decode KV saturation ($\ge 88\%$ mean with waits or $\ge 96\%$ max) or live TPOT collapse ($<88\%$ with infeasible PD at $\ge 72\%$ mean or $\ge 82\%$ max KV over consecutive stress ticks).
+Healthy Pure-PD ($<80\%$ mean, $<92\%$ max KV, zero waits) holds steady.
+Symmetrically, Gate~2 vetoes M$\to$PD/Hybrid when projected Decode batch reaches $\ge 55\%$ of $B_{\max}$ or cluster KV hits $\ge 70\%$--$72\%$ mean ($\ge 88\%$ max), holding Mixed for $30$--$35\,\mathrm{s}$ (up to $120\,\mathrm{s}$ if KV stays $\ge 62\%$ mean / $\ge 80\%$ max).
+\emph{Gate~3 (Hysteresis \& Streaks)} requires $\ge 3\%$ energy gain, a $15\,\mathrm{s}$ cooldown ($6\,\mathrm{s}$ on overload), and 2--3 agreeing replans.
 
 \paragraph{4-Multiplier Calibrator and Right-Censored Estimator.}
 To absorb hardware drift and cross-workload cache effects without conflating Mixed interference with disaggregated latency, \sysname{} tracks four independent multipliers $(\kappa_{P,\mathrm{ttft}}, \kappa_{D,\mathrm{tpot}}, \kappa_{M,\mathrm{ttft}}, \kappa_{M,\mathrm{tpot}}) \in [0.80, 1.60]$ updated via damped EWMA before each replan.
@@ -141,19 +142,19 @@ Path terms capture remote KV hop cost ($\delta_{\mathrm{loc}} \in [0.004, 0.14]$
 
 \paragraph{Per-Instance Slack DVFS and L1 Parking.}
 Rather than pinning entire pools to static clocks~\cite{stojkovic2025dynamollm}, \sysname{} applies NVML upper-cap locks \texttt{[210, f]} so memory stays at $9{,}001\,\mathrm{MHz}$ while idle SMs drop automatically to $210\,\mathrm{MHz}$.
-On arrivals and calm 1\,Hz ticks (one-tick confirmation, $0.8$--$1.0\,\mathrm{s}$ cooldown, $\ge 1.35\times$ round-trip switch-energy amortization on decode drops), each Prefill GPU minimizes active plus switch energy above $P_{\mathrm{idle}}^{\min}$:
+On arrivals and calm 1\,Hz ticks (one-tick confirm, $0.8$--$1.0\,\mathrm{s}$ cooldown, $\ge 1.35\times$ switch-energy amortization on decode drops), Prefill GPUs minimize active plus switch energy above $P_{\mathrm{idle}}^{\min}$:
 \begin{equation}
   f_P^* = \arg\min_{f \in \mathcal{F}_{\mathrm{ok}}} \; t_p(L_u, f)\bigl(P_p(L_u, f) - P_{\mathrm{idle}}^{\min}\bigr) + E_{\mathrm{sw}},
   \label{eq:prefill_dvfs}
 \end{equation}
-fitting queued, active, KV, and switch time inside $0.78\,T_{\mathrm{ttft}}/\kappa_{\mathrm{ttft}}$ unloaded or $0.70$ when queued/co-decoding ($0.58$ head-of-line cap for single prompts $L_u \ge 2{,}048$).
-Decode GPUs apply Little's-Law KV-constrained selection against $0.85\,T_{\mathrm{tpot}}/\kappa_{\mathrm{tpot}}$ ($0.78$ single-slot at $C \ge 2{,}048$), holding the 40th-quantile tier ($1{,}500\,\mathrm{MHz}$ on L20) during pending KV transfers ($\ge 45\%$ KV) and KV-pressure floors ($\ge 85\%$ / $\ge 94\%$; queued $\ge 74\%$ / $\ge 82\%$) up to the Decode Pareto knee.
-During sustained valleys, \texttt{PoolPlanner} parks excess VRAM-resident slots in \texttt{ParkedL1} ($210/405\,\mathrm{MHz}$, $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$, ${\sim}150\,\mathrm{ms}$ wake).
-Retiring busy Decode slots uses \emph{soft isolation} in \texttt{OnlineScheduler} until in-flight counts reach zero, preventing HTTP~503 P2P deadlocks.
+fitting queued, active, KV, and switch time inside $0.78\,T_{\mathrm{ttft}}/\kappa_{\mathrm{ttft}}$ unloaded or $0.70$ when queued/co-decoding ($0.58$ HoL cap for single prompts $L_u \ge 2{,}048$).
+Decode GPUs run Little's-Law KV-constrained selection against $0.85\,T_{\mathrm{tpot}}/\kappa_{\mathrm{tpot}}$ ($0.78$ single-slot at $C \ge 2{,}048$).
+They enforce a 40th-quantile floor ($1{,}500\,\mathrm{MHz}$ on L20) during pending KV transfers ($\ge 45\%$ KV) and KV-pressure floors ($\ge 85\%$/$94\%$; queued $\ge 74\%$/$82\%$) up to the Decode Pareto knee.
+During sustained valleys, \texttt{PoolPlanner} parks excess VRAM-resident slots in \texttt{ParkedL1} ($210/405\,\mathrm{MHz}$, $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$, ${\sim}150\,\mathrm{ms}$ wake), and \texttt{OnlineScheduler} soft-drains busy Decode slots to zero before retirement to avoid HTTP~503 P2P deadlocks.
 
 \paragraph{Margin-Separated 1\,Hz Shield.}
 \texttt{BudgetAwareShield} enforces $\sigma = 0.80 < \theta = 0.90$ at construction, establishing a $10\%$ anti-oscillation deadband (Figure~\ref{fig:design_safety}(b)).
 Every $1\,\mathrm{s}$, Shield checks trailing p90 normalized TTFT/TPOT, a 12-step EWMA inter-token latency (ITL) tracker, stuck prefills, and Decode KV/queue pressure.
 Explicit \emph{bubble immunity} suppresses false alarms during normal Token $1\to 2$ handoff gaps.
-On breach, Shield executes Level-1 pool-targeted boosts ($+2$ clock tiers up to $2{,}100\,\mathrm{MHz}$) and escalates in one tick to Level-2 ($2{,}520\,\mathrm{MHz}$ plus \texttt{urgent\_l1\_wake} when spares exist), alongside symmetric pool rescue (\texttt{P}$\to$\texttt{D}, \texttt{D}$\to$\texttt{P}, \texttt{D}$\to$\texttt{M}).
+On breach, Shield issues Level-1 pool-targeted boosts ($+2$ tiers up to each pool's Pareto knee---$2{,}100$--$2{,}310\,\mathrm{MHz}$ on L20) and escalates in one tick to Level-2 (up to $2{,}520\,\mathrm{MHz}$ plus \texttt{urgent\_l1\_wake} when spares exist), alongside symmetric pool rescue (\texttt{P}$\to$\texttt{D}, \texttt{D}$\to$\texttt{P}, \texttt{D}$\to$\texttt{M}).
 Four independent risk latches (Prefill, Decode, PD-path, Mixed-path) decay individually after quiet probes, releasing healthy pools without waiting for unrelated traffic to clear.

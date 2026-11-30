@@ -1,6 +1,6 @@
 # RIFT OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
-- **Last SSOT Sync**: `2026-11-30 23:15 UTC`
+- **Last SSOT Sync**: `2026-11-30 23:26 UTC`
 - **Tracked Codebase (`/root/RIFT` HEAD)**: `ee1c97f` (`39` core runtime files, `30,684` raw / `28,666` non-blank LOC)
 - **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
 - **Scientific Integrity Guards Active**:
@@ -25,7 +25,7 @@
 | Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `PENDING_LIVE (DES Preview fallback)` |
 | Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows | `PENDING_LIVE (DES Preview fallback)` |
 | Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | `des_preview` (pre-`4e96f0e`) | 6 rows + 1,800s timeseries (Qwen2.5-14B TP2) | `PENDING_LIVE (DES Preview fallback)` |
-| Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_des.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows (2/4/8-GPU multi_tenant_mix) | `PENDING_LIVE (DES Preview only; not plotted)` |
+| Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_{live,des}.csv`) | `des_preview` (pre-`4e96f0e`) | 36 DES preview rows (2/4/8-GPU multi_tenant_mix) | `PENDING_LIVE (DES Preview only; not plotted)` |
 | Live Stage 7 Mooncake Anchor (`exp2b_aligned_mooncake_anchor.csv`) | live (`ee1c97f`) | 5/6 rows (distserve, dynamollm, ecoserve, greenllm, vllm) | `INTERIM_LIVE_V3 (5/6 systems)` |
 | Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `18` pairs (`0.0000%`), L2 `+1.4--13.2%` | `FINAL_V3` |
 
