@@ -3,7 +3,7 @@
 
 Reads strictly read-only from:
   - /data/rift-results/osdi27_v3/ (primary v3 profiles, exp0, exp1*, exp2c, exp6_scaleout*,
-    gate_live_3pt, live Stage 1 exp2_aligned_rate_scale, and live Stages 2-6 with transparent
+    gate_live_3pt, live Stage 1 exp2_aligned_rate_scale, and live Stages 2-7 with transparent
     des_preview fallback when live stages are pending)
   - /data/rift-results/osdi27/exp7_live_l2_tp_bench_{14b,30b_fp8}.json (Sec. 7 L2 negative finding)
   - /root/RIFT/outputs/batch4_regression_final/{E_temporal_window,F_l2_tp_scale,G_mismatch_25pct}.csv
@@ -378,11 +378,9 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     M["MotDcPowDropMin"] = f"{min(float(M['MotLlamaDcPowDrop']), float(M['MotQwenThirtyDcPowDrop'])):.1f}"
     M["MotDcPowDropMax"] = f"{max(float(M['MotLlamaDcPowDrop']), float(M['MotQwenThirtyDcPowDrop'])):.1f}"
 
-    # Idle & L1 baselines (placed in guaranteed open white space: ax_a2 1.0x sits at ~70 W!)
-    ax_a.axhline(float(np.mean(idle_2520s)), color="#7F8C8D", ls="-.", lw=0.85, zorder=2.5)
-    ax_a.text(2555, float(np.mean(idle_2520s)) + 8, f"Idle {min(idle_2520s):.1f}\u2013{max(idle_2520s):.1f} W",
-              fontsize=5.4, color="#4D5656", ha="right", va="bottom",
-              bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.88), zorder=7)
+    # Idle & L1 baselines (Idle callout placed on ax_a2 in open white space above 1.0x latency curves!)
+    idle_mean = float(np.mean(idle_2520s))
+    ax_a.axhline(idle_mean, color="#7F8C8D", ls="-.", lw=0.85, zorder=2.5)
     ax_a.axhline(float(np.mean(l1_pows)), color="#2C3E50", ls=":", lw=1.0, zorder=2.5)
     ax_a.text(1580, 4.5, f"L1 Parked ({min(l1_pows):.1f}\u2013{max(l1_pows):.1f} W)",
               fontsize=5.55, color="#2C3E50", ha="center", va="bottom",
@@ -402,6 +400,16 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     ax_a2.set_ylim(0.30, 4.40)
     ax_a2.set_yticks([1.0, 2.0, 3.0, 4.0])
     ax_a2.set_yticklabels(["1\u00d7", "2\u00d7", "3\u00d7", "4\u00d7"])
+
+    ax_a2.annotate(
+        f"Idle {min(idle_2520s):.1f}\u2013{max(idle_2520s):.1f} W",
+        xy=(2455, idle_mean), xycoords=ax_a.transData,
+        xytext=(2560, 122), textcoords=ax_a.transData,
+        fontsize=5.4, color="#4D5656", ha="right", va="bottom",
+        bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="#BDC3C7", lw=0.45, alpha=0.95),
+        arrowprops=dict(arrowstyle="->", color="#7F8C8D", lw=0.65, shrinkA=1, shrinkB=1),
+        zorder=9,
+    )
 
     ax_a.annotate(
         f"2520\u21921200 MHz:\nDecode \u2212{M['MotLlamaDcPowDrop']}% W, +{M['MotLlamaDcLatUp']}% lat",
@@ -611,9 +619,12 @@ def process_profiles_and_motivation(M: Dict[str, str]):
                 lbl = "0" if vi == 0 else f"{vi:+d}"
                 is_dark = (val > 16.0 or val < -14.0)
                 txt_col = "white" if is_dark else "#111111"
-                halo_col = "#154360" if val > 16.0 else ("#922B21" if val < -14.0 else "white")
+                norm_v = float(np.clip((val - (-25.0)) / (35.0 - (-25.0)), 0.0, 1.0))
+                cell_fc = cmap(norm_v)
                 ax_a.text(c_i, r_i, lbl, ha="center", va="center", fontsize=5.3, fontweight="bold" if abs(vi) <= 3 else "normal",
-                          color=txt_col, path_effects=[pe.withStroke(linewidth=1.6, foreground=halo_col)], zorder=7)
+                          color=txt_col,
+                          bbox=dict(boxstyle="square,pad=0.07", fc=cell_fc, ec="none", alpha=0.96),
+                          zorder=7)
 
     Xg, Yg = np.meshgrid(np.arange(len(Ls)), np.arange(len(Ks)))
     ax_a.contour(Xg, Yg, Z0_bin, levels=[0.0], colors=["#111111"], linewidths=[1.45], linestyles=["-"], zorder=4)
@@ -651,7 +662,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     ax_a.legend(handles=h_a, loc="lower center", bbox_to_anchor=(0.50, 1.01),
                 ncol=2, frameon=False, fontsize=5.75, handlelength=1.45, handletextpad=0.3, columnspacing=0.6)
 
-    # Panel (b): Interconnect Sensitivity (exp1b, APC=50%, 12 vs 900 GB/s NVLink 4) — 3-way breakdown!
+    # Panel (b): Interconnect Sensitivity (exp1b, APC=50%, 12 vs 900 GB/s NVLink 4) — C2 exhaustive 4-way partition!
     models_4b = ["Llama-3.1-8B-Instruct", "Qwen2.5-14B-Instruct", "Qwen3-30B-A3B-FP8", "DeepSeek-V2-Lite-Chat"]
     rows_4b = []
     for m in models_4b:
@@ -665,17 +676,24 @@ def process_profiles_and_motivation(M: Dict[str, str]):
             m_win = int((both & (sub["mixed_energy_j"] <= sub["pd_energy_j"])).sum())
             pd_e  = int((both & (sub["pd_energy_j"] < sub["mixed_energy_j"])).sum())
             pd_inf = int(((~m_ok) & p_ok).sum())
+            m_only = int((m_ok & (~p_ok)).sum())
+            both_infeas = int(((~m_ok) & (~p_ok)).sum())
+            if m_win + pd_e + pd_inf + m_only + both_infeas != len(sub):
+                raise RuntimeError(f"C2 partition mismatch on {m} bw={bw}")
             rows_4b.append({
                 "model": m, "short": MODEL_SHORT[m], "bw": bw,
-                "m_win": m_win, "pd_e": pd_e, "pd_inf": pd_inf, "total": len(sub),
+                "m_win": m_win + m_only, "pd_e": pd_e, "pd_inf": pd_inf,
+                "both_infeas": both_infeas, "total": len(sub),
             })
             if bw == 900.0:
-                M[f"ExpOneBNvlNineM{tag_map[m]}"] = str(m_win)
+                M[f"ExpOneBNvlNineM{tag_map[m]}"] = str(m_win + m_only)
                 M[f"ExpOneBNvlNinePdE{tag_map[m]}"] = str(pd_e)
                 M[f"ExpOneBNvlNinePdInf{tag_map[m]}"] = str(pd_inf)
+                M[f"ExpOneBNvlNineNeither{tag_map[m]}"] = str(both_infeas)
 
     df4b = pd.DataFrame(rows_4b)
     df4b.to_csv(CSV_MOT / "fig4b_interconnect_breakdown.csv", index=False)
+    has_both_infeas = bool((df4b["both_infeas"] > 0).any())
 
     x = np.arange(len(models_4b))
     w = 0.34
@@ -684,12 +702,16 @@ def process_profiles_and_motivation(M: Dict[str, str]):
         m_v = sub["m_win"].values
         pe_v = sub["pd_e"].values
         pi_v = sub["pd_inf"].values
+        bi_v = sub["both_infeas"].values
         ax_b.bar(x + dx, m_v, width=w, color="#D68910", hatch="" if bi == 0 else "\\\\",
                  edgecolor="#222222", lw=0.45, zorder=4)
         ax_b.bar(x + dx, pe_v, width=w, bottom=m_v, color="#1B4F72", hatch="" if bi == 0 else "//",
                  edgecolor="#222222", lw=0.45, zorder=4)
         ax_b.bar(x + dx, pi_v, width=w, bottom=m_v + pe_v, color="#5499C7", hatch="xx",
                  edgecolor="#222222", lw=0.45, zorder=4)
+        if has_both_infeas:
+            ax_b.bar(x + dx, bi_v, width=w, bottom=m_v + pe_v + pi_v, color="#BFC9CA", hatch="..",
+                     edgecolor="#222222", lw=0.45, zorder=4)
         for xi in range(len(models_4b)):
             ax_b.text(xi + dx, m_v[xi] / 2.0, f"{int(m_v[xi])}", ha="center", va="center",
                       fontsize=5.6, fontweight="bold", color="#111111", zorder=6)
@@ -709,8 +731,11 @@ def process_profiles_and_motivation(M: Dict[str, str]):
         Patch(facecolor="#1B4F72", edgecolor="#222222", lw=0.45, label="PD Wins (Energy)"),
         Patch(facecolor="#5499C7", hatch="xx", edgecolor="#222222", lw=0.45, label="PD (M-Infeas.)"),
     ]
+    if has_both_infeas:
+        h_b.append(Patch(facecolor="#BFC9CA", hatch="..", edgecolor="#222222", lw=0.45, label="Both Infeas."))
     ax_b.legend(handles=h_b, loc="lower center", bbox_to_anchor=(0.48, 1.01),
-                ncol=3, frameon=False, fontsize=5.55, handlelength=1.15, handletextpad=0.28, columnspacing=0.50)
+                ncol=len(h_b), frameon=False, fontsize=5.35 if has_both_infeas else 5.55,
+                handlelength=1.15, handletextpad=0.28, columnspacing=0.45 if has_both_infeas else 0.50)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) 2D Crossover (Qwen3-30B; PD* = Mixed Infeasible)"),
@@ -1254,8 +1279,8 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     pd.DataFrame(rows_9b).to_csv(CSV_EVAL / "fig9b_stress_slo_burst.csv", index=False)
 
     if not (live_slo and live_cv):
-        ax_b.text(0.50, 0.95, "DES Preview (Pending Live Stage 2\u20133)",
-                  transform=ax_b.transAxes, ha="center", va="top", fontsize=5.7, fontweight="bold",
+        ax_b.text(0.50, 0.95, "DES Preview (Pending Live Stages 2\u20133)",
+                  transform=ax_b.transAxes, ha="center", va="top", fontsize=5.6, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.16", fc="#FDEDEC", ec="#C0392B", lw=0.55), zorder=9)
 
     ax_b.axhline(0.0, color="#444444", lw=0.65, zorder=3)
@@ -1379,7 +1404,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
                   color="#1B4F72" if r["system"] == "rift" else "#222222", zorder=6)
 
     if not live_ab:
-        ax_a.text(0.03, 0.96, "DES Preview (Pending Live Stage 5)",
+        ax_a.text(0.03, 0.96, "DES Preview (Pending Live Stage 4)",
                   transform=ax_a.transAxes, ha="left", va="top", fontsize=5.5, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.14", fc="#FDEDEC", ec="#C0392B", lw=0.5), zorder=9)
 
@@ -1409,7 +1434,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     ax_b2.set_yticks([0, 1, 2, 3])
 
     if not live_di:
-        ax_b.text(0.98, 0.96, "DES Preview (Pending Live Stage 4)",
+        ax_b.text(0.98, 0.96, "DES Preview (Pending Live Stage 5)",
                   transform=ax_b.transAxes, ha="right", va="top", fontsize=5.1, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.12", fc="#FDEDEC", ec="#C0392B", lw=0.5), zorder=9)
 
@@ -1522,11 +1547,38 @@ def emit_generated_metrics(M: Dict[str, str]):
 
 def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_live: Dict[str, bool], ab_live: Dict[str, bool]):
     now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    st_slo = "FINAL_V3 (Live)" if stress_live["live_slo"] else "PENDING_LIVE (DES Preview fallback)"
     st_cv  = "FINAL_V3 (Live)" if stress_live["live_cv"]  else "PENDING_LIVE (DES Preview fallback)"
-    st_di  = "FINAL_V3 (Live)" if ab_live["live_di"]      else "PENDING_LIVE (DES Preview fallback)"
+    st_slo = "FINAL_V3 (Live)" if stress_live["live_slo"] else "PENDING_LIVE (DES Preview fallback)"
+    st_stress = "FINAL_V3 (Live)" if (stress_live["live_cv"] and stress_live["live_slo"]) else "PENDING_LIVE (DES Preview fallback)"
     st_ab  = "FINAL_V3 (Live)" if ab_live["live_ab"]      else "PENDING_LIVE (DES Preview fallback)"
+    st_di  = "FINAL_V3 (Live)" if ab_live["live_di"]      else "PENDING_LIVE (DES Preview fallback)"
     live_tag = "FINAL_V3 (Live 15/15)" if live_info["live_stage1_curves"] >= 15 else f"INTERIM_LIVE_V3 ({live_info['live_stage1_curves']}/15 curves, {live_info['live_stage1_rows']} rows)"
+
+    # Stage 6 (sim2real) & Stage 7 (mooncake_anchor) live status
+    p_s6_live = V3_DIR / "exp6a_aligned_sim2real_des.csv"
+    p_s6_prev = V3_PREV / "exp6a_aligned_sim2real_des.csv"
+    if p_s6_live.exists() and p_s6_live.stat().st_size > 200:
+        s6_rows = len(pd.read_csv(p_s6_live))
+        s6_prov = f"live (`{M['CodeGitSha']}`)"
+        s6_scope = f"{s6_rows} rows (2/4/8-GPU multi_tenant_mix)"
+        st_s6 = "FINAL_V3 (Live)"
+    elif p_s6_prev.exists():
+        s6_rows = len(pd.read_csv(p_s6_prev))
+        s6_prov = "`des_preview` (pre-`4e96f0e`)"
+        s6_scope = f"{s6_rows} rows (2/4/8-GPU multi_tenant_mix)"
+        st_s6 = "PENDING_LIVE (DES Preview only; not plotted)"
+    else:
+        s6_prov, s6_scope, st_s6 = "queued", "0 rows", "PENDING_LIVE"
+
+    p_s7_live = V3_DIR / "exp2b_aligned_mooncake_anchor.csv"
+    if p_s7_live.exists() and p_s7_live.stat().st_size > 100:
+        df_s7 = pd.read_csv(p_s7_live)
+        s7_sys = sorted(df_s7["system"].unique()) if "system" in df_s7.columns else []
+        s7_prov = f"live (`{M['CodeGitSha']}`)"
+        s7_scope = f"{len(df_s7)}/6 rows ({', '.join(s7_sys)})"
+        st_s7 = "FINAL_V3 (Live)" if ("rift" in s7_sys and len(s7_sys) >= 6) else f"INTERIM_LIVE_V3 ({len(s7_sys)}/6 systems)"
+    else:
+        s7_prov, s7_scope, st_s7 = "queued", "0/6 rows (Qwen3-30B mooncake_toolagent)", "PENDING_LIVE"
 
     md = f"""# RIFT OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
@@ -1535,10 +1587,12 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 - **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
 - **Scientific Integrity Guards Active**:
   - `C1`: `gate_live_3pt.csv` whole-server RAPL excluded (concurrent CPU DES contamination); clean RAPL (`{M['LiveHostPowerMin']}--{M['LiveHostPowerMax']} W`) sourced exclusively from `exp2_aligned_rate_scale.csv`.
-  - `C2`: `-1.0` SLO-infeasible sentinel checked (`> 0`) in `exp1_crossover_*` and `exp1b_interconnect_*`.
-  - `C3`: `des_preview/` explicitly tagged as *DES Preview (Pending Live Stage 2--5)* in captions and plots.
+  - `C2`: `-1.0` SLO-infeasible sentinel checked (`> 0`) with exhaustive 4-way partition assertions (`Mixed Wins`, `PD Energy`, `PD M-Infeas.`, `Both Infeas.`) in `exp1_crossover_*` and `exp1b_interconnect_*`.
+  - `C3`: `des_preview/` explicitly tagged as *DES Preview (Pending Live Stages 2--5)* in captions and plots; Stages 6--7 tracked below.
 
-## Dataset Provenance & Live Campaign Progress
+## Dataset Provenance & 7-Stage Live Campaign Progress
+
+(Stage numbering matches `/root/RIFT/scripts/run_osdi27_v3_aligned_campaign.py` verbatim.)
 
 | Dataset / Artifact | Provenance SHA | Rows / Scope | Status |
 | --- | --- | --- | --- |
@@ -1548,11 +1602,13 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | 3-Point Live Gate (`gate_live_3pt.csv`, GPU-only NVML) | `4ee51d9` | 15 rows (`{M['GateRiftPass']}` pass, `{M['GateRiftGpuGeo']}%` GPU GeoMean) | `FINAL_V3` |
 | 5-Seed DES Rate Sweep (`exp2c_des_full_rate_sweep.csv`) | `4e96f0e` | `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']}%` Iso-SLO) | `FINAL_V3` |
 | 5-Seed Cluster Scale-Out (`exp6_scaleout_*.csv`) | `4e96f0e` | 6 configs x 320 rows (16--128 GPUs + NVLink/RoCE) | `FINAL_V3` |
-| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..{M['CodeGitSha']}` | `{live_info['live_stage1_rows']}` rows, `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS) | `{live_tag}` |
-| Live Stage 2 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `{st_slo}` |
-| Live Stage 3 Burst CV (`exp3b_aligned_burst_cv.csv`) | `des_preview` (pre-`4e96f0e`) | 48 rows | `{st_cv}` |
-| Live Stage 4 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | `des_preview` (pre-`4e96f0e`) | 6 rows + 1,800s timeseries | `{st_di}` |
-| Live Stage 5 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows | `{st_ab}` |
+| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..{M['CodeGitSha']}` | `{live_info['live_stage1_rows']}` rows, `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS; 3 models x 5 workloads) | `{live_tag}` |
+| Live Stage 2 Burst CV (`exp3b_aligned_burst_cv.csv`) | `des_preview` (pre-`4e96f0e`) | 48 rows | `{st_cv}` |
+| Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `{st_slo}` |
+| Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows | `{st_ab}` |
+| Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | `des_preview` (pre-`4e96f0e`) | 6 rows + 1,800s timeseries (Qwen2.5-14B TP2) | `{st_di}` |
+| Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_des.csv`) | {s6_prov} | {s6_scope} | `{st_s6}` |
+| Live Stage 7 Mooncake Anchor (`exp2b_aligned_mooncake_anchor.csv`) | {s7_prov} | {s7_scope} | `{st_s7}` |
 | Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `{M['NegTwPairedRuns']}` pairs (`{M['NegTwMaxDeltaPct']}%`), L2 `+{M['NegLTwoEtoEWorseMin']}--{M['NegLTwoEtoEWorseMax']}%` | `FINAL_V3` |
 
 ## Section, Figure & Table Sync Matrix
@@ -1561,13 +1617,13 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | --- | --- | --- |
 | HotCRP Abstract | `HOTCRP_ABSTRACT.md` / `body/00-abstract.tex` | `FINAL_V3` (anchored strictly on finalized v3 metrics) |
 | Sec. 1--5, 7--9 | `body/01-introduction.tex` .. `05`, `07`..`09` | `FINAL_V3` (aligned to `{M['CodeGitSha']}`) |
-| Sec. 6 Evaluation | `body/06-evaluation.tex` | `{live_tag}` + `FINAL_V3` DES + `PENDING_LIVE` Stages 2--5 |
+| Sec. 6 Evaluation | `body/06-evaluation.tex` | `{live_tag}` + `FINAL_V3` DES + `PENDING_LIVE` Stages 2--7 |
 | Fig. 1, 2, 5, 6 | `figure/{{01,02,04}}-*/fig{{1,2,5,6}}_*.pdf` | `FINAL_V3` |
 | Fig. 3, 4 | `figure/03-motivation/fig{{3,4}}_*.pdf` | `FINAL_V3` |
 | Fig. 7 | `figure/06-evaluation/fig7_eval_live_main.pdf` | `{live_tag}` |
 | Fig. 8 | `figure/06-evaluation/fig8_eval_des_ratesweep.pdf` | `FINAL_V3` |
-| Fig. 9 | `figure/06-evaluation/fig9_eval_scaleout.pdf` | Panel (a) `FINAL_V3` / Panel (b) `{st_slo}` |
-| Fig. 10 | `figure/06-evaluation/fig10_eval_ablation_diurnal.pdf` | Panel (a) `{st_ab}` / Panel (b) `{st_di}` |
+| Fig. 9 | `figure/06-evaluation/fig9_eval_scaleout.pdf` | Panel (a) `FINAL_V3` / Panel (b) Stages 2--3 `{st_stress}` |
+| Fig. 10 | `figure/06-evaluation/fig10_eval_ablation_diurnal.pdf` | Panel (a) Stage 4 `{st_ab}` / Panel (b) Stage 5 `{st_di}` |
 | Tables 1--3 | `body/04-design.tex`, `body/06-evaluation.tex` | `FINAL_V3` |
 """
     (ROOT_DIR / "WRITING_STATUS.md").write_text(md)

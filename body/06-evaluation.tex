@@ -54,7 +54,7 @@ It cuts GPU $\mathrm{J/gT}$ by $\GateRiftGpuGeo\%$ GeoMean across all three poin
 
 \paragraph{Live Stage-1 Aligned Rate-Scale Sweep (GPU and Whole-Server RAPL).}
 To measure clean whole-server energy (GPU NVML + host CPU/DRAM RAPL with zero background load; host draw $\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$), we execute an aligned rate-scale sweep spanning low load past vLLM's saturation knee.
-Figure~\ref{fig:eval_live_main} summarizes the $\LiveStageOneCurves/15$ completed curves ($\LiveStageOneRows$ live runs across $\LiveStageOneCells$ rate cells on Llama-3.1-8B-Instruct and DeepSeek-V2-Lite-Chat; the remaining $\LiveStageOneRemainingCurves$ curves covering Multi-Tenant Mix, Qwen3-30B, and Qwen2.5-14B remain active on the testbed).
+Figure~\ref{fig:eval_live_main} summarizes the $\LiveStageOneCurves/15$ completed curves ($\LiveStageOneRows$ live runs across $\LiveStageOneCells$ rate cells on Llama-3.1-8B-Instruct and DeepSeek-V2-Lite-Chat; the remaining $\LiveStageOneRemainingCurves$ Stage-1 curves---Llama-8B Multi-Tenant Mix, DeepSeek-V2-Lite ReasonCoT/Multi-Tenant Mix, and all five Qwen3-30B-A3B-FP8 workloads---remain active on the testbed).
 Across these $\LiveStageOneCells$ cells, \sysname{} matches vLLM's exact $\LiveRiftPass$ ($\LiveRiftPassPct\%$) SLO pass coverage (both fail only on the deliberate overload point above each knee) while cutting GPU energy by $\LiveRiftGpuSav\%$ and whole-server energy by $\LiveRiftWsSav\%$ GeoMean.
 
 Every baseline trades away either energy efficiency or SLO coverage.
@@ -101,10 +101,10 @@ Figure~\ref{fig:eval_scaleout}(a) evaluates 5-seed scale-out across 16, 32, 64, 
 In contrast, FuDG+DVFS collapses to $\ScaleFuDgMinPass$--$\ScaleFuDgMaxPass/40$ passing cells from decode-pool exhaustion on Agentic RAG+CoT, while DistServe ($\ScaleDistMinPass$--$\ScaleDistMaxPass/40$) and DynamoLLM ($\ScaleDynMinPass$--$\ScaleDynMaxPass/40$) fail $\ScaleDistDynFailMinPct\%$--$\ScaleDistDynFailMaxPct\%$ of runs.
 
 At 64--128~GPUs, Figure~\ref{fig:eval_scaleout}(a) exposes an explicit safety-versus-energy trade-off between \sysname{} ($\ScaleRiftSixtyFourSav\%$--$\ScaleRiftOneTwentyEightSav\%$) and GreenLLM ($\ScaleGrnSixtyFourSav\%$--$\ScaleGrnOneTwentyEightSav\%$, $\ScaleGrnSixtyFourPass$ pass on these two workloads).
-On bursty Agentic RAG+CoT and 128-GPU Qwen3-30B Multi-Tenant Mix, \texttt{PlanSupervisor} conservatively triggers Gate-2 PD$\to$M safety escapes as Decode KV pressure nears $72\%$.
+On bursty Agentic RAG+CoT and 128-GPU Qwen3-30B Multi-Tenant Mix, \texttt{PlanSupervisor} conservatively triggers Gate-2 PD$\to$M safety escapes under Decode KV pressure and TPOT stress ($\ge 72\%$ mean KV with infeasible PD, or $\ge 88\%$ mean / $\ge 96\%$ max saturation).
 Holding Pure-Mixed for $30$--$35\,\mathrm{s}$ trades $4$--$6\,\mathrm{pp}$ of aggregate saving for zero collapse across all seven traces, whereas GreenLLM's aggressive Pure-PD falls to $\DesGrnPassPct\%$ overall and $\DesMoonGrnPass$ on Mooncake (\S\ref{sec:eval_des}).
 
-Figure~\ref{fig:eval_scaleout}(b) previews \sysname{} under SLO-tightness scaling ($\StressSloMin\times$--$\StressSloMax\times$) and arrival burstiness ($\mathrm{CV} = \StressCvMin$--$\StressCvMax$) from our pre-live DES harness (marked \emph{DES Preview}; live Stages~2--3 are queued behind Stage~1).
+Figure~\ref{fig:eval_scaleout}(b) previews \sysname{} under SLO-tightness scaling ($\StressSloMin\times$--$\StressSloMax\times$) and arrival burstiness ($\mathrm{CV} = \StressCvMin$--$\StressCvMax$) from our pre-live DES harness (marked \emph{DES Preview}; live Stage~2 burst and Stage~3 SLO-scale sweeps are queued behind Stage~1).
 In preview, \sysname{} passes $\StressSloRiftPass$ SLO-scale cells ($\StressSloRiftSav\%$ saving) and $\StressCvRiftPass$ burst-CV cells ($\StressCvRiftSav\%$ saving), whereas EcoServe drops to $\StressSloEcoPass$ and $\StressCvEcoPass$ pass coverage under tight SLOs and heavy bursts.
 
 \subsection{Ablation, Diurnal Dynamics, and System Overhead}
@@ -117,7 +117,7 @@ In preview, \sysname{} passes $\StressSloRiftPass$ SLO-scale cells ($\StressSloR
   \label{fig:eval_ablation}
 \end{figure*}
 
-Figure~\ref{fig:eval_ablation} presents mechanism attribution and 30-minute diurnal dynamics (marked \emph{DES Preview}; live Stages~4--5 are pending).
+Figure~\ref{fig:eval_ablation} shows mechanism attribution and 30-minute diurnal dynamics (\emph{DES Preview}; live Stage~4 ablation and Stage~5 diurnal pending, followed by Stage~6 sim-to-real and Stage~7 Mooncake anchor).
 In incremental ablation (Figure~\ref{fig:eval_ablation}(a)), co-located Mixed with pool control (\texttt{L1}) stays within $\AbLOneDeltaAbs\%$ of vLLM ($\AbLOnePass$ pass), adding arrival-realizable SeDG (\texttt{L2}) saves $\AbLTwoSav\%$ ($\AbLTwoPass$ pass), and layering per-instance slack DVFS (\texttt{L3}) raises savings to $\AbLThreeSav\%$ ($\AbLThreePass$ pass).
 Full \sysname{} reaches $\AbFullSav\%$ Iso-SLO saving ($\AbFullPass$ pass, $\AbFullSlo\%$ mean SLO; dipping to $\AbFullMinSlo\%$ on one heavy-burst $\mathrm{CV} = 2.0$ cell in the pre-fix preview), avoiding FuDG+DVFS's collapse to $\AbFuDgPass$ pass coverage ($\AbFuDgSlo\%$ mean SLO).
 Over the 30-minute diurnal phase shift on Qwen2.5-14B TP2 (Figure~\ref{fig:eval_ablation}(b)), \sysname{} parks up to $\DiurnalMaxParkedSlots$ idle TP2 slots into L1 during valleys and wakes them ahead of peak ramps, cutting energy by $\DiurnalRiftSav\%$ at $\DiurnalRiftSlo\%$ SLO while GreenLLM increases energy by $+\DiurnalGrnWorse\%$ ($\DiurnalGrnSlo\%$ SLO).
