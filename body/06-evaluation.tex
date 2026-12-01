@@ -61,7 +61,7 @@ Every baseline trades away either energy efficiency or SLO coverage.
 GreenLLM posts $\LiveGrnGpuSav\%$ GPU ($\LiveGrnWsSav\%$ whole-server) savings solely by dropping to $\LiveGrnPass$ pass coverage ($\LiveGrnMeanSlo\%$ mean SLO), collapsing on $\LiveGrnCollapsedCells$ feasible cells where vLLM and \sysname{} pass.
 DistServe passes only $\LiveDistPass$ ($\LiveDistMeanSlo\%$ mean SLO, $\LiveDistGpuSav\%$ GPU saving) due to static pool fragmentation.
 DynamoLLM ($\LiveDynPass$, $\LiveDynGpuSav\%$ GPU) suffers mixed-pool clock coupling, and EcoServe ($\LiveEcoPass$, $\LiveEcoGpuSav\%$ GPU) lacks frequency scaling.
-Across completed curves (Figure~\ref{fig:eval_live_main}(b)), \sysname{} saves $\LiveRiftMinCurveGpu\%$--$\LiveRiftBestCurveGpu\%$ GPU energy ($\LiveRiftMinCurveWs\%$--$\LiveRiftBestCurveWs\%$ whole-server), peaking on Llama-3.1-8B ShareGPT by combining Pure-PD decoupling at high load with L1 parking at low load.
+Across completed curves (Figure~\ref{fig:eval_live_main}(b)), \sysname{} cuts GPU energy by $\LiveRiftMinCurveGpu\%$--$\LiveRiftBestCurveGpu\%$ ($\LiveRiftMinCurveWs\%$--$\LiveRiftBestCurveWs\%$ whole-server), peaking on Llama-3.1-8B ShareGPT via Pure-PD decoupling at high load and L1 parking at low load.
 
 \subsection{Full 5-Seed Calibrated Rate Sweep}
 \label{sec:eval_des}

@@ -190,8 +190,8 @@ def build_fig1():
     ax.text(2.96, y2 + 0.24, "31\u201340 W", ha="center", va="center", fontsize=6.2, fontweight="bold", color=C_TEAL, zorder=4)
     ax.text(2.96, y2 + 0.12, "~150 ms", ha="center", va="center", fontsize=5.9, color=T_GRAY, zorder=4)
 
-    ax.text(W / 2, 0.065, "(c) RIFT: Request-Adaptive SeDG, Slack DVFS & L1 Parking", ha="center", va="center",
-            fontsize=7.0, fontweight="bold", color=T_BLUE, zorder=5)
+    ax.text(W / 2, 0.065, "(c) RiftServe: Frequency-Decoupled SeDG, Slack DVFS & L1 Parking", ha="center", va="center",
+            fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=5)
 
     save_pdf(fig, "figure/01-introduction/fig1_intro_paradigm.pdf")
 
@@ -297,7 +297,7 @@ def build_fig5():
 
     rbox(ax, 0.06, 0.22, 1.18, 1.30, fc="#EBF5FB", ec=C_BLUE, lw=0.9, r=0.035, z=2)
     rbox(ax, 0.06, 1.21, 1.18, 0.31, fc=C_BLUE, ec=C_BLUE, lw=0.9, r=0.03, z=3)
-    ax.text(0.65, 1.42, "RIFT Proxy", ha="center", va="center", fontsize=7.1, fontweight="bold", color="#FFFFFF", zorder=4)
+    ax.text(0.65, 1.42, "RiftServe Proxy", ha="center", va="center", fontsize=6.7, fontweight="bold", color="#FFFFFF", zorder=4)
     ax.text(0.65, 1.285, "PdStreamSession", ha="center", va="center", fontsize=6.1, fontweight="bold", color="#D4E6F1", zorder=4)
 
     for py_i, txt in [(0.925, "16-tok Prefix\nHashing"), (0.595, "M / P_ONLY / PD\nSSE Overlap"), (0.275, "TTFT / TPOT\nTelemetry")]:

@@ -30,7 +30,7 @@ Production traffic introduces two additional operational hazards (\S\ref{sec:mot
 Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking cuts draw by $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with ${\sim}150\,\mathrm{ms}$ wake latency.
 Separately, dynamic topology switches and reactive frequency controllers that share one latency threshold oscillate between down-clocking, emergency boosts, and premature paradigm flips.
 
-We present \textbf{\sysname{}}, a request-adaptive GPU control and selective disaggregation system (Figure~\ref{fig:intro_paradigm}(c)).
+We present \textbf{\sysname{}}, an energy-efficient LLM serving system for commodity GPU clusters based on frequency-decoupled selective disaggregation (Figure~\ref{fig:intro_paradigm}(c)).
 All workers run homogeneous vLLM~V1 servers capable of sub-second role transitions across Prefill (\texttt{P}), Decode (\texttt{D}), Mixed (\texttt{M}), and VRAM-resident parked (\texttt{L1}) states.
 A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clock tiers, and an \emph{arrival-realizable} 2D/APC selective disaggregation (SeDG) gate over uncached suffix length and prefix reuse ratio---requiring no output-length oracle at admission.
 A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, live KV/batch escape with symmetric anti-ping-pong vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.

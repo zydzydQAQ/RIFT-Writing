@@ -57,7 +57,13 @@ def strip_comments(tex: str) -> str:
 
 
 def load_ssot_macros() -> Dict[str, str]:
-    macros = {"sysname": "RIFT"}
+    sysname = "RiftServe"
+    main_tex = ROOT / "main.tex"
+    if main_tex.exists():
+        m_sys = re.search(r"\\newcommand\{\\sysname\}\{([^}]+)\}", main_tex.read_text(errors="ignore"))
+        if m_sys:
+            sysname = m_sys.group(1).strip()
+    macros = {"sysname": sysname}
     if GEN_METRICS.exists():
         for line in GEN_METRICS.read_text(errors="ignore").splitlines():
             m = re.match(r"\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}$", line.strip())
@@ -76,7 +82,9 @@ def expand_abstract_tex(tex: str, macros: Dict[str, str]) -> str:
     s = s.replace(r"\%", "%").replace(r"\ ", " ").replace(r"\_", "_")
     s = s.replace(r"\times", "x").replace(r"{\sim}", "~")
     s = s.replace(r"\mathrm{ms}", "ms").replace(r"\mathrm{W}", "W").replace(r"\mu\mathrm{s}", "us")
-    s = s.replace(r"\sigma", "sigma").replace(r"\theta", "theta").replace("--", "\u2013").replace("$", "")
+    s = s.replace(r"\mathrm{GB/s}", "GB/s")
+    s = s.replace(r"\sigma", "sigma").replace(r"\theta", "theta")
+    s = s.replace("---", "\u2014").replace("--", "\u2013").replace("$", "")
     return re.sub(r"\s+", " ", s).strip()
 
 

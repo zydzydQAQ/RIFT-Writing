@@ -6,6 +6,6 @@ rift_l2_sedg_static,"L2:
 rift_l3_inst_dvfs_chunk,"L3:
 +DVFS",13.40207241770286,96.2625,4,4
 rift,"Full
-RIFT",16.262907498865975,93.645,3,4
+RiftServe",16.262907498865975,93.645,3,4
 fudg_dvfs,"FuDG+
 DVFS",23.387031737435994,89.94,2,4

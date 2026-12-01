@@ -93,7 +93,7 @@ plt.rcParams.update({
 
 # Unified Colorblind & Grayscale-Safe Palette + Hatches + Markers
 SYS_STYLE = {
-    "rift":      {"label": "RIFT",      "color": "#1B4F72", "hatch": "",     "marker": "o", "ls": "-",  "lw": 1.85},
+    "rift":      {"label": "RiftServe", "color": "#1B4F72", "hatch": "",     "marker": "o", "ls": "-",  "lw": 1.85},
     "vllm":      {"label": "vLLM",      "color": "#5D6D7E", "hatch": "..",   "marker": "s", "ls": "--", "lw": 1.25},
     "distserve": {"label": "DistServe", "color": "#5499C7", "hatch": "//",   "marker": "^", "ls": ":",  "lw": 1.25},
     "dynamollm": {"label": "DynamoLLM", "color": "#D68910", "hatch": "\\\\", "marker": "D", "ls": "-.", "lw": 1.25},
@@ -161,10 +161,16 @@ def add_bottom_subcaptions(fig, axes_and_texts, y_fig: float = 0.018):
 
 
 def resolve_stage_csv(filename: str) -> Tuple[Path, bool]:
-    """Return (path, is_live). Prefers top-level live v3 file; falls back to des_preview."""
+    """Return (path, is_live). Prefers top-level live v3 file when both vllm and rift rows exist; falls back to des_preview."""
     live_p = V3_DIR / filename
     if live_p.exists() and live_p.stat().st_size > 100:
-        return live_p, True
+        try:
+            df_chk = pd.read_csv(live_p, usecols=["system"])
+            sys_set = set(df_chk["system"].dropna().astype(str))
+            if "vllm" in sys_set and "rift" in sys_set:
+                return live_p, True
+        except Exception:
+            pass
     prev_p = V3_PREV / filename
     return prev_p, False
 
@@ -796,9 +802,10 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     # --- Live Stage 1 (exp2_aligned_rate_scale.csv: CLEAN NVML + UNCONTAMINATED RAPL) ---
     df2 = pd.read_csv(V3_DIR / "exp2_aligned_rate_scale.csv")
     v2 = df2[df2["system"] == "vllm"].set_index(["model", "workload", "rate_rps"])
-    # Keep only rows whose rate_rps has a paired vllm baseline
-    has_v = [(r.model, r.workload, r.rate_rps) in v2.index for r in df2.itertuples()]
-    df2 = df2[has_v].copy()
+    r2_idx = set(df2[df2["system"] == "rift"].set_index(["model", "workload", "rate_rps"]).index)
+    # Keep only completed cells with both paired vllm baseline and rift measurement
+    has_vr = [(r.model, r.workload, r.rate_rps) in v2.index and (r.model, r.workload, r.rate_rps) in r2_idx for r in df2.itertuples()]
+    df2 = df2[has_vr].copy()
     df2["v_gpu"] = [float(v2.loc[(r.model, r.workload, r.rate_rps), "j_per_good_token"]) for r in df2.itertuples()]
     df2["v_ws"]  = [float(v2.loc[(r.model, r.workload, r.rate_rps), "whole_server_j_per_good_token"]) for r in df2.itertuples()]
     df2["v_slo"] = [float(v2.loc[(r.model, r.workload, r.rate_rps), "slo_attainment_pct"]) for r in df2.itertuples()]
@@ -950,7 +957,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xb)
     ax_b.set_xticklabels(list(df_cur["label"]) + ["3-Pt Gate*"], fontsize=tick_fs, rotation=24 if n_c <= 8 else 36, ha="right")
-    ax_b.set_ylabel("RIFT Iso-SLO Saving (%)", labelpad=2.5)
+    ax_b.set_ylabel("RiftServe Iso-SLO Saving (%)", labelpad=2.5)
     ax_b.set_xlabel("Completed Live 8\u00d7L20 Curves & Gate (*GPU-Only)", labelpad=1.0)
     ax_b.set_ylim(0, 47.0)
     ax_b.set_yticks([0, 10, 20, 30, 40])
@@ -966,7 +973,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Live 8\u00d7L20 Per-System Saving & SLO Coverage"),
-        (ax_b, "(b) RIFT Live Curves (NVML vs. Whole-Server)"),
+        (ax_b, "(b) RiftServe Live Curves (NVML vs. Whole-Server)"),
     ], y_fig=0.015)
 
     fig.savefig(FIG_EVAL / "fig7_eval_live_main.pdf", format="pdf", bbox_inches=None)
@@ -1045,13 +1052,13 @@ def process_exp2c(M: Dict[str, str]):
 
     # Annotate RIFT pass-rate & key load points cleanly
     r_map = {r["load_fraction"]: r["iso_sav"] for r in rows_8a if r["system"] == "rift"}
-    ax_a.annotate(f"RIFT: {r_map[0.25]:.1f}%\n({M['DesRiftPassPct']}% pass)",
+    ax_a.annotate(f"RiftServe: {r_map[0.25]:.1f}%\n({M['DesRiftPassPct']}% pass)",
                   xy=(0.25, r_map[0.25]), xytext=(0.35, 39.5),
                   fontsize=5.6, fontweight="bold", color="#1B4F72",
                   arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.7), zorder=10)
     ax_a.text(0.65, r_map[0.65] + 2.2, f"{r_map[0.65]:.1f}%", fontsize=5.6, fontweight="bold",
               color="#1B4F72", ha="center", va="bottom", zorder=10)
-    ax_a.text(1.02, 43.8, f"All-cell #1: RIFT {M['DesRiftAllSav']}%\n(FuDG {M['DesFuDgPassPct']}%, Grn {M['DesGrnPassPct']}% pass)",
+    ax_a.text(1.02, 43.8, f"All-cell #1: RiftServe {M['DesRiftAllSav']}%\n(FuDG {M['DesFuDgPassPct']}%, Grn {M['DesGrnPassPct']}% pass)",
               fontsize=5.3, color="#2C3E50", ha="right", va="top",
               bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="#BFC9CA", lw=0.5, alpha=0.95), zorder=9)
 
@@ -1097,7 +1104,7 @@ def process_exp2c(M: Dict[str, str]):
     mc_f_pct = int(round(mc_f["pass"].mean() * 100))
     mc_g_pct = int(round(mc_g["pass"].mean() * 100))
     mc_hyb_pct = int(round(mc_r["frac_time_hybrid_sedg"].mean() * 100))
-    ax_b.annotate(f"Mooncake pass:\nRIFT {mc_r_pct}% ({mc_hyb_pct}% Hybrid)\nFuDG {mc_f_pct}%, Grn {mc_g_pct}%",
+    ax_b.annotate(f"Mooncake pass:\nRiftServe {mc_r_pct}% ({mc_hyb_pct}% Hybrid)\nFuDG {mc_f_pct}%, Grn {mc_g_pct}%",
                   xy=(5.02, 26.2), xytext=(2.15, 34.0),
                   fontsize=5.2, color="#7B241C",
                   bbox=dict(boxstyle="round,pad=0.16", fc="#FDEDEC", ec="#C0392B", lw=0.5, alpha=0.95),
@@ -1244,7 +1251,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
 
     ax_a.axvline(3.58, color="#7F8C8D", ls=":", lw=0.85, zorder=3)
     ax_a.text(0.02, 0.96,
-              f"RIFT pass: {M['ScaleRiftSixteenPass']} ({M['ScaleRiftNvlThreePass']} NVL300)\n"
+              f"RiftServe pass: {M['ScaleRiftSixteenPass']} ({M['ScaleRiftNvlThreePass']} NVL300)\n"
               f"FuDG pass: {M['ScaleFuDgMinPass']}\u2013{M['ScaleFuDgMaxPass']}/40 (red labels)",
               transform=ax_a.transAxes, fontsize=5.2, color="#1A1A1A", va="top", ha="left",
               bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="#BFC9CA", lw=0.45, alpha=0.94), zorder=8)
@@ -1341,7 +1348,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         ("rift_l1_nodg_pool",       "L1:\nNoDG"),
         ("rift_l2_sedg_static",     "L2:\n+SeDG"),
         ("rift_l3_inst_dvfs_chunk", "L3:\n+DVFS"),
-        ("rift",                    "Full\nRIFT"),
+        ("rift",                    "Full\nRiftServe"),
         ("fudg_dvfs",               "FuDG+\nDVFS"),
     ]
     rows_10a = []
@@ -1414,14 +1421,14 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xticks(xa)
     ax_a.set_xticklabels([r["label"] for r in rows_10a], fontsize=6.1)
-    ax_a.set_xlabel("Incremental RIFT Configuration (Label: Saving & Pass)", labelpad=2.0)
+    ax_a.set_xlabel("Incremental RiftServe Configuration (Label: Saving & Pass)", labelpad=2.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
     ax_a.set_ylim(-2.5, 31.5)
     ax_a.set_yticks([0, 10, 20, 30])
 
     # Panel (b): 30-Min Diurnal Power & L1 Parking
     ax_b.plot(t_min, p_v, color="#5D6D7E", ls="--", lw=1.35, label="vLLM Power (W)", zorder=4)
-    ax_b.plot(t_min, p_r, color="#1B4F72", ls="-",  lw=1.65, label="RIFT Power (W)", zorder=5)
+    ax_b.plot(t_min, p_r, color="#1B4F72", ls="-",  lw=1.65, label="RiftServe Power (W)", zorder=5)
     ax_b.fill_between(t_min, p_r, p_v, where=(p_v >= p_r), color="#D4E6F1", alpha=0.55, zorder=2)
 
     ax_b2 = ax_b.twinx()
@@ -1440,7 +1447,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
                   transform=ax_b.transAxes, ha="right", va="top", fontsize=5.1, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.12", fc="#FDEDEC", ec="#C0392B", lw=0.5), zorder=9)
 
-    ax_b.text(0.02, 0.96, f"RIFT: \u2212{M['DiurnalRiftSav']}% J/gT ({M['DiurnalRiftSlo']}% SLO)",
+    ax_b.text(0.02, 0.96, f"RiftServe: \u2212{M['DiurnalRiftSav']}% ({M['DiurnalRiftSlo']}% SLO)",
               transform=ax_b.transAxes, ha="left", va="top", fontsize=5.0, fontweight="bold", color="#1B4F72",
               bbox=dict(boxstyle="round,pad=0.11", fc="white", ec="#A9CCE3", lw=0.5, alpha=0.96), zorder=8)
 
@@ -1453,8 +1460,8 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
 
     h1, l1 = ax_b.get_legend_handles_labels()
     h2, l2 = ax_b2.get_legend_handles_labels()
-    ax_b.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.48, 1.01),
-                ncol=3, frameon=False, fontsize=5.7, handlelength=1.3, handletextpad=0.28, columnspacing=0.6)
+    ax_b.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.50, 1.01),
+                ncol=3, frameon=False, fontsize=5.3, handlelength=1.15, handletextpad=0.24, columnspacing=0.45)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Incremental Component Ablation" + (" [DES Preview]" if not live_ab else " (Live 8\u00d7L20)")),
@@ -1584,7 +1591,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     else:
         s7_prov, s7_scope, st_s7 = "queued", "0/6 rows (Qwen3-30B mooncake_toolagent)", "PENDING_LIVE"
 
-    md = f"""# RIFT OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
+    md = f"""# RiftServe OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
 - **Last SSOT Sync**: `{now_utc}`
 - **Tracked Codebase (`/root/RIFT` HEAD)**: `{M['CodeGitSha']}` (`{M['LocTotalFiles']}` core runtime files, `{M['LocTotalRaw']}` raw / `{M['LocTotalNonBlank']}` non-blank LOC)

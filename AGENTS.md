@@ -1,6 +1,6 @@
 # OSDI 2027 Paper Writing, Typesetting, Figure & Formula Guidelines (`RIFT-Writing/AGENTS.md`)
 
-This document is the single authoritative engineering and writing specification for the **OSDI 2027** submission of **RIFT** (*Request-Adaptive GPU Control and Selective Disaggregation for Multi-Tenant LLM Serving*). Every edit to `.tex` files, `scripts/build_ssot.py`, figure scripts, tables, formulas, or `ref.bib` obeys every rule below without exception.
+This document is the single authoritative engineering and writing specification for the **OSDI 2027** submission of **RiftServe** (*Energy-Efficient LLM Serving on Commodity GPU Clusters with Frequency-Decoupled Selective Disaggregation*). Every edit to `.tex` files, `scripts/build_ssot.py`, figure scripts, tables, formulas, or `ref.bib` obeys every rule below without exception.
 
 ---
 
@@ -23,7 +23,7 @@ This document is the single authoritative engineering and writing specification 
 
 | Section Block (`body/*.tex`) | Target Budget | Visual Anchors & Labels |
 | --- | --- | --- |
-| **Title + Abstract** (`00-abstract.tex`) | **0.40p** | Crisp 2-paragraph abstract mirroring `HOTCRP_ABSTRACT.md` (finalized v3 metrics only) |
+| **Title + Abstract** (`00-abstract.tex`) | **0.40p** | Crisp single-paragraph TetriServe-style abstract mirroring `HOTCRP_ABSTRACT.md` (finalized v3 metrics only) |
 | **1. Introduction** (`01-introduction.tex`, `\label{sec:intro}`) | **1.25p** | `Figure~\ref{fig:intro_paradigm}` (`fig1_intro_paradigm.pdf`), 4 grounded contributions |
 | **2. Background** (`02-background.tex`, `\label{sec:bg}`) | **0.70p** | `Figure~\ref{fig:bg_workflow}` (`fig2_llm_dvfs_background.pdf`), Eq.~\ref{eq:bg_energy} |
 | **3. Motivation** (`03-motivation.tex`, `\label{sec:mot}`) | **1.45p** | `Figure~\ref{fig:mot_coupling}` (`fig3`), `Figure~\ref{fig:mot_crossover}` (`fig4`), 3--4 crisp `\insightbox` blocks |
@@ -49,7 +49,7 @@ This document is the single authoritative engineering and writing specification 
 1. **Vector PDF only, 1:1 column widths**: Single-column `3.335 in`, double-column `7.000 in`. Never use `height=...` distortion or raster `.png`/`.jpg` embeds.
 2. **Embedded Type-42 Arial (`7.0--8.0pt`)**: Embed `arial.ttf` and `arialbd.ttf` with `pdf.fonttype = 42`. All plot text strictly `< 10pt`.
 3. **Bottom captions & sub-captions only**: Place `\caption{...}` and `(a)` / `(b)` sub-captions strictly below plots; table captions stay above tables.
-4. **Unified colorblind & grayscale-safe palette**: Fix color, hatch, and marker per system (`RIFT`, `vLLM`, `DistServe`, `DynamoLLM`, `EcoServe`, `GreenLLM`, `NoDG+DVFS`, `FuDG+DVFS`) across all figures.
+4. **Unified colorblind & grayscale-safe palette**: Fix color, hatch, and marker per system (`RiftServe`, `vLLM`, `DistServe`, `DynamoLLM`, `EcoServe`, `GreenLLM`, `NoDG+DVFS`, `FuDG+DVFS`) across all figures.
 5. **Five-element plot hygiene**: Every data plot includes (1) bottom caption/sub-captions, (2) unoccluded legend, (3) unclipped axes covering all annotations, (4) X-axis quantity + unit, and (5) Y-axis quantity + unit.
 6. **Figure-table mutual exclusivity**: Never tabulate data already plotted in a figure. Use `booktabs` (`\toprule`, `\midrule`, `\bottomrule`, zero vertical rules, zero `\arraystretch` overrides) with left-aligned text and right-aligned uniform-decimal numbers.
 7. **Float ordering**: Place `[t]` floats on the same page as their first citation or the top of the immediately following page, strictly increasing numbering.
