@@ -441,27 +441,29 @@ def build_fig6():
     ax.text(2.78, ay0 + 0.285, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=5.7, color=C_INK, zorder=4)
 
     # Pure-Mixed <-> 3-Pool Hybrid (Gate 3 outer teal + Gate 2 escape inner red)
-    arrow(ax, (0.50, ay0 + 0.535), (1.17, ay0 + 0.77), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.16)
-    arrow(ax, (1.17, ay0 + 0.655), (0.76, ay0 + 0.535), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=-0.08)
-    ax.text(0.54, ay0 + 0.84, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
-            fontsize=5.65, fontweight="bold", color=T_TEAL, linespacing=1.10, zorder=5)
-    ax.text(1.06, ay0 + 0.565, "G2", ha="center", va="center",
-            fontsize=5.65, fontweight="bold", color=T_RED,
-            bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.88), zorder=6)
+    arrow(ax, (0.48, ay0 + 0.535), (1.17, ay0 + 0.79), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.16)
+    arrow(ax, (1.17, ay0 + 0.67), (0.80, ay0 + 0.535), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=-0.06)
+    ax.text(0.54, ay0 + 0.85, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
+            fontsize=5.85, fontweight="bold", color=T_TEAL, linespacing=1.10, zorder=5)
+    ax.text(1.03, ay0 + 0.655, "G2", ha="center", va="center",
+            fontsize=5.85, fontweight="bold", color=T_RED,
+            bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.92), zorder=6)
 
     # Pure-PD <-> 3-Pool Hybrid (Gate 3 symmetric teal + Gate 1 fabric red)
-    arrow(ax, (2.82, ay0 + 0.535), (2.17, ay0 + 0.77), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=0.16)
-    arrow(ax, (2.56, ay0 + 0.535), (2.17, ay0 + 0.655), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.08)
-    ax.text(2.76, ay0 + 0.84, "Gate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)\n& Gate 3 (PD$\\leftrightarrow$H)", ha="center", va="center",
-            fontsize=5.6, fontweight="bold", color=T_RED, linespacing=1.10, zorder=5)
+    arrow(ax, (2.84, ay0 + 0.535), (2.17, ay0 + 0.79), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=0.16)
+    arrow(ax, (2.52, ay0 + 0.535), (2.17, ay0 + 0.67), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.06)
+    ax.text(2.77, ay0 + 0.885, "Gate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)", ha="center", va="center",
+            fontsize=5.8, fontweight="bold", color=T_RED, zorder=5)
+    ax.text(2.77, ay0 + 0.775, "Gate 3 (PD $\\leftrightarrow$ H)", ha="center", va="center",
+            fontsize=5.8, fontweight="bold", color=T_TEAL, zorder=5)
 
     arrow(ax, (2.33, ay0 + 0.41), (0.99, ay0 + 0.41), color=C_RED, lw=1.0, ms=4.8)
-    ax.text(1.66, ay0 + 0.49, "Gate 2 Escape: KV / batch / ITL", ha="center", va="center",
-            fontsize=5.7, fontweight="bold", color=T_RED, zorder=5)
+    ax.text(1.66, ay0 + 0.485, "Gate 2 Escape: KV / batch / ITL", ha="center", va="center",
+            fontsize=5.85, fontweight="bold", color=T_RED, zorder=5)
 
     arrow(ax, (0.99, ay0 + 0.27), (2.33, ay0 + 0.27), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
     ax.text(W / 2, ay0 + 0.095, "Non-trapping veto (\u226555/70% $B_{\\max}$ or \u226570/72% KV; 25\u201335 s)", ha="center", va="center",
-            fontsize=5.6, fontweight="bold", color=T_GRAY, zorder=5)
+            fontsize=5.8, fontweight="bold", color=T_GRAY, zorder=5)
 
     ax.text(W / 2, 1.17, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)

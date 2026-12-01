@@ -473,10 +473,10 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     ax_a.axhline(idle_mean, color="#7F8C8D", ls="-.", lw=0.85, zorder=2.5)
     ax_a.axhline(l1_mean, color="#2C3E50", ls=":", lw=1.0, zorder=2.5)
     ax_a.text(1060, 58.0, f"Idle ({min(idle_2520s):.1f}\u2013{max(idle_2520s):.1f} W)",
-              fontsize=5.9, color="#4D5656", ha="center", va="center",
+              fontsize=6.2, color="#4D5656", ha="center", va="center",
               bbox=dict(boxstyle="round,pad=0.02", fc="white", ec="none", alpha=0.90), zorder=7)
     ax_a.text(1960, 10.0, f"L1 Parked ({min(l1_pows):.1f}\u2013{max(l1_pows):.1f} W)",
-              fontsize=5.9, color="#2C3E50", ha="center", va="center",
+              fontsize=6.2, color="#2C3E50", ha="center", va="center",
               bbox=dict(boxstyle="round,pad=0.02", fc="white", ec="none", alpha=0.90), zorder=7)
     ax_a.axvspan(1200, 2520, color="#EBF3FA", alpha=0.50, zorder=1)
 
@@ -498,7 +498,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     ax_a.annotate(
         f"2520\u21921200 MHz:\nDecode \u2212{M['MotLlamaDcPowDrop']}% W, +{M['MotLlamaDcLatUp']}% lat",
         xy=(1200, float(M["MotLlamaDcPowLo"]) + 4.0), xytext=(1260, 344),
-        ha="center", va="center", fontsize=6.1, color="#1B4F72",
+        ha="center", va="center", fontsize=6.2, color="#1B4F72",
         bbox=dict(boxstyle="round,pad=0.20", fc="white", ec="#A9CCE3", lw=0.6, alpha=0.96),
         arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.85, connectionstyle="arc3,rad=0.0"),
         zorder=8,
@@ -514,7 +514,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     h1, l1 = ax_a.get_legend_handles_labels()
     h2, l2 = ax_a2.get_legend_handles_labels()
     ax_a.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.50, 1.01),
-                ncol=3, frameon=False, fontsize=6.0, handlelength=1.35, handletextpad=0.3, columnspacing=0.50)
+                ncol=3, frameon=False, fontsize=6.1, handlelength=1.35, handletextpad=0.3, columnspacing=0.45)
 
     # Panel (b): Decomposed Mixed Co-Location / Clock-Coupling Tax & Aligned Decode Power Drop
     rows_3b = []
@@ -594,23 +594,23 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     ll4_clk = cell_val(ll0, 4096, 128, "true_clock_coupling_tax_j")
 
     M["TaxDsFourK"] = f"{ds4_tot:.1f}"
-    M["TaxDsFourKColoc"] = f"{ds4_col:.1f}"
+    M["TaxDsFourKColoc"] = f"{ds4_col:.2f}"
     M["TaxDsFourKClk"] = f"{ds4_clk:.2f}"
     M["TaxDsFourKClkPct"] = f"{(ds4_clk / ds4_tot * 100.0):.1f}"
     M["TaxDsEightK"] = f"{ds8_tot:.1f}"
-    M["TaxDsEightKColoc"] = f"{ds8_col:.1f}"
+    M["TaxDsEightKColoc"] = f"{ds8_col:.2f}"
     M["TaxDsEightKClk"] = f"{ds8_clk:.2f}"
     M["TaxDsEightKClkPct"] = f"{(ds8_clk / ds8_tot * 100.0):.1f}"
     M["TaxDsFourKApc"] = f"{cell_val(ds6, 4096, 128, 'clock_coupling_tax_j'):.1f}"
     M["TaxDsApcDropX"] = f"{ds4_tot / cell_val(ds6, 4096, 128, 'clock_coupling_tax_j'):.2f}"
     M["TaxQwenThirtyFourK"] = f"{q34_tot:.1f}"
-    M["TaxQwenThirtyFourKColoc"] = f"{q34_col:.1f}"
+    M["TaxQwenThirtyFourKColoc"] = f"{q34_col:.2f}"
     M["TaxQwenThirtyFourKClk"] = f"{q34_clk:.2f}"
     M["TaxQwenThirtyFourKClkPct"] = f"{(q34_clk / q34_tot * 100.0):.1f}"
     M["TaxQwenThirtyFourKApc"] = f"{cell_val(q36, 4096, 128, 'clock_coupling_tax_j'):.1f}"
     M["TaxQwenThirtyApcDropX"] = f"{q34_tot / cell_val(q36, 4096, 128, 'clock_coupling_tax_j'):.2f}"
     M["TaxLlamaFourK"] = f"{ll4_tot:.1f}"
-    M["TaxLlamaFourKColoc"] = f"{ll4_col:.1f}"
+    M["TaxLlamaFourKColoc"] = f"{ll4_col:.2f}"
     M["TaxLlamaFourKClk"] = f"{ll4_clk:.2f}"
     M["TaxLlamaFourKClkPct"] = f"{(ll4_clk / ll4_tot * 100.0):.1f}"
     coloc_shares = [c / t * 100.0 for c, t in [(ds4_col, ds4_tot), (ds8_col, ds8_tot), (q34_col, q34_tot), (ll4_col, ll4_tot)]]
@@ -647,29 +647,29 @@ def process_profiles_and_motivation(M: Dict[str, str]):
         hp = float(df3b.loc[xi, "max_tax_pct"])
         hd = float(df3b.loc[xi, "decode_drop_pct"])
         if hm >= 0.5:
-            ax_b.text(xi - w, hm + 1.0, f"{hm:.1f}", ha="center", va="bottom", fontsize=6.0, color="#111111")
+            ax_b.text(xi - w, hm + 1.0, f"{hm:.1f}", ha="center", va="bottom", fontsize=6.2, color="#111111")
         if hp >= 0.5:
-            ax_b.text(xi, hp + 1.0, f"{hp:.1f}", ha="center", va="bottom", fontsize=6.0, color="#111111")
-        ax_b.text(xi + w, hd + 1.0, f"{hd:.1f}", ha="center", va="bottom", fontsize=6.0, color="#111111")
+            ax_b.text(xi, hp + 1.0, f"{hp:.1f}", ha="center", va="bottom", fontsize=6.2, color="#111111")
+        ax_b.text(xi + w, hd + 1.0, f"{hd:.1f}", ha="center", va="bottom", fontsize=6.2, color="#111111")
     # Annotate Qwen-14B TP2 note: M infeasible for L>=512
     ax_b.text(1 - w * 0.5, 4.5, "M infeas.\nL\u2265512", ha="center", va="bottom",
-              fontsize=6.0, color="#922B21", fontweight="bold")
+              fontsize=6.2, color="#922B21", fontweight="bold")
 
     ax_b.axvline(1.5, color="#7F8C8D", ls="--", lw=0.85, zorder=3)
-    ax_b.text(0.5, 64.0, "Dense GQA", ha="center", va="top", fontsize=6.2, fontweight="bold", color="#2C3E50",
+    ax_b.text(0.5, 67.2, "Dense GQA", ha="center", va="top", fontsize=6.3, fontweight="bold", color="#2C3E50",
               bbox=dict(boxstyle="round,pad=0.14", fc="#F4F6F7", ec="none"))
-    ax_b.text(2.5, 64.0, "Sparse MoE", ha="center", va="top", fontsize=6.2, fontweight="bold", color="#7B241C",
+    ax_b.text(2.5, 67.2, "Sparse MoE", ha="center", va="top", fontsize=6.3, fontweight="bold", color="#7B241C",
               bbox=dict(boxstyle="round,pad=0.14", fc="#FDEDEC", ec="none"))
 
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xlabel("Model Architecture (8\u00d7L20 Profiled)", labelpad=2.0)
     ax_b.set_ylabel("Tax (% $E_{\\mathrm{mix}}$) / Dec. Drop (%)", labelpad=2.5)
     ax_b.set_xticks(x)
-    ax_b.set_xticklabels(df3b["short"], fontsize=6.4)
-    ax_b.set_ylim(0, 67.0)
+    ax_b.set_xticklabels(df3b["short"], fontsize=6.5)
+    ax_b.set_ylim(0, 70.0)
     ax_b.set_yticks([0, 15, 30, 45, 60])
     ax_b.legend(loc="lower center", bbox_to_anchor=(0.48, 1.01), ncol=2, frameon=False,
-                fontsize=5.9, handlelength=1.2, handletextpad=0.30, columnspacing=0.55)
+                fontsize=6.1, handlelength=1.2, handletextpad=0.30, columnspacing=0.55)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Prefill vs. Decode Power-Latency (9 Clock Tiers)"),
@@ -802,16 +802,18 @@ def process_profiles_and_motivation(M: Dict[str, str]):
                 txt_col = "white" if is_dark else "#111111"
                 norm_v = float(np.clip((val - (-25.0)) / (35.0 - (-25.0)), 0.0, 1.0))
                 cell_fc = cmap(norm_v)
-                # Keep contour-adjacent labels (+14 at (0,3), 0 at (2,3), +2 at (3,4)) strictly clear of both contours
+                # Keep contour-adjacent labels (+14 at (0,3), +16 at (0,4), 0 at (2,3), +2 at (3,4)) strictly clear of both contours
                 x_pos = c_i
                 y_pos = r_i
                 if r_i == 0 and c_i == 3:
                     y_pos = r_i - 0.21
+                elif r_i == 0 and c_i == 4:
+                    x_pos = c_i + 0.14
                 elif r_i == 2 and c_i == 3:
                     x_pos = c_i - 0.19
                 elif r_i == 3 and c_i == 4:
                     x_pos = c_i - 0.17
-                ax_a.text(x_pos, y_pos, lbl, ha="center", va="center", fontsize=6.0, fontweight="bold" if abs(vi) <= 3 else "normal",
+                ax_a.text(x_pos, y_pos, lbl, ha="center", va="center", fontsize=6.2, fontweight="bold" if abs(vi) <= 3 else "normal",
                           color=txt_col,
                           path_effects=[pe.withStroke(linewidth=1.5, foreground=cell_fc)],
                           bbox=dict(boxstyle="round,pad=0.08", fc=cell_fc, ec="none", alpha=1.0),
@@ -824,11 +826,11 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     # Place APC->M badge cleanly centered in the open corridor between K=128 and K=512 (zero overlap on +4!)
     ax_a.annotate("", xy=(4.32, 1.36), xytext=(2.98, 1.36),
                   arrowprops=dict(arrowstyle="->", color="#C0392B", lw=1.2), zorder=8)
-    ax_a.text(3.60, 1.60, "APC\u2192M", ha="center", va="center", fontsize=5.9, fontweight="bold", color="#922B21",
+    ax_a.text(3.60, 1.61, "APC\u2192M", ha="center", va="center", fontsize=6.2, fontweight="bold", color="#922B21",
               bbox=dict(boxstyle="round,pad=0.06", fc="white", ec="#E6B0AA", lw=0.5, alpha=0.96), zorder=8)
-    ax_a.text(1.00, 2.52, "M wins", ha="center", va="center", fontsize=6.1, fontweight="bold", color="#78281F",
+    ax_a.text(1.00, 2.52, "M wins", ha="center", va="center", fontsize=6.2, fontweight="bold", color="#78281F",
               bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="#E6B0AA", lw=0.45, alpha=0.95), zorder=8)
-    ax_a.text(5.50, 0.50, "PD wins", ha="center", va="center", fontsize=6.1, fontweight="bold", color="#154360",
+    ax_a.text(5.50, 0.50, "PD wins", ha="center", va="center", fontsize=6.2, fontweight="bold", color="#154360",
               bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="#A9CCE3", lw=0.45, alpha=0.95), zorder=8)
 
     ax_a.set_xticks(np.arange(len(Ls)))
@@ -843,8 +845,8 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     pos_a = ax_a.get_position()
     cax = fig.add_axes([pos_a.x1 + 0.008, pos_a.y0, 0.011, pos_a.height])
     cb = fig.colorbar(im, cax=cax)
-    cb.set_label("PD Adv. (%)", fontsize=6.2, labelpad=2)
-    cb.ax.tick_params(labelsize=6.0, length=2.0, pad=1.5)
+    cb.set_label("PD Adv. (%)", fontsize=6.3, labelpad=2)
+    cb.ax.tick_params(labelsize=6.2, length=2.0, pad=1.5)
     cb.set_ticks([-20, 0, 15, 30])
 
     h_a = [
@@ -853,7 +855,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
         Patch(facecolor="#154360", hatch="///", edgecolor="#FFFFFF", lw=0.45, label="PD* (M-Inf.)"),
     ]
     ax_a.legend(handles=h_a, loc="lower center", bbox_to_anchor=(0.50, 1.01),
-                ncol=3, frameon=False, fontsize=5.8, handlelength=1.25, handletextpad=0.25, columnspacing=0.45)
+                ncol=3, frameon=False, fontsize=6.0, handlelength=1.20, handletextpad=0.25, columnspacing=0.40)
 
     # Panel (b): Interconnect Sensitivity (exp1b, APC=50%, 12 vs 900 GB/s NVLink 4) — C2 exhaustive 4-way partition!
     models_4b = ["Llama-3.1-8B-Instruct", "Qwen2.5-14B-Instruct", "Qwen3-30B-A3B-FP8", "DeepSeek-V2-Lite-Chat"]
@@ -909,16 +911,16 @@ def process_profiles_and_motivation(M: Dict[str, str]):
                      edgecolor="#222222", lw=0.45, zorder=4)
         for xi in range(len(models_4b)):
             ax_b.text(xi + dx, m_v[xi] / 2.0, f"{int(m_v[xi])}", ha="center", va="center",
-                      fontsize=6.2, fontweight="bold", color="#111111",
+                      fontsize=6.3, fontweight="bold", color="#111111",
                       path_effects=[pe.withStroke(linewidth=2.4, foreground="#D68910")], zorder=6)
             ax_b.text(xi + dx, 32.8, "12" if bi == 0 else "900", ha="center", va="bottom",
-                      fontsize=6.0, color="#444444", zorder=6)
+                      fontsize=6.2, color="#444444", zorder=6)
 
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xlabel("Model (APC=50%; Left: 12 GB/s, Right: 900 GB/s)", labelpad=2.5)
     ax_b.set_ylabel("Grid Cells (out of 32)", labelpad=2.5)
     ax_b.set_xticks(x)
-    ax_b.set_xticklabels([MODEL_SHORT[m] for m in models_4b], fontsize=6.4)
+    ax_b.set_xticklabels([MODEL_SHORT[m] for m in models_4b], fontsize=6.5)
     ax_b.set_ylim(0, 39.5)
     ax_b.set_yticks([0, 8, 16, 24, 32])
 
@@ -930,7 +932,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     if has_both_infeas:
         h_b.append(Patch(facecolor="#BFC9CA", hatch="..", edgecolor="#222222", lw=0.45, label="Both Infeas."))
     ax_b.legend(handles=h_b, loc="lower center", bbox_to_anchor=(0.48, 1.01),
-                ncol=len(h_b), frameon=False, fontsize=5.8 if has_both_infeas else 5.9,
+                ncol=len(h_b), frameon=False, fontsize=6.0 if has_both_infeas else 6.1,
                 handlelength=1.15, handletextpad=0.28, columnspacing=0.45 if has_both_infeas else 0.50)
 
     add_bottom_subcaptions(fig, [
@@ -1204,8 +1206,8 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     df_cur.to_csv(CSV_EVAL / "fig7b_live_stage1_per_curve.csv", index=False)
 
     # --- Fig. 7: Live 8xL20 Hardware Main Results ---
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.12))
-    fig.subplots_adjust(left=0.068, right=0.985, top=0.810, bottom=0.320, wspace=0.23)
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.11))
+    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.350, wspace=0.23)
 
     # Panel (a): Per-system GPU-only vs Whole-Server RAPL saving + pass fraction
     plot_sys = [r for r in agg_rows if r["system"] != "vllm"]
@@ -1223,23 +1225,23 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         top_y = max(r["gpu_sav"], r["ws_sav"], 0.0)
         if r["gpu_sav"] >= 0:
             ax_a.text(i - w/2, r["gpu_sav"] + 0.7, f"{r['gpu_sav']:.1f}", ha="center", va="bottom",
-                      fontsize=6.0, fontweight="bold" if r["system"] == "rift" else "normal",
+                      fontsize=6.2, fontweight="bold" if r["system"] == "rift" else "normal",
                       color="#1B4F72" if r["system"] == "rift" else "#111111", zorder=6)
         else:
-            ax_a.text(i - w/2, r["gpu_sav"] - 0.6, f"{r['gpu_sav']:.1f}", ha="center", va="top",
-                      fontsize=5.9, color="#333333", zorder=6)
+            ax_a.text(i - w/2, r["gpu_sav"] - 0.7, f"{r['gpu_sav']:.1f}", ha="center", va="top",
+                      fontsize=6.1, color="#333333", zorder=6)
         if r["ws_sav"] >= 0:
             ax_a.text(i + w/2, r["ws_sav"] + 0.7, f"{r['ws_sav']:.1f}", ha="center", va="bottom",
-                      fontsize=5.9, color="#333333", zorder=6)
+                      fontsize=6.1, color="#333333", zorder=6)
         else:
-            ax_a.text(i + w/2, r["ws_sav"] - 0.6, f"{r['ws_sav']:.1f}", ha="center", va="top",
-                      fontsize=5.8, color="#555555", zorder=6)
+            ax_a.text(i + w/2, r["ws_sav"] - 0.7, f"{r['ws_sav']:.1f}", ha="center", va="top",
+                      fontsize=6.1, color="#555555", zorder=6)
         # Pass-rate badge cleanly above bars; emphasize GreenLLM's 21/36 collapse unmistakably
         is_ok = (r["pass"] == agg_rows[0]["pass"])
         p_col = "#1B4F72" if is_ok else "#922B21"
         badge_txt = f"{r['pass']}/{r['total']}!" if r["system"] == "greenllm" else f"{r['pass']}/{r['total']}"
-        ax_a.text(i, top_y + 4.8, badge_txt, ha="center", va="bottom",
-                  fontsize=6.1, fontweight="bold", color=p_col,
+        ax_a.text(i, top_y + 5.4, badge_txt, ha="center", va="bottom",
+                  fontsize=6.2, fontweight="bold", color=p_col,
                   bbox=dict(boxstyle="round,pad=0.11", fc="#F4F8FB" if is_ok else "#FADBD8",
                             ec=p_col, lw=0.95 if r["system"] == "greenllm" else 0.50), zorder=7)
 
@@ -1248,9 +1250,9 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     ax_a.set_xticks(xa)
     ax_a.set_xticklabels([SYS_STYLE[r["system"]]["label"] for r in plot_sys], fontsize=6.6)
     ax_a.set_ylabel("Iso-SLO Energy Saving vs. vLLM (%)", labelpad=2.5)
-    ax_a.set_xlabel(f"System (Live Stage 1: {n_curves}/15 Curves; vLLM Pass {agg_rows[0]['pass']}/{agg_rows[0]['total']})", labelpad=2.5)
-    ax_a.set_ylim(-5.5, 38.5)
-    ax_a.set_yticks([0, 10, 20, 30])
+    ax_a.set_xlabel(f"System (Live Stage 1: {n_curves}/15 Curves; vLLM Pass {agg_rows[0]['pass']}/{agg_rows[0]['total']})", labelpad=14.0)
+    ax_a.set_ylim(-6.0, 40.5)
+    ax_a.set_yticks([0, 10, 20, 30, 40])
 
     # Panel (b): Per-curve RIFT saving (GPU-only vs Whole-Server RAPL) + 3-Pt Gate (GPU-only)
     # Uniform integer precision across all bars (exact decimals reported in prose/caption)
@@ -1258,8 +1260,8 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     xb = np.arange(n_c + 1, dtype=float)
     xb[-1] += 0.22
     wb = 0.37 if n_c <= 8 else 0.38
-    val_fs = 6.0 if n_c <= 8 else 4.8
-    tick_fs = 6.0 if n_c <= 8 else 4.8
+    val_fs = 6.2 if n_c <= 8 else 5.2
+    tick_fs = 6.1 if n_c <= 8 else 5.0
     for i, r in df_cur.iterrows():
         ax_b.bar(xb[i] - wb/2, r["gpu_sav"], width=wb * 0.92, color="#1B4F72", edgecolor="#222222", lw=0.45, zorder=4)
         ax_b.bar(xb[i] + wb/2, r["ws_sav"],  width=wb * 0.92, color="#5499C7", hatch="..", edgecolor="#222222", lw=0.45, zorder=4)
@@ -1278,9 +1280,9 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
 
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xb)
-    ax_b.set_xticklabels(list(df_cur["label"]) + ["3-Pt Gate*"], fontsize=tick_fs, rotation=24 if n_c <= 8 else 36, ha="right")
+    ax_b.set_xticklabels(list(df_cur["label"]) + ["3-Pt Gate*"], fontsize=tick_fs, rotation=22 if n_c <= 8 else 36, ha="right")
     ax_b.set_ylabel("RiftServe Iso-SLO Saving (%)", labelpad=2.5)
-    ax_b.set_xlabel("Completed Live 8\u00d7L20 Curves & Gate (*GPU-Only)", labelpad=1.0)
+    ax_b.set_xlabel("Completed Live 8\u00d7L20 Curves & Gate (*GPU-Only)", labelpad=3.0)
     ax_b.set_ylim(0, 48.0)
     ax_b.set_yticks([0, 10, 20, 30, 40])
 
@@ -1292,7 +1294,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         Patch(facecolor="#FADBD8", edgecolor="#922B21", lw=0.75, label="Red Badge: SLO Pass (<vLLM)"),
     ]
     fig.legend(handles=leg_h, loc="upper center", bbox_to_anchor=(0.52, 0.99),
-               ncol=4, frameon=False, fontsize=6.1, handlelength=1.25, handletextpad=0.30, columnspacing=0.75)
+               ncol=4, frameon=False, fontsize=6.2, handlelength=1.25, handletextpad=0.30, columnspacing=0.75)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Live 8\u00d7L20 Per-System Saving & SLO Coverage"),
@@ -1371,7 +1373,7 @@ def process_exp2c(M: Dict[str, str]):
 
     # Fig. 8: 5-Seed DES Sweep
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.02))
-    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.295, wspace=0.22)
+    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.310, wspace=0.22)
 
     sys_lines = ["rift", "fudg_dvfs", "greenllm", "nodg_dvfs", "dynamollm", "distserve", "ecoserve"]
     lfs = sorted(df2c["load_fraction"].unique())
@@ -1395,21 +1397,21 @@ def process_exp2c(M: Dict[str, str]):
 
     pd.DataFrame(rows_8a).to_csv(CSV_EVAL / "fig8a_des_load_sweep.csv", index=False)
 
-    # Annotate RIFT pass-rate & key load points cleanly (all >= 6.0pt)
+    # Annotate RIFT pass-rate & key load points cleanly (all >= 6.2pt)
     r_map = {r["load_fraction"]: r["iso_sav"] for r in rows_8a if r["system"] == "rift"}
     ax_a.annotate(f"RiftServe: {r_map[0.25]:.1f}%\n({M['DesRiftPassPct']}% pass)",
                   xy=(0.25, r_map[0.25]), xytext=(0.33, 39.2),
-                  fontsize=6.1, fontweight="bold", color="#1B4F72",
+                  fontsize=6.2, fontweight="bold", color="#1B4F72",
                   arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.75), zorder=10)
-    ax_a.text(0.65, r_map[0.65] - 2.6, f"{r_map[0.65]:.1f}%", fontsize=6.0, fontweight="bold",
+    ax_a.text(0.65, r_map[0.65] - 2.6, f"{r_map[0.65]:.1f}%", fontsize=6.2, fontweight="bold",
               color="#1B4F72", ha="center", va="top",
               bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.88), zorder=10)
     ax_a.text(1.03, 45.2, f"All-cell #1: RiftServe {M['DesRiftAllSav']}%\n(FuDG {M['DesFuDgPassPct']}%, Grn {M['DesGrnPassPct']}% pass)",
-              fontsize=5.9, color="#2C3E50", ha="right", va="top",
+              fontsize=6.1, color="#2C3E50", ha="right", va="top",
               bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="#BFC9CA", lw=0.5, alpha=0.95), zorder=9)
 
     style_axes(ax_a, grid_axis="y")
-    ax_a.set_xlabel("Normalized Load Fraction", labelpad=5.0)
+    ax_a.set_xlabel("Normalized Load Fraction", labelpad=11.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
     ax_a.set_xticks(lfs)
     ax_a.set_xticklabels([f"{v:.2f}" for v in lfs])
@@ -1442,7 +1444,7 @@ def process_exp2c(M: Dict[str, str]):
             h = bar.get_height()
             if sys == "rift":
                 ax_b.text(bar.get_x() + bar.get_width() * 0.50, h + 1.0, f"{h:.0f}",
-                          ha="center", va="bottom", fontsize=6.0, fontweight="bold", color="#1B4F72", zorder=6)
+                          ha="center", va="bottom", fontsize=6.2, fontweight="bold", color="#1B4F72", zorder=6)
 
     pd.DataFrame(rows_8b).to_csv(CSV_EVAL / "fig8b_des_per_workload.csv", index=False)
 
@@ -1450,20 +1452,20 @@ def process_exp2c(M: Dict[str, str]):
     mc_f_pct = int(round(mc_f["pass"].mean() * 100))
     mc_g_pct = int(round(mc_g["pass"].mean() * 100))
     mc_hyb_pct = int(round(mc_r["frac_time_hybrid_sedg"].mean() * 100))
-    # Lower Mooncake arrow endpoint directly to top of FuDG/GreenLLM Mooncake bars, arching cleanly above Agentic "23"
+    # Point Mooncake arrow cleanly above the FuDG+DVFS bar top (x=4.658, h=20.45%), clear of GreenLLM (x=4.772, h=24.75%)
     ax_b.annotate(f"Mooncake pass:\nRiftServe {mc_r_pct}% ({mc_hyb_pct}% Hybrid)\nFuDG {mc_f_pct}%, Grn {mc_g_pct}%",
-                  xy=(4.70, 22.2), xytext=(2.55, 34.4),
-                  fontsize=5.9, color="#7B241C",
+                  xy=(4.658, 21.5), xytext=(2.50, 34.4),
+                  fontsize=6.1, color="#7B241C",
                   bbox=dict(boxstyle="round,pad=0.15", fc="#FDEDEC", ec="#C0392B", lw=0.5, alpha=0.95),
-                  arrowprops=dict(arrowstyle="->", color="#C0392B", lw=0.80, connectionstyle="arc3,rad=-0.22"), zorder=9)
+                  arrowprops=dict(arrowstyle="->", color="#C0392B", lw=0.85, connectionstyle="arc3,rad=-0.16"), zorder=9)
 
     ax_b.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(x_w)
-    ax_b.set_xticklabels([WORKLOAD_SHORT[w] for w in wl_order], fontsize=6.1, rotation=16, ha="right")
-    ax_b.set_xlabel("Workload Trace (5-Seed GeoMean, 4 Models)", labelpad=1.0)
+    ax_b.set_xticklabels([WORKLOAD_SHORT[w] for w in wl_order], fontsize=6.2, rotation=16, ha="right")
+    ax_b.set_xlabel("Workload Trace (5-Seed GeoMean, 4 Models)", labelpad=3.0)
     ax_b.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
-    ax_b.set_ylim(-3.0, 47.5)
+    ax_b.set_ylim(-3.0, 48.0)
     ax_b.set_yticks([0, 10, 20, 30, 40])
 
     # Combined line+marker AND bar-hatch swatch per system across both panels
@@ -1480,7 +1482,7 @@ def process_exp2c(M: Dict[str, str]):
     fig.legend(handles=leg_h, labels=leg_l,
                handler_map={tuple: HandlerTuple(ndivide=None, pad=0.25)},
                loc="upper center", bbox_to_anchor=(0.52, 0.99),
-               ncol=7, frameon=False, fontsize=6.0, handlelength=2.1, handletextpad=0.30, columnspacing=0.55)
+               ncol=7, frameon=False, fontsize=6.1, handlelength=2.1, handletextpad=0.30, columnspacing=0.50)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Iso-SLO Energy Saving vs. Load Fraction (5-Seed DES)"),
@@ -1612,45 +1614,54 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     M["StressCvEcoPass"]  = f"{st_cv['ecoserve'][1]}/{st_cv['ecoserve'][2]}"
 
     # --- Fig. 9 ---
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.04))
-    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.285, wspace=0.24)
+    # Give 6-config Panel (a) wider share than 2-group Panel (b) so every vertical pass count sits collision-free at >=6.1pt
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.04), gridspec_kw={"width_ratios": [1.34, 0.86]})
+    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.290, wspace=0.24)
 
     xs = np.arange(len(scale_cfgs), dtype=float)
     xs[4:] += 0.24
-    bw = 0.130
+    bw = 0.134
     for s_idx, sys in enumerate(sys_scale):
         st = SYS_STYLE[sys]
         offset = (s_idx - (len(sys_scale) - 1) / 2.0) * bw
-        bars = ax_a.bar(xs + offset, sav_mat[sys], width=bw * 0.90, color=st["color"], hatch=st["hatch"],
+        bars = ax_a.bar(xs + offset, sav_mat[sys], width=bw * 0.88, color=st["color"], hatch=st["hatch"],
                         edgecolor="#222222", lw=0.42, zorder=4)
         for bi, bar in enumerate(bars):
             h = bar.get_height()
             p_cnt = pass_mat[sys][bi]
+            xc = bar.get_x() + bar.get_width() * 0.50
             if sys == "rift":
                 lbl_r = f"{h:.0f}%" if p_cnt == 40 else f"{h:.0f}%*"
-                ax_a.text(bar.get_x() + bar.get_width() * 0.50, h + 1.0, lbl_r,
-                          ha="center", va="bottom", fontsize=5.8, fontweight="bold",
+                ax_a.text(xc, h + 1.1, lbl_r,
+                          ha="center", va="bottom", fontsize=6.2, fontweight="bold",
                           color="#1B4F72", rotation=90, zorder=7)
             elif p_cnt < 40:
-                # Consistently annotate EVERY failing system (<40/40) via crisp vertical pass count
-                ax_a.text(bar.get_x() + bar.get_width() * 0.50, h + 1.0, f"{p_cnt}",
-                          ha="center", va="bottom", fontsize=5.8, fontweight="bold",
+                # Consistently annotate EVERY failing system (<40/40) via crisp collision-free vertical pass count
+                dx_lbl = 0.0
+                if sys == "distserve":
+                    dx_lbl = +0.018  # keep clear of taller FuDG+DVFS bar wall on the left
+                elif sys == "greenllm":
+                    dx_lbl = -0.022  # keep clear of adjacent FuDG+DVFS label at 16 GPUs
+                elif sys == "dynamollm":
+                    dx_lbl = +0.012
+                ax_a.text(xc + dx_lbl, h + 1.1, f"{p_cnt}",
+                          ha="center", va="bottom", fontsize=6.1, fontweight="bold",
                           color="#922B21", rotation=90, zorder=7)
 
     ax_a.axvline(3.62, color="#7F8C8D", ls=":", lw=0.85, zorder=3)
     ax_a.text(0.02, 0.97,
               f"Blue %: RiftServe ({M['ScaleRiftSixteenPass']}; *{M['ScaleRiftNvlThreePass']} NVL300)\n"
               f"Red #: Pass/40 (<40): FuDG {M['ScaleFuDgMinPass']}\u2013{M['ScaleFuDgMaxPass']}, Dist {M['ScaleDistMinPass']}\u2013{M['ScaleDistMaxPass']}, Dyn {M['ScaleDynMinPass']}\u2013{M['ScaleDynMaxPass']}",
-              transform=ax_a.transAxes, fontsize=5.6, color="#1A1A1A", va="top", ha="left",
+              transform=ax_a.transAxes, fontsize=6.0, color="#1A1A1A", va="top", ha="left",
               bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="#BFC9CA", lw=0.45, alpha=0.95), zorder=8)
 
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xticks(xs)
-    ax_a.set_xticklabels([c[0] for c in scale_cfgs], fontsize=6.0)
+    ax_a.set_xticklabels([c[0] for c in scale_cfgs], fontsize=6.2)
     ax_a.set_xlabel("Cluster Scale & Interconnect Fabric (5-Seed DES)", labelpad=2.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
     ax_a.set_xlim(-0.55, 5.76)
-    ax_a.set_ylim(0, 52.0)
+    ax_a.set_ylim(0, 55.0)
     ax_a.set_yticks([0, 10, 20, 30, 40, 50])
 
     # Panel (b): SLO Scale (0.6x-1.5x) & Burst CV (1.0-4.0) grouped comparison
@@ -1670,7 +1681,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
             rows_9b.append({"regime": "SLO_Scale" if bi == 0 else "Burst_CV", "system": sys,
                             "iso_sav": round(h, 2), "pass": ps[bi]})
             ax_b.text(bar.get_x() + bar.get_width() / 2.0, max(h, 0.0) + 1.1, f"{ps[bi]}",
-                      ha="center", va="bottom", fontsize=5.8,
+                      ha="center", va="bottom", fontsize=6.0,
                       fontweight="bold" if sys == "rift" else "normal",
                       color="#1B4F72" if sys == "rift" else "#444444", zorder=6)
 
@@ -1678,7 +1689,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
 
     if not (live_slo and live_cv):
         ax_b.text(0.50, 0.96, "DES Preview (Pending Live Stages 2\u20133)",
-                  transform=ax_b.transAxes, ha="center", va="top", fontsize=6.0, fontweight="bold",
+                  transform=ax_b.transAxes, ha="center", va="top", fontsize=6.1, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.16", fc="#FDEDEC", ec="#C0392B", lw=0.55), zorder=9)
 
     ax_b.axhline(0.0, color="#444444", lw=0.65, zorder=3)
@@ -1686,10 +1697,10 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     ax_b.set_xticks(xg)
     slo_tick = ", ".join(f"{v:.1f}\u00d7" for v in slo_vals)
     cv_tick  = ", ".join(f"{v:.1f}" for v in cv_vals)
-    ax_b.set_xticklabels([f"SLO Scale\n({slo_tick})", f"Burstiness CV\n({cv_tick})"], fontsize=6.3)
-    ax_b.set_xlabel("Stress Regime (5 Live-Aligned Systems; Labels: Pass)", labelpad=2.0)
+    ax_b.set_xticklabels([f"SLO Scale\n({slo_tick})", f"Burstiness CV\n({cv_tick})"], fontsize=6.2)
+    ax_b.set_xlabel("Stress Regime (5 Live-Aligned; Labels: Pass)", labelpad=2.0)
     ax_b.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
-    ax_b.set_xlim(-0.56, 1.56)
+    ax_b.set_xlim(-0.54, 1.54)
     ax_b.set_ylim(-4.5, 49.0)
     ax_b.set_yticks([0, 10, 20, 30, 40])
 
@@ -1697,7 +1708,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     leg_h = [Patch(facecolor=SYS_STYLE[s]["color"], hatch=SYS_STYLE[s]["hatch"],
                    edgecolor="#222222", lw=0.45, label=SYS_STYLE[s]["label"]) for s in leg_sys]
     fig.legend(handles=leg_h, loc="upper center", bbox_to_anchor=(0.52, 0.99),
-               ncol=7, frameon=False, fontsize=6.0, handlelength=1.25, handletextpad=0.3, columnspacing=0.6)
+               ncol=7, frameon=False, fontsize=6.1, handlelength=1.25, handletextpad=0.3, columnspacing=0.6)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Cluster Scale-Out (16\u2013128 GPUs & Fabrics)"),
@@ -1843,7 +1854,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         "fudg_dvfs":               ("#C0392B", "oo"),
     }
     bar_w_10a = 0.56 if len(rows_10a) >= 6 else 0.58
-    lbl_fs_10a = 5.8 if len(rows_10a) >= 6 else 6.0
+    lbl_fs_10a = 6.1 if len(rows_10a) >= 6 else 6.2
     for i, r in enumerate(rows_10a):
         col_i, hat_i = ab_style_map[r["system"]]
         ax_a.bar(i, r["iso_sav"], width=bar_w_10a, color=col_i, hatch=hat_i,
@@ -1861,16 +1872,16 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
 
     if not live_ab:
         ax_a.text(0.03, 0.96, f"DES Preview (Stage 4 pending)\nDiamond: A4 3-cell common = {M['AbLFourCommonSav']}%",
-                  transform=ax_a.transAxes, ha="left", va="top", fontsize=5.7, fontweight="bold",
+                  transform=ax_a.transAxes, ha="left", va="top", fontsize=6.0, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.14", fc="#FDEDEC", ec="#C0392B", lw=0.5), zorder=9)
 
     ax_a.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xticks(xa)
-    ax_a.set_xticklabels([r["label"] for r in rows_10a], fontsize=6.0)
+    ax_a.set_xticklabels([r["label"] for r in rows_10a], fontsize=6.2)
     ax_a.set_xlabel("Incremental RiftServe Configuration (Label: Saving & Pass)", labelpad=2.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
-    ax_a.set_ylim(-2.5, 36.5)
+    ax_a.set_ylim(-2.5, 37.5)
     ax_a.set_yticks([0, 10, 20, 30])
 
     # Panel (b): 30-Min Diurnal Power & L1 Parking
@@ -1891,11 +1902,11 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
 
     if not live_di:
         ax_b.text(0.98, 0.96, "DES Preview (Stage 5)",
-                  transform=ax_b.transAxes, ha="right", va="top", fontsize=5.8, fontweight="bold",
+                  transform=ax_b.transAxes, ha="right", va="top", fontsize=6.1, fontweight="bold",
                   color="#922B21", bbox=dict(boxstyle="round,pad=0.12", fc="#FDEDEC", ec="#C0392B", lw=0.5), zorder=9)
 
     ax_b.text(0.02, 0.96, f"RiftServe: \u2212{M['DiurnalRiftSav']}% ({M['DiurnalRiftSlo']}% SLO)",
-              transform=ax_b.transAxes, ha="left", va="top", fontsize=5.8, fontweight="bold", color="#1B4F72",
+              transform=ax_b.transAxes, ha="left", va="top", fontsize=6.1, fontweight="bold", color="#1B4F72",
               bbox=dict(boxstyle="round,pad=0.11", fc="white", ec="#A9CCE3", lw=0.5, alpha=0.96), zorder=8)
 
     style_axes(ax_b, grid_axis="y")
@@ -1908,7 +1919,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     h1, l1 = ax_b.get_legend_handles_labels()
     h2, l2 = ax_b2.get_legend_handles_labels()
     ax_b.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.50, 1.01),
-                ncol=3, frameon=False, fontsize=6.0, handlelength=1.25, handletextpad=0.30, columnspacing=1.05)
+                ncol=3, frameon=False, fontsize=6.2, handlelength=1.25, handletextpad=0.30, columnspacing=1.05)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Incremental Component Ablation" + (" [DES Preview]" if not live_ab else " (Live 8\u00d7L20)")),
@@ -1995,7 +2006,7 @@ def process_negative_findings(M: Dict[str, str]):
     r_sg = dfg[(dfg["workload"] == "sharegpt") & (dfg["system"] == "rift")]
     nc_sg = dfg[(dfg["workload"] == "sharegpt") & (dfg["system"] == "rift_no_calibrator")]
     v_sg = dfg[(dfg["workload"] == "sharegpt") & (dfg["system"] == "vllm")]
-    M["NegMismatchShareSlo"] = f"{r_sg['slo_attainment_pct'].mean():.1f}"
+    M["NegMismatchShareSlo"] = f"{r_sg['slo_attainment_pct'].mean():.2f}"
     M["NegMismatchShareSav"] = f"{(1.0 - r_sg['j_per_good_token'].mean()/v_sg['j_per_good_token'].mean())*100:.1f}"
     M["NegMismatchNoCalShareSlo"] = f"{nc_sg['slo_attainment_pct'].mean():.2f}"
     M["NegMismatchNoCalShareSav"] = f"{(1.0 - nc_sg['j_per_good_token'].mean()/v_sg['j_per_good_token'].mean())*100:.1f}"
@@ -2172,7 +2183,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | {s5_prov} | {s5_scope} | `{st_di}` |
 | Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_{{live,des}}.csv`) | {s6_prov} | {s6_scope} | `{st_s6}` |
 | Live Stage 7 Mooncake Anchor (`exp2b_aligned_mooncake_anchor.csv`) | {s7_prov} | {s7_scope} | `{st_s7}` |
-| Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `{M['NegTwPairedRuns']}` pairs (`{M['NegTwMaxDeltaPct']}%`), L2 `+{M['NegLTwoEtoEWorseMin']}--{M['NegLTwoEtoEWorseMax']}%` | `FINAL_V3` |
+| Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `{M['NegTwPairedRuns']}` pairs (`{M['NegTwPurePdRuns']}` Pure-PD, `{M['NegTwMixedRuns']}` untriggered; retired), L2 `+{M['NegLTwoIsoWorseMin']}--{M['NegLTwoIsoWorseMax']}%` Iso-SLO (`+{M['NegLTwoOvlDeltaPct']}%` overloaded) | `FINAL_V3` |
 
 ## Section, Figure & Table Sync Matrix
 

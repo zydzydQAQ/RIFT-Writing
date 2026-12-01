@@ -6,11 +6,13 @@ Three appealing mechanisms proved impractical or net-negative end-to-end.
 \emph{Mixed-Pool Temporal Windowing} paused decode admission during short prefills; across $\NegTwPairedRuns$ paired runs, $\NegTwPurePdRuns/\NegTwPairedRuns$ ran Pure-PD (inapplicable) and on the remaining $\NegTwMixedRuns$ Mixed/Hybrid runs its slack gate did not trigger (zero activations; identical energy).
 Because a safe slack window proved too narrow and NVML locks ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$) limit sub-$10\,\mathrm{ms}$ pulsing, we retired it from the active runtime.
 \emph{Tier-2 CuMem TP Scaling} (\texttt{L2}, disabled) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D).
-Across five diurnal runs ($\NegLTwoTrigCount$ triggered), the $\NegLTwoIsoTrigCount$ Iso-SLO triggered runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ in $\mathrm{J/gT}$ (the third, $+\NegLTwoOvlDeltaPct\%$, was overloaded at $\le \NegLTwoOvlMaxSlo\%$ SLO for both vLLM and \sysname{}) while pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM, losing to fixed TP with L1 parking.
+Across five diurnal runs ($\NegLTwoTrigCount$ triggered), the $\NegLTwoIsoTrigCount$ Iso-SLO triggered runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ in $\mathrm{J/gT}$, while the third ($+\NegLTwoOvlDeltaPct\%$) was overloaded at $\le \NegLTwoOvlMaxSlo\%$ SLO for both vLLM and \sysname{}.
+It also pinned $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM, losing to fixed TP with L1 parking.
 \emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2{,}048$ pinned; Prefill capped at $4{,}096$) hurt tail latency when smaller $c_M$ inflated kernel overhead and stalled long prompts.
 
 \paragraph{Portability and Sensitivity.}
-\sysname{} uses dimensionless or profile-derived thresholds: SLO-relative prefill lanes verified on L20 and H100~NVLink profiles, cluster policy rebalancing (\texttt{RiftPolicy}) sizing Decode floors via sequence residence time $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ (ratio $\hat{K}\,T_{\mathrm{tpot}}/T_{\mathrm{replan}} \ge 6$), $G_{\mathrm{node}}$-scaled placement, and Pareto-knee-capped $q_{78}$ DVFS floors.
+\sysname{} uses dimensionless or profile-derived thresholds: SLO-relative prefill lanes verified on L20 and H100~NVLink profiles, $G_{\mathrm{node}}$-scaled placement, and Pareto-knee-capped $q_{78}$ DVFS floors.
+Cluster policy rebalancing (\texttt{RiftPolicy}) sizes Decode floors via sequence residence time $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ (ratio $\hat{K}\,T_{\mathrm{tpot}}/T_{\mathrm{replan}} \ge 6$).
 Six stability parameters ($\sigma = 0.80$, $\theta = 0.90$, Gate-3 $3\%$ / $15\,\mathrm{s}$, $H = 60\,\mathrm{s}$, $\rho_{\mathrm{fab}} = 0.88$) have a $\pm 20\%$ perturbation matrix queued for archival.
 
 \paragraph{Plant Mismatch and Scope.}
