@@ -130,7 +130,7 @@ def build_fig1():
     rbox(ax, 2.10, y0 + 0.035, 1.18, 0.38, fc=F_RED, ec=C_RED, lw=0.8, r=0.03, z=2)
     ax.text(2.69, y0 + 0.315, "Co-Location & Clock Tax", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_RED, zorder=4)
     ax.text(2.69, y0 + 0.140, "Fused P/D interference\n+ shared clock $f_M$", ha="center", va="center",
-            fontsize=6.3, color=C_INK, linespacing=1.15, zorder=4)
+            fontsize=6.4, color=C_INK, linespacing=1.15, zorder=4)
     ax.text(W / 2, 1.495, "(a) Co-Located Mixed + DVFS (vLLM, DynamoLLM)", ha="center", va="center",
             fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)
 
@@ -443,12 +443,12 @@ def build_fig6():
     ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
     # Pure-Mixed <-> 3-Pool Hybrid: Gate 3 outer teal, Gate 2 red escape (H->M), and dashed veto (M->H)
-    arrow(ax, (0.42, ay0 + 0.555), (1.12, ay0 + 0.89), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.18)
-    arrow(ax, (1.12, ay0 + 0.78), (0.68, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=-0.05)
-    arrow(ax, (0.87, ay0 + 0.555), (1.28, ay0 + 0.705), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.05)
+    arrow(ax, (0.36, ay0 + 0.555), (1.12, ay0 + 0.91), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.20)
+    arrow(ax, (1.12, ay0 + 0.82), (0.56, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=-0.04)
+    arrow(ax, (0.74, ay0 + 0.555), (1.12, ay0 + 0.735), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.04)
     ax.text(0.49, ay0 + 0.91, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
             fontsize=6.4, fontweight="bold", color=T_TEAL, linespacing=1.08, zorder=5)
-    ax.text(0.84, ay0 + 0.735, "G2", ha="center", va="center",
+    ax.text(0.76, ay0 + 0.74, "G2", ha="center", va="center",
             fontsize=6.4, fontweight="bold", color=T_RED,
             bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.92), zorder=6)
 
@@ -458,14 +458,14 @@ def build_fig6():
             fontsize=6.4, fontweight="bold", color=T_TEAL, linespacing=1.08, zorder=5)
 
     # Pure-PD -> Pure-Mixed emergency escape: BOTH Gate 1 (rho_fab >= 0.88) & Gate 2 (KV / batch / ITL)
-    arrow(ax, (2.33, ay0 + 0.455), (0.99, ay0 + 0.455), color=C_RED, lw=1.05, ms=4.8)
-    ax.text(1.66, ay0 + 0.578, "Gate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)\nGate 2 Escape (KV/batch/ITL)", ha="center", va="center",
-            fontsize=6.35, fontweight="bold", color=T_RED, linespacing=1.10, zorder=6)
+    arrow(ax, (2.33, ay0 + 0.415), (0.99, ay0 + 0.415), color=C_RED, lw=1.05, ms=4.8)
+    ax.text(1.66, ay0 + 0.555, "Gate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)\nGate 2 (KV/batch/ITL)", ha="center", va="center",
+            fontsize=6.4, fontweight="bold", color=T_RED, linespacing=1.10, zorder=6)
 
     # Pure-Mixed -> Pure-PD dashed non-trapping veto (paired with M->H dashed veto above)
-    arrow(ax, (0.99, ay0 + 0.29), (2.33, ay0 + 0.29), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
+    arrow(ax, (0.99, ay0 + 0.275), (2.33, ay0 + 0.275), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
     ax.text(W / 2, ay0 + 0.105, "Non-trapping veto (M\u2192PD/H: \u226555/70% $B_{\\max}$, \u226570/72% KV)", ha="center", va="center",
-            fontsize=6.35, fontweight="bold", color=T_GRAY, zorder=5)
+            fontsize=6.4, fontweight="bold", color=T_GRAY, zorder=5)
 
     ax.text(W / 2, 1.185, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)

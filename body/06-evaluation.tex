@@ -70,7 +70,7 @@ Sections~\ref{sec:design}--\ref{sec:impl} reflect our merged runtime; the 3-poin
 
 \paragraph{Workloads, Baselines, and Iso-SLO Discipline.}
 Table~\ref{tab:eval_workloads} lists seven traces: four raw datasets (ShareGPT-V3~\cite{zheng2023judging}, AzureCode~\cite{patel2024splitwise}, LongBench~\cite{bai2024longbench}, Mooncake~\cite{qin2025mooncake}) and three strata suites (AIME-2024/LiveCodeBench~\cite{jain2025livecodebench} ReasonCoT, RepoBench+CoT Agentic, Multi-Tenant Mix).
-All seven baselines share vLLM~V1, identical profiles, boot NCCL warmup, and uniform P2P defaults (\texttt{RIFT\_LOAD\_KV\_ASYNC=1}, \texttt{RIFT\_P2P\_APC\_SKIP=1} on all PD-capable systems, live and DES).
+All seven baselines share vLLM~V1, identical profiles, boot NCCL warmup, and uniform P2P flags on PD-capable systems (\texttt{RIFT\_\allowbreak LOAD\_\allowbreak KV\_\allowbreak ASYNC=1}, \texttt{RIFT\_\allowbreak P2P\_\allowbreak APC\_\allowbreak SKIP=1}, live and DES).
 Core baselines are \textbf{vLLM}~\cite{kwon2023vllm} (Mixed, $2{,}520\,\mathrm{MHz}$, $=1.0$), \textbf{NoDG+DVFS} (Mixed + \sysname{} DVFS), \textbf{DistServe}~\cite{zhong2024distserve} (pure PD, $2{,}520\,\mathrm{MHz}$), and \textbf{FuDG+DVFS} (pure PD + \sysname{} DVFS).
 Cluster policies add \textbf{DynamoLLM}~\cite{stojkovic2025dynamollm} (Mixed pool DVFS), \textbf{EcoServe}~\cite{ecoserve2026} (temporal disaggregation, no DVFS), and \textbf{GreenLLM}~\cite{greenllm2026} (PD SLO-aware DVFS).
 Energy reports $\mathrm{J/gT}$ strictly on Iso-SLO cells where both system and vLLM attain $\ge 90.0\%$ SLO, paired with pass fractions.

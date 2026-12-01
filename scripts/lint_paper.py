@@ -48,7 +48,7 @@ CONTRAST_RE = re.compile(
     re.IGNORECASE,
 )
 LEAK_RE = re.compile(
-    r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8401eee|71ec6cf|d5aae61|8c7474a|5c295d7|dc7e023|fa70ed1|19b7d24|3abaea5|c3d2ec2",
+    r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8401eee|71ec6cf|d5aae61|8c7474a|5c295d7|dc7e023|fa70ed1|19b7d24|3abaea5|c3d2ec2|e3b9654",
     re.IGNORECASE,
 )
 MATH_UNBRACED_COMMA_RE = re.compile(r"\$[^$]*\d,\d{3}[^$]*\$")
@@ -149,6 +149,7 @@ def check_pdf_and_log() -> Tuple[List[str], dict]:
 
     overfull_h = re.findall(r"Overfull \\hbox.*", log)
     overfull_v = re.findall(r"Overfull \\vbox.*", log)
+    bad_10000 = re.findall(r"Underfull \\[hv]box \(badness 10000\).*", log)
     undef = re.findall(r"(?:Reference|Citation) .* undefined|There were undefined references", log)
     href_warn = re.findall(r"Package hyperref Warning:.*", log)
     bib_warn = re.findall(r"Warning--.*", blg)
@@ -156,6 +157,8 @@ def check_pdf_and_log() -> Tuple[List[str], dict]:
         issues.append(f"[LATEX] {len(overfull_h)} Overfull \\hbox warnings: {overfull_h[:5]}")
     if overfull_v:
         issues.append(f"[LATEX] {len(overfull_v)} Overfull \\vbox warnings: {overfull_v[:5]}")
+    if bad_10000:
+        issues.append(f"[LATEX] {len(bad_10000)} Underfull badness 10000 warnings: {bad_10000[:5]}")
     if undef:
         issues.append(f"[LATEX] {len(undef)} undefined refs/citations: {undef[:5]}")
     if href_warn:

@@ -1549,12 +1549,12 @@ def process_exp2c(M: Dict[str, str]):
     mc_f_pct = int(round(mc_f["pass"].mean() * 100))
     mc_g_pct = int(round(mc_g["pass"].mean() * 100))
     mc_hyb_pct = int(round(mc_r["frac_time_hybrid_sedg"].mean() * 100))
-    # Point Mooncake arrow cleanly above the FuDG+DVFS bar top (x=4.658, h=20.45%), clear of Agentic "23" and GreenLLM bar
+    # Point Mooncake arrow cleanly above the FuDG+DVFS bar top (x=4.658, h=20.45%), well clear of Agentic "23"
     ax_b.annotate(f"Mooncake pass:\nRiftServe {mc_r_pct}% ({mc_hyb_pct}% Hybrid)\nFuDG {mc_f_pct}%, Grn {mc_g_pct}%",
-                  xy=(4.658, 22.0), xytext=(2.62, 35.0),
+                  xy=(4.658, 22.0), xytext=(2.75, 35.5),
                   fontsize=6.1, color="#7B241C",
                   bbox=dict(boxstyle="round,pad=0.15", fc="#FDEDEC", ec="#C0392B", lw=0.5, alpha=0.95),
-                  arrowprops=dict(arrowstyle="->", color="#C0392B", lw=0.85, connectionstyle="arc3,rad=-0.11"), zorder=9)
+                  arrowprops=dict(arrowstyle="->", color="#C0392B", lw=0.85, connectionstyle="arc3,rad=-0.22"), zorder=9)
 
     ax_b.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_b, grid_axis="y")
@@ -1757,8 +1757,8 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     ax_a.text(0.02, 0.97,
               f"Blue %: RiftServe ({M['ScaleRiftSixteenPass']}; *{M['ScaleRiftNvlThreePass']} NVL300)\n"
               f"Red #: Base <40: Grn {M['ScaleGrnMinPass']}, FuDG {M['ScaleFuDgMinPass']}\u2013{M['ScaleFuDgMaxPass']}, Dist {M['ScaleDistMinPass']}\u2013{M['ScaleDistMaxPass']}, Dyn {M['ScaleDynMinPass']}\u2013{M['ScaleDynMaxPass']}",
-              transform=ax_a.transAxes, fontsize=5.95, color="#1A1A1A", va="top", ha="left",
-              bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="#BFC9CA", lw=0.45, alpha=0.95), zorder=8)
+              transform=ax_a.transAxes, fontsize=6.0, color="#1A1A1A", va="top", ha="left",
+              bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="#BFC9CA", lw=0.45, alpha=0.95), zorder=8)
 
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xticks(xs)
@@ -1788,14 +1788,29 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
             dx_9b = 0.0
             dy_9b = 1.1
             if bi == 0 and sys == "ecoserve":
-                dx_9b = -0.045
+                dx_9b = -0.030
             elif bi == 0 and sys == "dynamollm":
-                dx_9b = +0.035
+                dx_9b = -0.015  # keep 0/6 strictly clear of tall DistServe bar wall on the right
+            elif bi == 0 and sys == "greenllm":
+                dx_9b = -0.025
+                dy_9b = 1.0
+            elif bi == 0 and sys == "rift":
+                dx_9b = +0.030
+                dy_9b = 1.6
+            elif bi == 1 and sys == "ecoserve":
+                dx_9b = -0.015
+            elif bi == 1 and sys == "dynamollm":
+                dx_9b = -0.032
+                dy_9b = 1.5
+            elif bi == 1 and sys == "distserve":
+                dx_9b = +0.015
+                dy_9b = 0.9
             elif bi == 1 and sys == "greenllm":
                 dx_9b = -0.035
+                dy_9b = 1.1
             elif bi == 1 and sys == "rift":
                 dx_9b = +0.045
-                dy_9b = 2.0
+                dy_9b = 2.6
             ax_b.text(bar.get_x() + bar.get_width() / 2.0 + dx_9b, max(h, 0.0) + dy_9b, f"{ps[bi]}",
                       ha="center", va="bottom", fontsize=6.0,
                       fontweight="bold" if sys == "rift" else "normal",

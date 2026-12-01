@@ -127,15 +127,16 @@ When all plans fail under overload, \texttt{PoolPlanner} emits a capacity-maximi
 To prevent blind DP flips from draining decode KV capacity during bursts, our $\LocSupervisor$-line C++ \texttt{PlanSupervisor} (Figure~\ref{fig:design_safety}(a)) enforces three sequential gates.
 \emph{Gate~1 (Fabric Ceiling)} complements \texttt{PoolPlanner}'s $\rho_{\mathrm{fab}} \ge 0.72$ candidate filter by estimating single-node PCIe KV load $\rho_{\mathrm{fab}}$ via $G_{\mathrm{node}}$ and triggering emergency Pure-PD$\to$Pure-Mixed escape at $\rho_{\mathrm{fab}} \ge 0.88$.
 
-\emph{Gate~2 (Fast Escape \& Non-Trapping Veto)} first expands Decode slots inside Pure-PD on KV saturation, gated by remaining Prefill load ($\rho_{P,\mathrm{after}} < 0.72$, or $< 0.50$ for $n_P = 1$).
+\emph{Gate~2 (Fast Escape \& Healthy Hold)} first expands Decode slots inside Pure-PD on KV saturation, gated by remaining Prefill load ($\rho_{P,\mathrm{after}} < 0.72$, or $< 0.50$ for $n_P = 1$).
 Separately, cluster policy rebalancing (\texttt{RiftPolicy}) sizes minimum Decode floors at sequence residence time $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ ($6\times$ the $6\,\mathrm{s}$ default replan period $T_{\mathrm{replan}}$).
-During bursts ($\mathrm{CV} \ge 1.4$), Gate~2 holds healthy Prefill slots unless releasing them saves $\ge 6\%$ power on the current forecast.
 On severe Decode KV saturation ($\ge 88\%$ mean with waits or $\ge 96\%$ max) or TPOT/KV collapse, Gate~2b triggers emergency PD$\to$M/Hybrid escape without Mixed planner feasibility.
-Gate~2d/2f/3 handle batch saturation ($\ge 65\%$ of $B_{\max}$), live ITL pressure, and chronic SLO loss, blocking feasible-PD$\to$infeasible-M flips while holding healthy Pure-PD ($<80\%$ mean, $<92\%$ max KV, zero waits).
+Gates~2d--2f handle chronic SLO loss, batch saturation ($\ge 65\%$ of $B_{\max}$), and live ITL pressure while holding healthy Pure-PD ($<80\%$ mean, $<92\%$ max KV, zero waits).
 A non-trapping M$\to$PD/Hybrid veto blocks departure at $\ge 55\%$ projected Decode batch of $B_{\max}$ ($\ge 70\%$ if PD saves $\ge 6\%$, $\ge 85\%$ if Mixed degrades) or healthy Mixed KV $\ge 70\%/72\%$ mean on PD/Hybrid ($\ge 88\%$ max).
 Settling holds Mixed for $25$--$30\,\mathrm{s}$ ($35\,\mathrm{s}$ healthy, $120\,\mathrm{s}$ at $\ge 62\%/80\%$ KV).
-\emph{Gate~3 (Hysteresis \& Streaks)} includes a closed-loop Prefill starvation guard blocking $n_P$ shrinkage when TTFT $< 90\%$, TPOT $\ge 95\%$, and Decode KV $< 60\%$.
-It requires $\ge 3\%$ energy gain, 2--3 agreeing replans, and a $15\,\mathrm{s}$ cooldown ($6\,\mathrm{s}$ overload; $25$--$90\,\mathrm{s}$ drain-scaled for purely power-motivated Pure-PD exits).
+
+\emph{Gate~3 (Hysteresis \& Streaks)} co-optimizes feasible paradigms (blocking feasible-PD$\to$infeasible-M flips) with a closed-loop Prefill starvation guard blocking $n_P$ shrinkage when TTFT $< 90\%$, TPOT $\ge 95\%$, and Decode KV $< 60\%$.
+During bursts ($\mathrm{CV} \ge 1.4$), Gate~3 retains healthy Prefill slots unless releasing them saves $\ge 6\%$ power on the current forecast.
+Switches require $\ge 3\%$ energy gain, 2--3 agreeing replans, and a $15\,\mathrm{s}$ cooldown ($6\,\mathrm{s}$ overload; $25$--$90\,\mathrm{s}$ drain-scaled for purely power-motivated Pure-PD exits).
 
 \paragraph{Calibrator and KM Estimator.}
 Four damped-EWMA multipliers ($\kappa_{P,\mathrm{ttft}}, \kappa_{D,\mathrm{tpot}}$ for PD and $\kappa_{M,\mathrm{ttft}}, \kappa_{M,\mathrm{tpot}}$ for Mixed, in $[0.80, 1.60]$) calibrate PD Decode on steady-state EWMA ITL and subtract wire DMA $t_{\mathrm{kv}}$ from predicted PD routing TTFT (floored at $0.25\times$).
@@ -157,8 +158,8 @@ For committed replica KV utilization $u_{\mathrm{kv}}$, quadratic anti-herding a
   \Phi_{\mathrm{M}}  &= \Phi_0(T_{\mathrm{tpot}}^{(i)}) + 0.055 B_M + \delta_{\mathrm{pref}} + \delta_{\mathrm{aff}} + \delta_{\mathrm{bal}}.
   \label{eq:route_score}
 \end{align}
-Here $\hat{t}_1, \hat{t}_2$ are predicted TTFT and TPOT, $T_{\mathrm{tpot}}^{\mathrm{eff}} = \min(T_{\mathrm{tpot}}^{(i)}, T_{\mathrm{tpot}}^{\mathrm{co}})$, $\tilde{e} = e / \max(10, e + 150)$ normalizes live-batch delta energy $e$ (Joules), and $B_D, B_M$ are candidate \texttt{D}/\texttt{M} decode batches (in Hybrid mode, Mixed checks co-tenant TPOT first).
-On PD, $\delta_{\mathrm{loc}}$ scores \texttt{PIX}$<$\texttt{NODE}$<$\texttt{SYS}$<$Cross-Node locality (NIC fan-in $(m_D - 2)/m_D$ for $m_D \ge 3$ Decode nodes, tapered at $60\%$--$80\%$ KV), and $\delta_{\mathrm{apc}} \ge 0$ rewards Decode prefix hits.
+Here $\hat{t}_1, \hat{t}_2$ denote predicted TTFT and TPOT, with $T_{\mathrm{tpot}}^{\mathrm{eff}} = \min(T_{\mathrm{tpot}}^{(i)}, T_{\mathrm{tpot}}^{\mathrm{co}})$, $\tilde{e} = e / \max(10, e + 150)$ normalizes live-batch delta energy $e$ (Joules), and $B_D, B_M$ are candidate \texttt{D}/\texttt{M} decode batches (in Hybrid mode, Mixed checks co-tenant TPOT first).
+On PD, $\delta_{\mathrm{loc}}$ scores \texttt{PIX} $<$ \texttt{NODE} $<$ \texttt{SYS} $<$ Cross-Node locality (NIC fan-in $(m_D - 2)/m_D$ for $m_D \ge 3$ Decode nodes, tapered at $60\%$--$80\%$ KV), and $\delta_{\mathrm{apc}} \ge 0$ rewards Decode prefix hits.
 Term $\delta_{\mathrm{aux}}$ sums excess-sequence balancing (\texttt{d\_seq\_bal\_pen}), prefill lane steering (\texttt{lane\_pen}), and co-tenant chunk protection (\texttt{p\_cotenant\_pen}).
 On \texttt{M}, $\delta_{\mathrm{pref}}$, $\delta_{\mathrm{aff}}$, and $\delta_{\mathrm{bal}}$ penalize active prefill contention, enforce TPOT/chunk affinity across large pools, and balance excess batches.
 Hybrid mode isolates short tight-TTFT prompts onto \texttt{M} first; for $n_P n_D > 64$, node-local \texttt{(P, D)} shortlisting preserves locality.
@@ -183,5 +184,5 @@ In valleys, \texttt{PoolPlanner} parks excess slots in \texttt{ParkedL1} ($210/4
 \paragraph{Margin-Separated 1\,Hz Shield.}
 \texttt{BudgetAwareShield} enforces $\sigma = 0.80 < \theta = 0.90$ ($10\%$ deadband, Figure~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token $1\to 2$ handoffs.
 It monitors global/per-tenant ($\ge 4$ samples) trailing p90 TTFT/TPOT, 12-step EWMA ITL, stuck prefills, and fleet-scaled KV pressure ($\lceil n_D/8 \rceil$ GPUs at $u_{\mathrm{kv}} \ge 88\%$; immediate at $\ge 94\%$).
-It suppresses L1 wakes without extending escalation cooldowns, capping at Lv1 on fresh peer KV slack ($<72\%$ mean, $<55\%$ min KV) and holding clock boosts on solo unqueued prefills beside idle peers.
+It suppresses L1 wakes without extending escalation cooldowns, capping isolated $\ge 94\%$ KV spikes at Lv1 when peers hold KV slack ($<72\%$ mean, $<45\%$ min) and capping solo unqueued prefills beside idle peers at Lv2 boosts.
 On breach, Lv1 applies pool-targeted $+2$-tier boosts up to the Pareto knee ($2{,}100$--$2{,}310\,\mathrm{MHz}$ on L20), escalating in one tick to Lv2 ($2{,}520\,\mathrm{MHz}$ + node-balanced L1 wakes), alongside symmetric pool rescue (\texttt{P}$\to$\texttt{D}, \texttt{D}$\to$\texttt{P}, \texttt{D}$\to$\texttt{M}) and four independent decaying latches.
