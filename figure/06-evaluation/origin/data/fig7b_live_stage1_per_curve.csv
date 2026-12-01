@@ -1,5 +1,6 @@
 model,workload,label,gpu_sav,ws_sav,pass_r,tot
 Llama-3.1-8B-Instruct,sharegpt,L8B ShareGPT,40.878481126448804,35.41043759497683,4,5
+Llama-3.1-8B-Instruct,multi_tenant_mix,L8B MultiTen,30.14808958726466,25.675687591033437,4,5
 DeepSeek-V2-Lite-Chat,azure_code,DS2 AzureCode,29.49767413837,23.78654376194922,4,5
 Llama-3.1-8B-Instruct,azure_code,L8B AzureCode,25.090889297914543,20.488576694267092,5,6
 Llama-3.1-8B-Instruct,agentic_rag_cot,L8B Agentic,21.813266365297157,18.738537647211505,4,5

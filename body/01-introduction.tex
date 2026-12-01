@@ -9,7 +9,8 @@ Existing serving engines commit a cluster to one static paradigm~\cite{ecoserve2
 Non-disaggregated (NoDG) chunked-prefill systems such as vLLM~\cite{kwon2023vllm} and Sarathi-Serve~\cite{agrawal2024sarathi} interleave prefill chunks and decode steps on every GPU to share KV capacity and avoid transfers.
 Applying Dynamic Voltage and Frequency Scaling (DVFS)~\cite{patel2024polca,stojkovic2025dynamollm} exposes a two-part \emph{mixed co-location and clock-coupling tax} (Figure~\ref{fig:intro_paradigm}(a)).
 Compute-bound prefill reaches its energy optimum near $\MotLlamaPfOptFreq\,\mathrm{MHz}$, whereas memory-bandwidth-bound decode cuts power by $\MotLlamaDcPowDrop\%$ at $1{,}200\,\mathrm{MHz}$ for only $\MotLlamaDcLatUp\%$ higher step latency.
-Co-locating both phases on one SM clock compounds fused-step interference ($\TaxColocShareMinPct\%$--$\TaxColocShareMaxPct\%$ of the cold-prompt tax) with SM clock mismatch, adding $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat ($\TaxDsFourKColoc\,\mathrm{J}$ interference + $\TaxDsFourKClk\,\mathrm{J}$ clock mismatch) and $\TaxQwenThirtyFourK\,\mathrm{J}$ on Qwen3-30B-A3B-FP8 at $4{,}096$ cold tokens (\S\ref{sec:mot_coupling}).
+Co-locating both phases on one SM clock compounds fused-step interference ($\TaxColocShareMinPct\%$--$\TaxColocShareMaxPct\%$ of the cold-prompt tax) with SM clock mismatch (\S\ref{sec:mot_coupling}).
+At $4{,}096$ cold tokens, this tax adds $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat ($\TaxDsFourKColoc\,\mathrm{J}$ interference + $\TaxDsFourKClk\,\mathrm{J}$ clock mismatch) and $\TaxQwenThirtyFourK\,\mathrm{J}$ on Qwen3-30B-A3B-FP8.
 
 \begin{figure}[t]
   \centering
@@ -22,7 +23,8 @@ Fully disaggregated (FuDG) prefill-decode engines such as DistServe~\cite{zhong2
 Profiling four dense and Mixture-of-Experts (MoE) models across nine L20 clock tiers ($600$--$2{,}520\,\mathrm{MHz}$) exposes two blind spots in unconditional disaggregation (\S\ref{sec:mot_crossover}).
 Short prompts fail to amortize cross-GPU KV transfers: on Llama-3.1-8B-Instruct at $(L = 64, K = 32)$, pure PD burns $\MotLlamaShortPd\,\mathrm{J}$ versus $\MotLlamaShortM\,\mathrm{J}$ for Mixed ($+\MotLlamaShortPenaltyPct\%$).
 Automatic Prefix Caching (APC)~\cite{zheng2024sglang,qin2025mooncake} widens this gap because prefix hits shrink prefill compute to $L_u \ll L$, while stateless \texttt{P}$\to$\texttt{D} handoffs still ship all $L$ KV blocks.
-Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverQwenThirtyColdPd/32$ to $\XoverQwenThirtyWarmPd/32$ cells on Qwen3-30B-A3B-FP8 and $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ on Llama-3.1-8B-Instruct; even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNvlNineMQwenThirty/32$--$\ExpOneBNvlNineMLlama/32$ cells.
+Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverQwenThirtyColdPd/32$ to $\XoverQwenThirtyWarmPd/32$ cells on Qwen3-30B-A3B-FP8 and $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ on Llama-3.1-8B-Instruct.
+Even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNvlNineMQwenThirty/32$--$\ExpOneBNvlNineMLlama/32$ cells.
 Rigid PD silos also collapse under shifting traffic: on warm-prefix Mooncake tool-agent traces, pure disaggregated DVFS passes only $\DesMoonFuDgPass$ runs and GreenLLM passes $\DesMoonGrnPass$.
 
 Production traffic introduces two additional hazards (\S\ref{sec:mot_tenant}).
@@ -40,7 +42,7 @@ Our vLLM~0.10.1.1~(V1) co-design adds owner-thread generation-fenced RPCs, boot 
 
 We evaluate \sysname{} on an $8\times$ NVIDIA L20 server and calibrated 2--128~GPU simulations across dense GQA, MLA MoE, and FP8 MoE models (\S\ref{sec:eval}).
 On the 3-point hardware gate, \sysname{} passes $\GateRiftPass$ regimes and cuts GPU energy by $\GateRiftGpuGeo\%$ GeoMean (up to $\GateAzureGpuSav\%$, zero live NCCL inits).
-Across $\LiveStageOneCurves/15$ completed live Stage-1 curves ($\LiveStageOneCells$ cells), it matches vLLM's $\LiveRiftPass$ SLO coverage while cutting GPU energy by $\LiveRiftGpuSav\%$ and clean whole-server RAPL by $\LiveRiftWsSav\%$ (vs.\ GreenLLM at $\LiveGrnPass$).
+Across $\LiveStageOneCurves/15$ completed live Stage-1 curves ($\LiveStageOneCells$ cells), it attains $\LiveRiftPass$ SLO coverage (vs.\ vLLM's $\LiveVllmPass$) while cutting GPU energy by $\LiveRiftGpuSav\%$ and clean whole-server RAPL by $\LiveRiftWsSav\%$ (GreenLLM: $\LiveGrnPass$).
 Across $\DesSweepTotalRuns$ 5-seed runs, \sysname{} attains $\DesRiftPassPct\%$ coverage and $\DesRiftIsoSav\%$ Iso-SLO saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ over NoDG+DVFS; $+\DesRiftOverFuDgPassPp\,\mathrm{pp}$ coverage over FuDG+DVFS).
 It sustains $\ScaleRiftPcieMinSav\%$--$\ScaleRiftPcieMaxSav\%$ savings across 16--128~GPU PCIe and $\ScaleRiftNvlMinSav\%$--$\ScaleRiftNvlMaxSav\%$ on 64-GPU NVLink/RoCE fabrics, solving 8/64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$/$\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$, and reports three negative findings (\S\ref{sec:disc}).
 

@@ -7,20 +7,21 @@ A Python control/proxy/adapter plane ($\LocPyRuntimeRaw$ LOC, $\LocPyRuntimeFile
 
 \paragraph{Owner-Thread V1 Control and Generation Fencing.}
 \texttt{RiftV1Scheduler} and \texttt{RiftV1Worker} attach via vLLM plugin flags, serving \texttt{/rift/*} RPCs (\texttt{telemetry}, \texttt{control}, \texttt{drain}, \texttt{purge\_kv}, \texttt{reset}) on \texttt{EngineCoreProc}'s owner thread.
-Epoch checks reject stale mutations (HTTP~409) while preserving FCFS preemption; on $\mathrm{TP} > 1$, the launcher omits \texttt{expandable\_segments:True} (\texttt{CustomAllreduce} uses \texttt{cudaIpcGetMemHandle}), and placement/wakes scale with $G_{\mathrm{node}}$.
+Generation epoch checks reject stale mutations with HTTP~409 while preserving FCFS preemption.
+On $\mathrm{TP} > 1$, \texttt{InstanceSpec.env()} omits \texttt{expandable\_segments:True} because \texttt{CustomAllreduce} calls \texttt{cudaIpcGetMemHandle}, while placement and wakes scale with $G_{\mathrm{node}}$.
 
 \paragraph{Hardened P2P KV Plane and Boot-Time Mesh Warmup.}
-Under \texttt{kv\_both}, our overlay resolves \texttt{P}, \texttt{D}, and \texttt{M} per request via \texttt{X-Request-Id} for GQA and 3D MLA~\cite{deepseek2024v2} layouts while protecting shared APC blocks.
+Under \texttt{kv\_both}, our overlay resolves \texttt{P}, \texttt{D}, and \texttt{M} per request via \texttt{X-Request-Id} for GQA and 3D MLA~\cite{deepseek2024v2} layouts while protecting APC blocks.
 To eliminate $1$--$2\,\mathrm{s}$ lazy \texttt{ncclCommInitRank} stalls, \texttt{LiveVllmAdapter} pre-warms all $S(S-1)$ directed NCCL pairs at boot via conflict-free circle-method rounds.
-Ref-counted \texttt{\_PinnedFlatSlab} and \texttt{\_GpuFlatSlab} pools prevent TOCTOU races with per-slice CUDA events and a $120\,\mathrm{s}$ orphan TTL.
-True-async KV loading (\texttt{RIFT\_LOAD\_KV\_ASYNC=1}) overlaps DMA with active decodes, and Decode-APC skipping (\texttt{RIFT\_P2P\_APC\_SKIP=1}) omits resident prefix transfers.
-A standalone CUDA P2P benchmark (\texttt{p2p\_bench.py}) profiles \texttt{PIX}/\texttt{NODE}/\texttt{SYS} and disjoint multi-pair makespan via \texttt{nvidia-smi topo -m} (\S\ref{sec:eval} uses earlier profiles pending unified reruns).
+Ref-counted \texttt{\_PinnedFlatSlab} and \texttt{\_GpuFlatSlab} pools prevent TOCTOU races with per-slice CUDA events ($120\,\mathrm{s}$ orphan TTL).
+True-async KV loading (\texttt{RIFT\_LOAD\_KV\_ASYNC=1}) overlaps DMA with decodes, and Decode-APC skipping (\texttt{RIFT\_P2P\_APC\_SKIP=1}) omits resident prefixes.
+A standalone CUDA benchmark (\texttt{p2p\_bench.py}) profiles \texttt{PIX}/\texttt{NODE}/\texttt{SYS} and multi-pair makespan via \texttt{nvidia-smi topo -m} (\S\ref{sec:eval} uses earlier profiles pending unified reruns).
 
 \paragraph{Streaming Proxy and NVML Coalescing.}
-\texttt{PdStreamSession} short-circuits single-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE delivery with Stage-2 launch, and calls async \texttt{/rift/purge\_kv} on EOS.
+The proxy (\texttt{PdStreamSession}) short-circuits single-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE delivery with Stage-2 launch, and calls async \texttt{/rift/purge\_kv} on EOS.
 \texttt{LiveVllmAdapter} coalesces NVML locks in a last-write-wins queue with $20\,\mathrm{ms}$ NVML power integration and host RAPL polling ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ switches).
 
 \ifshowaidisclosure
 \paragraph{Use of AI Coding Assistants.}
-We used AI coding assistants for C++17 bindings, plotting automation, and vLLM~V1 scaffolding; all insights, algorithms, experiments, hardware verification, and claims were conceived and audited against raw telemetry by the authors.
+AI coding assistants aided C++17 bindings, plotting, and vLLM~V1 scaffolding; all designs, experiments, hardware verification, and claims were authored and audited against raw telemetry by the authors.
 \fi
