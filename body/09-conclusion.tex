@@ -1,6 +1,6 @@
 \section{Conclusion}
 \label{sec:conc}
 
-Energy-efficient LLM serving on commodity GPU clusters cannot rely on one static paradigm: co-located engines pay a clock-coupling tax on long cold prompts, while unconditional PD disaggregation wastes KV-handoff energy on short or warm-prefix traffic and fragments silos.
-\sysname{} unifies Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies via an exact C++17 \texttt{PoolPlanner} and 3-gate \texttt{PlanSupervisor}, with 2D/APC routing, slack DVFS, ${\sim}150\,\mathrm{ms}$ L1 parking, and a 1\,Hz \texttt{BudgetAwareShield} atop vLLM~V1.
-Across dense and MoE models on live $8\times$L20 hardware and 16--128~GPU clusters, \sysname{} cuts GPU energy by $\GateRiftGpuGeo\%$--$\LiveRiftGpuSav\%$ ($\LiveRiftWsSav\%$ whole-server RAPL) live and $\DesRiftIsoSav\%$--$\ScaleRiftMaxSav\%$ across 5-seed sweeps without baseline SLO collapses.
+Energy-efficient LLM serving cannot rely on one static paradigm: co-located engines pay a clock-coupling tax on long cold prompts, while unconditional PD disaggregation wastes KV-handoff energy on short or warm-prefix traffic and fragments silos.
+\sysname{} unifies Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies via an exact C++17 \texttt{PoolPlanner}, 3-gate \texttt{PlanSupervisor}, 2D/APC routing, slack DVFS, ${\sim}150\,\mathrm{ms}$ L1 parking, and a 1\,Hz \texttt{BudgetAwareShield} atop vLLM~V1.
+Across dense and MoE models, \sysname{} cuts GPU energy by $\GateRiftGpuGeo\%$--$\LiveRiftGpuSav\%$ ($\LiveRiftWsSav\%$ whole-server RAPL) live, $\DesRiftIsoSav\%$ on 8-GPU 5-seed sweeps, and $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ on 16--128~GPU scale-out without baseline SLO collapses.

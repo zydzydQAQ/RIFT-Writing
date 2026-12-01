@@ -447,8 +447,8 @@ def build_fig6():
     ax.text(0.60, ay0 + 0.76, "Gate 3: 3% hyst.\n15 s cd \u00b7 2/3-streak", ha="center", va="center",
             fontsize=5.45, fontweight="bold", color=T_TEAL, linespacing=1.15, zorder=5)
 
-    arrow(ax, (2.17, ay0 + 0.73), (2.74, ay0 + 0.535), color=C_BLUE, lw=0.9, style="<|-|>", ms=4.5, rad=-0.12)
-    ax.text(2.74, ay0 + 0.76, "Gate 1: Fabric\n$\\rho_{fab} \\geq 0.88$", ha="center", va="center",
+    arrow(ax, (2.74, ay0 + 0.535), (2.17, ay0 + 0.73), color=C_RED, lw=0.95, style="-|>", ms=4.8, rad=0.12)
+    ax.text(2.74, ay0 + 0.76, "Gate 1: Fabric\n$\\rho_{\\mathrm{fab}} \\geq 0.88$", ha="center", va="center",
             fontsize=5.45, fontweight="bold", color=T_RED, linespacing=1.15, zorder=5)
 
     arrow(ax, (2.33, ay0 + 0.41), (0.99, ay0 + 0.41), color=C_RED, lw=1.0, ms=4.8)
@@ -456,7 +456,7 @@ def build_fig6():
             fontsize=5.45, fontweight="bold", color=T_RED, zorder=5)
 
     arrow(ax, (0.99, ay0 + 0.27), (2.33, ay0 + 0.27), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
-    ax.text(W / 2, ay0 + 0.095, "Non-trapping veto (\u226555/70% $B_D$ or \u226570% KV; 25\u201335 s)", ha="center", va="center",
+    ax.text(W / 2, ay0 + 0.095, "Non-trapping veto (\u226555/70% $B_{\\max}$ or \u226570% KV; 25\u201335 s)", ha="center", va="center",
             fontsize=5.35, fontweight="bold", color=T_GRAY, zorder=5)
 
     ax.text(W / 2, 1.135, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",

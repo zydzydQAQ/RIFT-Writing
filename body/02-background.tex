@@ -8,13 +8,12 @@ Autoregressive LLM inference executes in two phases with opposing hardware bottl
 During \emph{prefill}, the model processes $L$ prompt tokens in parallel via $O(L)$ projections and $O(L^2)$ causal attention~\cite{dao2024flashattention2}, saturating tensor cores (compute-bound) while populating the KV cache and emitting the first token.
 During \emph{decode}, the model generates $K$ tokens sequentially over mean context $C = L + K/2$; each step streams full model weights and $B \cdot C$ KV entries for batch $B$, leaving decode memory-bandwidth-bound.
 
-Production model families span wide compute and KV-cache footprints.
+Production model families span wide compute and KV footprints.
 Dense Grouped-Query Attention (GQA) models---Llama-3.1-8B-Instruct~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B-Instruct~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$)---activate all parameters per token.
-Sparse MoE models activate a fraction of experts: DeepSeek-V2-Lite-Chat~\cite{deepseek2024v2} uses Multi-Head Latent Attention (MLA) to compress KV state to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B-Instruct).
-Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$ KV state, and tensor parallelism (TP) of degree $g$ partitions an $N$-GPU cluster into $S = N/g$ slots.
+Sparse MoE models activate a subset of experts: DeepSeek-V2-Lite-Chat~\cite{deepseek2024v2} uses Multi-Head Latent Attention (MLA) to compress KV state to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B-Instruct), while Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$ KV state; tensor parallelism (TP) of degree $g$ partitions $N$ GPUs into $S = N/g$ slots.
 
-Multi-turn chat, RAG, and tool agents share long prefixes across requests~\cite{zheng2024sglang,qin2025mooncake}.
-Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token KV blocks in GPU memory; at hit ratio $h$, prefill computes only the uncached suffix $L_u = (1 - h)L$, while decode still attends over full $C = L + K/2$.
+Multi-turn chat, RAG, and tool agents share long prefixes~\cite{zheng2024sglang,qin2025mooncake}.
+Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token KV blocks; at hit ratio $h$, prefill computes only uncached suffix $L_u = (1 - h)L$, while decode still attends over full $C = L + K/2$.
 
 \begin{figure}[t]
   \centering
@@ -31,7 +30,7 @@ At cluster arrival rate $r$, serving engines adopt either co-located or disaggre
 \emph{PD-disaggregated} engines~\cite{zhong2024distserve,patel2024splitwise,qin2025mooncake} assign prefill and decode to separate GPU pools and ship KV blocks from \texttt{P} to \texttt{D} over PCIe, NVLink, or RDMA.
 
 GPU DVFS~\cite{patel2024polca,stojkovic2025dynamollm} adjusts discrete SM frequency caps $f \in \mathcal{F}$ to trade kernel latency against super-linear dynamic power.
-Let $E_P(L_u, f_P) = P_P\,t_P$ denote prefill energy over $L_u$ uncached tokens at clock $f_P$, and $E_D(B, C, f_D) = P_D\,t_D$ denote per-step decode energy at clock $f_D$.
+Across a $g$-GPU tensor-parallel slot, let $E_P(L_u, f_P) = g\,P_p(L_u, f_P)\,t_p(L_u, f_P)$ denote prefill energy over $L_u$ uncached tokens at clock $f_P$ (per-GPU power $P_p$ and latency $t_p$), and $E_D(B, C, f_D) = g\,P_d(B, C, f_D)\,t_d(B, C, f_D)$ denote per-step decode energy at clock $f_D$ (per-GPU power $P_d$ and step latency $t_d$).
 Let $E_{\mathrm{kv}}(L)$ denote cross-GPU KV transfer energy (zero under local Mixed execution where $f_P = f_D = f_M$).
 The amortized active energy per request is:
 \begin{equation}

@@ -7,22 +7,21 @@ A Python control/proxy/adapter plane ($\LocPyRuntimeRaw$ LOC, $\LocPyRuntimeFile
 
 \paragraph{Owner-Thread V1 Control and Generation Fencing.}
 \texttt{RiftV1Scheduler} and \texttt{RiftV1Worker} attach via vLLM plugin flags, serving \texttt{/rift/*} RPCs (\texttt{telemetry}, \texttt{control}, \texttt{drain}, \texttt{purge\_kv}, \texttt{reset}) strictly on \texttt{EngineCoreProc}'s owner thread.
-Monotonic epoch generation checks reject stale mutations with HTTP~409 while preserving FCFS preemption invariants.
-On $\mathrm{TP} > 1$ workers, the launcher omits \texttt{expandable\_segments:True} because vLLM's \texttt{CustomAllreduce} invokes \texttt{cudaIpcGetMemHandle}, which rejects expandable segments; topology placement and L1 wakes parameterize node width via \texttt{gpus\_per\_node}.
+Epoch generation checks reject stale mutations (HTTP~409) while preserving FCFS preemption.
+On $\mathrm{TP} > 1$ workers, the launcher omits \texttt{expandable\_segments:True} because \texttt{CustomAllreduce} invokes \texttt{cudaIpcGetMemHandle}; topology placement and L1 wakes scale with node width $G_{\mathrm{node}}$ (\texttt{gpus\_per\_node}).
 
 \paragraph{Hardened P2P KV Plane and Boot-Time Mesh Warmup.}
-Under \texttt{kv\_both}, our overlay resolves \texttt{P}, \texttt{D}, and \texttt{M} per request via \texttt{X-Request-Id} for both GQA and 3D MLA~\cite{deepseek2024v2} layouts while protecting shared APC blocks.
-To eliminate $1$--$2\,\mathrm{s}$ lazy \texttt{ncclCommInitRank} stalls, \texttt{LiveVllmAdapter} pre-warms all $S(S-1)$ directed NCCL pairs at boot in conflict-free circle-method rounds.
-Ref-counted \texttt{\_PinnedFlatSlab} and \texttt{\_GpuFlatSlab} pools eliminate TOCTOU races with per-slice CUDA events and a $120\,\mathrm{s}$ active-safe orphan TTL.
+Under \texttt{kv\_both}, our overlay resolves \texttt{P}, \texttt{D}, and \texttt{M} per request via \texttt{X-Request-Id} for GQA and 3D MLA~\cite{deepseek2024v2} layouts while protecting shared APC blocks.
+To eliminate $1$--$2\,\mathrm{s}$ lazy \texttt{ncclCommInitRank} stalls, \texttt{LiveVllmAdapter} pre-warms all $S(S-1)$ directed NCCL pairs at boot via conflict-free circle-method rounds.
+Ref-counted \texttt{\_PinnedFlatSlab} and \texttt{\_GpuFlatSlab} pools prevent TOCTOU races with per-slice CUDA events and a $120\,\mathrm{s}$ orphan TTL.
 True-async KV loading (\texttt{RIFT\_LOAD\_KV\_ASYNC=1}) overlaps DMA with active decodes, and Decode-APC skipping (\texttt{RIFT\_P2P\_APC\_SKIP=1}) omits resident prefix transfers.
-A standalone direct CUDA/NCCL P2P microbenchmark (\texttt{p2p\_bench.py}) and wave-aware multi-stream makespan profiler (\texttt{TotalBytes/Makespan}) calibrate \texttt{PIX}, \texttt{NODE}, \texttt{SYS}, and aggregate bandwidths free of HTTP or \texttt{PUT\_ASYNC} subtraction noise.
+A standalone direct CUDA P2P microbenchmark (\texttt{p2p\_bench.py}) discovers \texttt{PIX}/\texttt{NODE}/\texttt{SYS} and disjoint multi-pair sets via \texttt{nvidia-smi topo -m} alongside a wave-aware makespan profiler (\texttt{TotalBytes/Makespan}); plots in \S\ref{sec:eval} still use pre-merge profiles pending unified post-merge reruns.
 
 \paragraph{Streaming Proxy and NVML Coalescing.}
-\texttt{PdStreamSession} short-circuits single-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE delivery with Stage-2 Decode launch, and triggers async \texttt{/rift/purge\_kv} on EOS.
-\texttt{LiveVllmAdapter} funnels NVML locks through a last-write-wins coalescing queue with $20\,\mathrm{ms}$ NVML power integration and host RAPL polling, keeping clock switches within $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$.
+\texttt{PdStreamSession} short-circuits single-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE delivery with Stage-2 launch, and invokes async \texttt{/rift/purge\_kv} on EOS.
+\texttt{LiveVllmAdapter} funnels NVML locks through a last-write-wins queue with $20\,\mathrm{ms}$ NVML power integration and host RAPL polling ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ clock switches).
 
 \ifshowaidisclosure
 \paragraph{Use of AI Coding Assistants.}
-During development of \sysname{}'s C++17 bindings, plotting automation, and vLLM~V1 integration scaffolding, we used interactive AI coding assistants for boilerplate code generation, refactoring, and diagnostic script drafting.
-All systems insights, control-plane algorithms, experimental methodology, hardware validation, and manuscript claims were conceived, verified against raw telemetry, and audited by the authors.
+We used interactive AI coding assistants for C++17 binding boilerplate, plotting automation, and vLLM~V1 scaffolding; all systems insights, control algorithms, experimental methodology, hardware verification, and manuscript claims were conceived and audited against raw telemetry by the authors.
 \fi

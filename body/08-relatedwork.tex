@@ -1,17 +1,18 @@
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Continuous Batching and Multi-Tenant LLM Serving.}
-Orca~\cite{yu2022orca} introduced iteration-level continuous batching, vLLM~\cite{kwon2023vllm} eliminated KV fragmentation with PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill to curb co-located decode stalls, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
-AlpaServe~\cite{li2023alpaserve} multiplexes multi-model placements and Llumnix~\cite{sun2024llumnix} migrates live requests across replicas, yet all run at fixed peak SM clocks and leave clock coupling and active-idle power unaddressed.
+\paragraph{Continuous Batching, Memory, and Multi-Tenant Serving.}
+Orca~\cite{yu2022orca} introduced iteration-level batching, vLLM~\cite{kwon2023vllm} curbed KV fragmentation via PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
+vAttention~\cite{prabhu2025vattention} replaces page tables with OS virtual-memory KV allocation, and LoongServe~\cite{wu2024loongserve} adds elastic sequence parallelism for long contexts; both are orthogonal to \sysname{}.
+AlpaServe~\cite{li2023alpaserve} multiplexes models and Llumnix~\cite{sun2024llumnix} migrates requests, yet all run at peak SM clocks and ignore clock coupling and idle power.
 
 \paragraph{Prefill-Decode Disaggregation and Orchestration.}
-DistServe~\cite{zhong2024distserve} and Splitwise~\cite{patel2024splitwise} place prefill and decode on separate pools to eliminate phase interference, while Mooncake~\cite{qin2025mooncake} centers scheduling around a distributed KV cache pool.
-EcoServe~\cite{ecoserve2026} mitigates interference on commodity clusters via temporal disaggregation and macro-instances without DVFS.
-Unlike \sysname{}, unconditional disaggregation pays full-$L$ KV handoff penalties on warm-APC or short traffic, fragments silos, and decouples topology from per-instance DVFS.
+DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, and TetriInfer~\cite{hu2024tetriinfer} split prefill and decode onto dedicated pools, while Mooncake~\cite{qin2025mooncake} schedules around a distributed KV pool.
+EcoServe~\cite{ecoserve2026} reduces cross-instance transfers via temporal disaggregation and macro-instances without DVFS.
+Unlike \sysname{}, unconditional disaggregation pays full-$L$ KV penalties on warm-APC or short traffic, fragments silos across shifting mixes, and decouples topology from per-instance DVFS.
 
-\paragraph{Energy-Efficient Serving and GPU DVFS.}
-POLCA~\cite{patel2024polca} characterizes datacenter LLM power capping opportunities.
-DynamoLLM~\cite{stojkovic2025dynamollm} clusters Mixed GPUs into frequency-scaled pools yet retains clock coupling on long cold prompts.
-GreenLLM~\cite{greenllm2025} pairs disaggregated pools with SLO-aware DVFS yet collapses on high-APC and bursty workloads (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
-\sysname{} unifies Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies with 2D/APC SeDG, per-instance slack DVFS, L1 parking, and 1\,Hz shielding.
+\paragraph{GPU Energy Optimization and Serving DVFS.}
+Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} optimize GPU power limits and pipeline stragglers in DNN/LLM training rather than two-phase serving under per-token SLOs.
+Clover~\cite{li2023clover} cuts carbon by switching model variants of differing accuracy, whereas \sysname{} preserves exact weights and quality.
+POLCA~\cite{patel2024polca} characterizes datacenter LLM power capping, DynamoLLM~\cite{stojkovic2025dynamollm} frequency-scales Mixed pools while keeping clock coupling on cold prompts, and GreenLLM~\cite{greenllm2025} pairs pure PD with DVFS yet collapses on high-APC and bursty traffic (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
+\sysname{} unifies Pure-Mixed, Pure-PD, and Hybrid topologies with arrival-realizable SeDG, slack DVFS, L1 parking, and 1\,Hz shielding.
