@@ -190,10 +190,13 @@ def resolve_stage_csv(
     filename: str,
     required_systems: Tuple[str, ...] = ("vllm", "rift"),
     key_cols: Tuple[str, ...] = (),
+    min_complete_cells: int = 1,
     require_diurnal_ts: bool = False,
 ) -> Tuple[Path, bool]:
     """Return (path, is_live). Prefers top-level live v3 CSV only when all required systems
-    (including paired vllm + rift) and any auxiliary timeseries exist; else falls back to des_preview."""
+    co-occur on at least `min_complete_cells` identical cells (preventing partial/misaligned
+    writes from producing 0/0 baselines) and any auxiliary timeseries exist; else falls back
+    to des_preview."""
     live_p = V3_DIR / filename
     if live_p.exists() and live_p.stat().st_size > 100:
         try:
@@ -209,23 +212,26 @@ def resolve_stage_csv(
                     df_chk = df_chk.assign(_sys_chk=sys_col)
                 else:
                     df_chk = df_chk.assign(_sys_chk=df_chk["system"].astype(str))
-                sys_set = set(df_chk["_sys_chk"].dropna().astype(str))
-                if all(s in sys_set for s in required_systems):
-                    paired_ok = True
-                    if key_cols and all(c in df_chk.columns for c in key_cols):
-                        v_keys = set(df_chk[df_chk["_sys_chk"] == "vllm"].set_index(list(key_cols)).index)
-                        r_keys = set(df_chk[df_chk["_sys_chk"] == "rift"].set_index(list(key_cols)).index)
-                        paired_ok = len(v_keys & r_keys) > 0
-                    ts_ok = True
-                    if require_diurnal_ts:
-                        ts_dir = V3_DIR / "exp4_aligned_timeseries"
-                        ts_ok = (
-                            ts_dir.is_dir()
-                            and bool(list(ts_dir.glob("*_rift_timeseries.csv")))
-                            and bool(list(ts_dir.glob("*_vllm_timeseries.csv")))
-                        )
-                    if paired_ok and ts_ok:
-                        return live_p, True
+                req_set = set(required_systems)
+                if key_cols and all(c in df_chk.columns for c in key_cols):
+                    complete_cells = 0
+                    for _, grp in df_chk.groupby(list(key_cols)):
+                        if req_set.issubset(set(grp["_sys_chk"].dropna().astype(str))):
+                            complete_cells += 1
+                    paired_ok = complete_cells >= max(1, int(min_complete_cells))
+                else:
+                    sys_set = set(df_chk["_sys_chk"].dropna().astype(str))
+                    paired_ok = req_set.issubset(sys_set)
+                ts_ok = True
+                if require_diurnal_ts:
+                    ts_dir = V3_DIR / "exp4_aligned_timeseries"
+                    ts_ok = (
+                        ts_dir.is_dir()
+                        and bool(list(ts_dir.glob("*_rift_timeseries.csv")))
+                        and bool(list(ts_dir.glob("*_vllm_timeseries.csv")))
+                    )
+                if paired_ok and ts_ok:
+                    return live_p, True
         except Exception:
             pass
     prev_p = V3_PREV / filename
@@ -894,29 +900,46 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         M["DesRaplCalMape"] = "0.00"
         M["DesRaplCalRows"] = "0"
 
-    # Count non-RIFT baseline-locked Stage-1 curves (all 5 non-RIFT baselines present across >=5 rates)
+    # Count non-RIFT baseline-locked Stage-1 curves (every present rate point has all 5 non-RIFT
+    # baselines, across >=5 rates, preventing mid-run 6-rate curves from prematurely counting as locked)
     non_rift_req = {"vllm", "distserve", "dynamollm", "ecoserve", "greenllm"}
+    all_six_req = non_rift_req | {"rift"}
     n_baseline_curves = 0
-    for _, g_mw in df2_raw.groupby(["model", "workload"]):
-        cells_ok = 0
+    complete_paired_curves = set()
+    for (mod_k, wl_k), g_mw in df2_raw.groupby(["model", "workload"]):
+        n_rates = int(g_mw["rate_rps"].nunique())
+        cells_non_rift = 0
+        cells_all_six = 0
         for _, g_r in g_mw.groupby("rate_rps"):
-            if non_rift_req.issubset(set(g_r["system"].dropna().astype(str))):
-                cells_ok += 1
-        if cells_ok >= 5:
+            sys_here = set(g_r["system"].dropna().astype(str))
+            if non_rift_req.issubset(sys_here):
+                cells_non_rift += 1
+            if all_six_req.issubset(sys_here):
+                cells_all_six += 1
+        if cells_non_rift >= 5 and cells_non_rift == n_rates:
             n_baseline_curves += 1
+        if cells_all_six >= 5 and cells_all_six == n_rates:
+            complete_paired_curves.add((mod_k, wl_k))
     total_live_stage1_rows = len(df2_raw)
     M["LiveStageOneTotalRows"] = fmt_int(total_live_stage1_rows)
     M["LiveStageOneBaselineCurves"] = str(n_baseline_curves)
 
     v2 = df2_raw[df2_raw["system"] == "vllm"].set_index(["model", "workload", "rate_rps"])
-    r2_idx = set(df2_raw[df2_raw["system"] == "rift"].set_index(["model", "workload", "rate_rps"]).index)
-    # Keep strictly completed paired cells having BOTH vllm baseline and rift measurement
-    # (safely excludes 5/6 non-RIFT curves awaiting unified RIFT without crashing or skewing ratios!)
-    has_vr = [
-        (r.model, r.workload, r.rate_rps) in v2.index and (r.model, r.workload, r.rate_rps) in r2_idx
+    # Keep strictly completed paired curves where every rate cell has ALL 6 Stage-1 systems
+    # (safely excludes 5/6 non-RIFT curves and partial in-progress unified-RIFT curves so all
+    # systems share identical denominators in Fig. 7(a) and per-curve bars in Fig. 7(b) are unbiased!)
+    complete_cells = {
+        k
+        for k, g_cell in df2_raw.groupby(["model", "workload", "rate_rps"])
+        if all_six_req.issubset(set(g_cell["system"].dropna().astype(str)))
+        and (k[0], k[1]) in complete_paired_curves
+    }
+    has_complete = [
+        (r.model, r.workload, r.rate_rps) in complete_cells
+        and str(r.system) in all_six_req
         for r in df2_raw.itertuples()
     ]
-    df2 = df2_raw[has_vr].copy()
+    df2 = df2_raw[has_complete].copy()
     df2["v_gpu"] = [float(v2.loc[(r.model, r.workload, r.rate_rps), "j_per_good_token"]) for r in df2.itertuples()]
     df2["v_ws"]  = [float(v2.loc[(r.model, r.workload, r.rate_rps), "whole_server_j_per_good_token"]) for r in df2.itertuples()]
     df2["v_slo"] = [float(v2.loc[(r.model, r.workload, r.rate_rps), "slo_attainment_pct"]) for r in df2.itertuples()]
@@ -1296,6 +1319,8 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
 
     M["ScaleRiftMinSav"] = f"{min(sav_mat['rift'][:4]):.2f}"
     M["ScaleRiftMaxSav"] = f"{max(sav_mat['rift']):.2f}"
+    M["ScaleGrnGapSixtyFourPp"] = f"{float(M['ScaleGrnSixtyFourSav']) - float(M['ScaleRiftSixtyFourSav']):.1f}"
+    M["ScaleGrnGapOneTwentyEightPp"] = f"{float(M['ScaleGrnOneTwentyEightSav']) - float(M['ScaleRiftOneTwentyEightSav']):.1f}"
     M["ScaleFuDgMinPass"] = str(min(pass_mat["fudg_dvfs"]))
     M["ScaleFuDgMaxPass"] = str(max(pass_mat["fudg_dvfs"]))
     M["ScaleDistMinPass"] = str(min(pass_mat["distserve"]))
@@ -1307,13 +1332,20 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     M["ScaleDistDynFailMaxPct"] = f"{(1.0 - min(all_dd)/40.0)*100:.0f}"
     pd.DataFrame(rows_9a).to_csv(CSV_EVAL / "fig9a_scaleout_5seed.csv", index=False)
 
-    # Panel (b): Stress (exp3 SLO scale + exp3b Burst CV) — live if available with paired vllm+rift, else des_preview
+    # Panel (b): Stress (exp3 SLO scale + exp3b Burst CV) — live only when all 6 systems co-occur
+    # across the complete expected cell grid (6 SLO cells, 8 burst-CV cells), else des_preview
     stress_req = ("vllm", "rift", "ecoserve", "dynamollm", "distserve", "greenllm")
     p_slo, live_slo = resolve_stage_csv(
-        "exp3_aligned_slo_scale.csv", required_systems=stress_req, key_cols=("model", "workload", "slo_scale")
+        "exp3_aligned_slo_scale.csv",
+        required_systems=stress_req,
+        key_cols=("model", "workload", "slo_scale"),
+        min_complete_cells=6,
     )
     p_cv, live_cv = resolve_stage_csv(
-        "exp3b_aligned_burst_cv.csv", required_systems=stress_req, key_cols=("model", "workload", "burst_cv")
+        "exp3b_aligned_burst_cv.csv",
+        required_systems=stress_req,
+        key_cols=("model", "workload", "burst_cv"),
+        min_complete_cells=8,
     )
     df_slo = pd.read_csv(p_slo).drop_duplicates(subset=["system", "model", "workload", "slo_scale"], keep="last")
     df_cv  = pd.read_csv(p_cv).drop_duplicates(subset=["system", "model", "workload", "burst_cv"], keep="last")
@@ -1326,15 +1358,16 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     M["StressCvMax"]  = f"{max(cv_vals):.1f}"
 
     def calc_stress_sav(df, group_col):
+        req_set = set(stress_req)
+        complete_keys = {
+            k
+            for k, g_c in df.groupby(["model", "workload", group_col])
+            if req_set.issubset(set(g_c["system"].dropna().astype(str)))
+        }
+        df = df[
+            [(r.model, r.workload, getattr(r, group_col)) in complete_keys for r in df.itertuples()]
+        ].copy()
         v = df[df["system"] == "vllm"].set_index(["model", "workload", group_col])
-        r_idx = set(df[df["system"] == "rift"].set_index(["model", "workload", group_col]).index)
-        df = df.copy()
-        has_vr = [
-            (r.model, r.workload, getattr(r, group_col)) in v.index
-            and (r.model, r.workload, getattr(r, group_col)) in r_idx
-            for r in df.itertuples()
-        ]
-        df = df[has_vr].copy()
         df["v_j"] = [float(v.loc[(r.model, r.workload, getattr(r, group_col)), "j_per_good_token"]) for r in df.itertuples()]
         df["v_slo"] = [float(v.loc[(r.model, r.workload, getattr(r, group_col)), "slo_attainment_pct"]) for r in df.itertuples()]
         df["pass"] = df["slo_attainment_pct"] >= 90.0
@@ -1456,6 +1489,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         "exp5a_aligned_incremental_ablation.csv",
         required_systems=ab_req,
         key_cols=("model", "workload", "rate_rps", "burst_cv"),
+        min_complete_cells=4,
     )
     p_di, live_di = resolve_stage_csv(
         "exp4_aligned_diurnal_30min.csv",
@@ -1474,14 +1508,16 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     else:
         dfa["sys_key"] = dfa["system"]
     dfa = dfa.drop_duplicates(subset=["sys_key", "model", "workload", "rate_rps", "burst_cv"], keep="last").copy()
+    ab_req_set = set(ab_req)
+    ab_complete_keys = {
+        k
+        for k, g_c in dfa.groupby(["model", "workload", "rate_rps", "burst_cv"])
+        if ab_req_set.issubset(set(g_c["sys_key"].dropna().astype(str)))
+    }
+    dfa = dfa[
+        [(r.model, r.workload, r.rate_rps, r.burst_cv) in ab_complete_keys for r in dfa.itertuples()]
+    ].copy()
     va = dfa[dfa["sys_key"] == "vllm"].set_index(["model", "workload", "rate_rps", "burst_cv"])
-    ra_idx = set(dfa[dfa["sys_key"] == "rift"].set_index(["model", "workload", "rate_rps", "burst_cv"]).index)
-    has_vr = [
-        (r.model, r.workload, r.rate_rps, r.burst_cv) in va.index
-        and (r.model, r.workload, r.rate_rps, r.burst_cv) in ra_idx
-        for r in dfa.itertuples()
-    ]
-    dfa = dfa[has_vr].copy()
     dfa["v_j"] = [float(va.loc[(r.model, r.workload, r.rate_rps, r.burst_cv), "j_per_good_token"]) for r in dfa.itertuples()]
     dfa["v_slo"] = [float(va.loc[(r.model, r.workload, r.rate_rps, r.burst_cv), "slo_attainment_pct"]) for r in dfa.itertuples()]
     dfa["pass"] = dfa["slo_attainment_pct"] >= 90.0
@@ -1704,10 +1740,37 @@ def emit_generated_metrics(M: Dict[str, str]):
 
 def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_live: Dict[str, bool], ab_live: Dict[str, bool]):
     now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    st_cv  = "FINAL_V3 (Live)" if stress_live["live_cv"]  else "PENDING_LIVE (DES Preview fallback)"
-    st_slo = "FINAL_V3 (Live)" if stress_live["live_slo"] else "PENDING_LIVE (DES Preview fallback)"
-    st_stress = "FINAL_V3 (Live)" if (stress_live["live_cv"] and stress_live["live_slo"]) else "PENDING_LIVE (DES Preview fallback)"
-    st_ab  = "FINAL_V3 (Live)" if ab_live["live_ab"]      else "PENDING_LIVE (DES Preview fallback)"
+
+    def inspect_stage_table_row(filename: str, is_live_flag: bool, preview_rows_note: str) -> Tuple[str, str, str]:
+        live_p = V3_DIR / filename
+        if is_live_flag and live_p.exists():
+            n_rows = len(pd.read_csv(live_p))
+            return f"live (`{M['CodeGitSha']}`)", f"{n_rows} live rows", "FINAL_V3 (Live)"
+        if live_p.exists() and live_p.stat().st_size > 100:
+            df_p = pd.read_csv(live_p)
+            syss = sorted(df_p["system"].dropna().astype(str).unique()) if "system" in df_p.columns else []
+            non_r = [s for s in syss if s != "rift"]
+            prov = f"live baselines (`{M['MainCodeGitSha']}`) + `des_preview` plot fallback"
+            scope = f"{len(df_p)} partial live rows ({len(non_r)} non-RIFT systems); DES Preview plotted"
+            return prov, scope, "INTERIM_LIVE_V3 (partial; DES Preview fallback)"
+        return "`des_preview` (pre-`4e96f0e`)", preview_rows_note, "PENDING_LIVE (DES Preview fallback)"
+
+    s2_prov, s2_scope, st_cv = inspect_stage_table_row(
+        "exp3b_aligned_burst_cv.csv", stress_live["live_cv"], "48 rows"
+    )
+    s3_prov, s3_scope, st_slo = inspect_stage_table_row(
+        "exp3_aligned_slo_scale.csv", stress_live["live_slo"], "36 rows"
+    )
+    s4_prov, s4_scope, st_ab = inspect_stage_table_row(
+        "exp5a_aligned_incremental_ablation.csv",
+        ab_live["live_ab"],
+        "32 rows (`rift_no_chunk_cocontrol` dropped from default ablation scripts)",
+    )
+    st_stress = (
+        "FINAL_V3 (Live)"
+        if (stress_live["live_cv"] and stress_live["live_slo"])
+        else "PENDING_LIVE (DES Preview fallback)"
+    )
 
     # Inspect top-level live Stage 5 (diurnal) even while plotting DES Preview fallback pending unified RIFT
     p_s5_live = V3_DIR / "exp4_aligned_diurnal_30min.csv"
@@ -1718,9 +1781,14 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     elif p_s5_live.exists() and p_s5_live.stat().st_size > 100:
         df_s5_live = pd.read_csv(p_s5_live).drop_duplicates(subset=["system"], keep="last")
         s5_sys = sorted(df_s5_live["system"].dropna().astype(str).unique()) if "system" in df_s5_live.columns else []
-        s5_prov = f"live baselines (`{M['MainCodeGitSha']}`) + `des_preview` plot fallback"
-        s5_scope = f"{len(s5_sys)}/6 live baselines ({', '.join(s5_sys)}); DES Preview plotted pending unified RIFT"
-        st_di = f"INTERIM_LIVE_V3 ({len(s5_sys)}/6 non-RIFT locked; DES Preview fallback)"
+        if "rift" in s5_sys:
+            s5_prov = f"live (`{M['CodeGitSha']}`) + `des_preview` plot fallback"
+            s5_scope = f"{len(s5_sys)}/6 live rows ({', '.join(s5_sys)}); awaiting live timeseries"
+            st_di = f"INTERIM_LIVE_V3 ({len(s5_sys)}/6 rows, timeseries pending; DES Preview fallback)"
+        else:
+            s5_prov = f"live baselines (`{M['MainCodeGitSha']}`) + `des_preview` plot fallback"
+            s5_scope = f"{len(s5_sys)}/6 live baselines ({', '.join(s5_sys)}); DES Preview plotted pending unified RIFT"
+            st_di = f"INTERIM_LIVE_V3 ({len(s5_sys)}/6 non-RIFT locked; DES Preview fallback)"
     else:
         s5_prov = "`des_preview` (pre-`4e96f0e`)"
         s5_scope = "6 rows + 1,800s timeseries (Qwen2.5-14B TP2)"
@@ -1795,9 +1863,9 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | 5-Seed DES Rate Sweep (`exp2c_des_full_rate_sweep.csv`) | `4e96f0e` | `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']}%` Iso-SLO) | `FINAL_V3 (pre-M1b rerun)` |
 | 5-Seed Cluster Scale-Out (`exp6_scaleout_*.csv`) | `4e96f0e` | 6 configs x 320 rows (16--128 GPUs + NVLink/RoCE) | `FINAL_V3 (pre-M1b rerun)` |
 | Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..{M['MainCodeGitSha']}` | `{live_info['live_stage1_rows']}` paired rows / `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS); `{live_info['live_stage1_total_rows']}` total live rows (`{live_info['live_stage1_baseline_curves']}/15` curves w/ 5/5 non-RIFT locked) | `{live_tag}` |
-| Live Stage 2 Burst CV (`exp3b_aligned_burst_cv.csv`) | `des_preview` (pre-`4e96f0e`) | 48 rows | `{st_cv}` |
-| Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `{st_slo}` |
-| Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows (`rift_no_chunk_cocontrol` dropped) | `{st_ab}` |
+| Live Stage 2 Burst CV (`exp3b_aligned_burst_cv.csv`) | {s2_prov} | {s2_scope} | `{st_cv}` |
+| Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | {s3_prov} | {s3_scope} | `{st_slo}` |
+| Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | {s4_prov} | {s4_scope} | `{st_ab}` |
 | Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | {s5_prov} | {s5_scope} | `{st_di}` |
 | Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_{{live,des}}.csv`) | {s6_prov} | {s6_scope} | `{st_s6}` |
 | Live Stage 7 Mooncake Anchor (`exp2b_aligned_mooncake_anchor.csv`) | {s7_prov} | {s7_scope} | `{st_s7}` |
