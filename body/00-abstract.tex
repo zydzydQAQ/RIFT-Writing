@@ -1,7 +1,8 @@
 \begin{abstract}
 Large Language Models (LLMs) power diverse chat, code, and reasoning workloads, but serving them energy-efficiently under strict Service Level Objectives (SLOs) is challenging on commodity GPU clusters.
 Existing serving systems commit clusters to one static paradigm.
-Non-disaggregated (NoDG) serving incurs prefill--decode interference and a \emph{clock-coupling tax} on shared GPU clocks, whereas fully disaggregated (FuDG) serving wastes cross-GPU Key-Value (KV) transfer energy, erodes prefix-cache locality, and fragments capacity across heterogeneous traffic.
+Non-disaggregated (NoDG) serving incurs prefill--decode interference and a \emph{clock-coupling tax} on shared GPU clocks.
+Fully disaggregated (FuDG) serving eliminates clock coupling, yet wastes cross-GPU Key-Value (KV) transfer energy, erodes prefix-cache locality, and fragments capacity across heterogeneous traffic.
 In this paper, we propose \emph{frequency-decoupled selective disaggregation (SeDG)} to jointly adapt serving topology and GPU clock frequencies to workload shape and prefix reuse.
 We present \sysname{}, an energy-efficient LLM serving system that implements this strategy for commodity GPU clusters.
 Specifically, \sysname{} introduces an adaptive multi-timescale controller that jointly optimizes cluster topology and decoupled clock domains across mixed, disaggregated, hybrid, and parked GPU states.

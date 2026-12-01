@@ -3,18 +3,18 @@
 
 \paragraph{Empirical Negative Findings (Disabled by Default).}
 Three appealing mechanisms proved neutral or net-negative end-to-end and are disabled by default.
-\emph{Mixed-Pool Temporal Windowing} pauses decode admission during short prefills; across $\NegTwPairedRuns$ paired 8-GPU runs (and 2/4/8-GPU sweeps), it yielded $\NegTwMaxDeltaPct\%$ $\Delta\mathrm{J/gT}$ because slack DVFS and Decode-First scheduling already absorb short bursts while NVML switches ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$) exceed sub-$10\,\mathrm{ms}$ windows.
+\emph{Mixed-Pool Temporal Windowing} pauses decode admission during short prefills.
+Across $\NegTwPairedRuns$ paired 8-GPU runs (and 2/4/8-GPU sweeps), it yielded $\NegTwMaxDeltaPct\%$ $\Delta\mathrm{J/gT}$ because slack DVFS and Decode-First scheduling absorb short bursts while NVML switches ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$) exceed sub-$10\,\mathrm{ms}$ windows.
 
 \emph{Tier-2 \texttt{CuMem} TP Scaling} (disabled by default) completed live $\mathrm{TP}{=}1\leftrightarrow\mathrm{TP}{=}2$ resharding in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D weights).
 Across diurnal traces, it changed $\mathrm{J/gT}$ by $+\NegLTwoEtoEAllMin$--$\NegLTwoEtoEWorseMax\%$ ($+\NegLTwoEtoEWorseMin$--$\NegLTwoEtoEWorseMax\%$ across $\NegLTwoTrigCount$ triggered runs) while pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM, losing to fixed TP with L1 parking.
 \emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2{,}048$ pinned; pure Prefill capped at $4{,}096$) hurt tail latency when smaller $c_M$ inflated kernel overhead and stalled long prompts after SeDG offloaded cold heavy prefills.
 
 \paragraph{Architectural Portability and Parameter Sensitivity.}
-To avoid L20-specific tuning, \sysname{} uses dimensionless or profile-derived thresholds.
-SLO-relative \texttt{hetero\_prefill\_lanes} verified identically on L20 and H100~NVLink profiles, Decode floors use sequence residence ($\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$), placement scales with $G_{\mathrm{node}}$, and DVFS uses quantile floors ($q_{40}, q_{78}$) capped at profile Pareto knees.
-Six parameters govern stability: safety $\sigma = 0.80$, Shield trigger $\theta = 0.90$, Gate-3 hysteresis ($3\%$), cooldown ($15\,\mathrm{s}$), horizon $H = 60\,\mathrm{s}$, and fabric ceiling $\rho_{\mathrm{fab}} = 0.88$.
-A $\pm 20\%$ perturbation matrix across steady-state and non-stationary burst/diurnal regimes is queued for unified post-merge archival.
+\sysname{} uses dimensionless or profile-derived thresholds: SLO-relative heterogeneous prefill lanes verified identically on L20 and H100~NVLink profiles, Decode floors use sequence residence ($\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$), placement scales with $G_{\mathrm{node}}$, and DVFS uses quantile ($q_{78}$) and nominal-reference floors capped at Pareto knees.
+Six stability parameters---$\sigma = 0.80$, $\theta = 0.90$, Gate-3 hysteresis ($3\%$), cooldown ($15\,\mathrm{s}$), horizon $H = 60\,\mathrm{s}$, and fabric ceiling $\rho_{\mathrm{fab}} = 0.88$---have a $\pm 20\%$ steady-state and burst/diurnal perturbation matrix queued for archival.
 
 \paragraph{Plant Mismatch and Experimental Scope.}
-Under $+25\%$ latency mismatch, \sysname{}'s 4-multiplier calibrator preserves $\NegMismatchShareSlo\%$ SLO ($\NegMismatchShareSav\%$ saving) on ShareGPT, and maintains $\NegMismatchAgenticMaxSlo\%$ SLO on Agentic RAG+CoT when vLLM passes ($\NegMismatchAgenticVllmPassSlo\%$), dropping to $\NegMismatchAgenticMinSlo\%$ on the overloaded seed where vLLM falls to $\NegMismatchAgenticVllmFailSlo\%$; faster per-step tracking remains future work.
-Live runs use an $8\times$L20 PCIe Gen4 node (16--128~GPU NVLink/RoCE uses calibrated DES), while the remaining $\LiveStageOneRemainingCurves$ Stage-1 curves and Stages~2--7 continue on the testbed.
+Under $+25\%$ latency mismatch, \sysname{}'s calibrator preserves $\NegMismatchShareSlo\%$ SLO ($\NegMismatchShareSav\%$ saving) on ShareGPT and $\NegMismatchAgenticMaxSlo\%$ on Agentic RAG+CoT when vLLM passes ($\NegMismatchAgenticVllmPassSlo\%$).
+On the overloaded seed where vLLM falls to $\NegMismatchAgenticVllmFailSlo\%$, \sysname{} drops to $\NegMismatchAgenticMinSlo\%$; faster per-step tracking is future work.
+Live runs use an $8\times$L20 PCIe Gen4 node (16--128~GPU NVLink/RoCE uses calibrated DES); the remaining $\LiveStageOneRemainingCurves$ Stage-1 curves and Stages~2--7 continue on the testbed.

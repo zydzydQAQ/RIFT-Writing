@@ -1,8 +1,8 @@
 \section{Motivation}
 \label{sec:mot}
 
-We profile four open-weight models---Llama-3.1-8B-Instruct (TP=1), Qwen2.5-14B-Instruct (TP=2), DeepSeek-V2-Lite-Chat (TP=1), and Qwen3-30B-A3B-FP8 (TP=1)---across nine SM clock tiers ($600$--$2{,}520\,\mathrm{MHz}$) on an $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe Gen4) server running vLLM~0.10.1.1~(V1).
-Three empirical bottlenecks motivate \sysname{}'s design.
+We profile four open-weight models---Llama-3.1-8B-Instruct (TP=1), Qwen2.5-14B-Instruct (TP=2), DeepSeek-V2-Lite-Chat (TP=1), and Qwen3-30B-A3B-FP8 (TP=1)---across nine SM clock tiers ($600$--$2{,}520\,\mathrm{MHz}$).
+Measurements run on an $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe Gen4) server under vLLM~0.10.1.1~(V1), exposing three empirical bottlenecks.
 
 \subsection{Divergent Phase Scaling and Clock-Coupling Tax}
 \label{sec:mot_coupling}

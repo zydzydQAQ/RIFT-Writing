@@ -48,7 +48,7 @@ CONTRAST_RE = re.compile(
     re.IGNORECASE,
 )
 LEAK_RE = re.compile(
-    r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8c7474a|5c295d7",
+    r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8401eee|8c7474a|5c295d7|dc7e023",
     re.IGNORECASE,
 )
 MATH_UNBRACED_COMMA_RE = re.compile(r"\$[^$]*\d,\d{3}[^$]*\$")

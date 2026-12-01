@@ -41,7 +41,8 @@ Our vLLM~0.10.1.1~(V1) co-design adds owner-thread generation-fenced RPCs, boot 
 We evaluate \sysname{} on an $8\times$ NVIDIA L20 server and calibrated 2--128~GPU simulations across dense GQA, MLA MoE, and FP8 MoE models (\S\ref{sec:eval}).
 On the finalized 3-point hardware gate, \sysname{} passes $\GateRiftPass$ regimes and cuts GPU energy by $\GateRiftGpuGeo\%$ GeoMean (up to $\GateAzureGpuSav\%$, zero live NCCL initializations).
 Across $\LiveStageOneCurves/15$ completed live Stage-1 curves ($\LiveStageOneCells$ cells), \sysname{} matches vLLM's $\LiveRiftPass$ SLO coverage while cutting GPU energy by $\LiveRiftGpuSav\%$ and clean whole-server RAPL energy by $\LiveRiftWsSav\%$ (vs.\ GreenLLM at $\LiveGrnPass$).
-Across $\DesSweepTotalRuns$ 5-seed runs, \sysname{} achieves $\DesRiftPassPct\%$ SLO coverage and $\DesRiftIsoSav\%$ Iso-SLO GeoMean saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ over NoDG+DVFS; $+\DesRiftOverFuDgPassPp\,\mathrm{pp}$ higher coverage than FuDG+DVFS), sustaining $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ savings across 16--128~GPUs while solving 8-GPU and 64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ and $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$.
+Across $\DesSweepTotalRuns$ 5-seed runs, \sysname{} achieves $\DesRiftPassPct\%$ SLO coverage and $\DesRiftIsoSav\%$ Iso-SLO GeoMean saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ over NoDG+DVFS; $+\DesRiftOverFuDgPassPp\,\mathrm{pp}$ higher coverage than FuDG+DVFS).
+It sustains $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ savings across 16--128~GPUs while solving 8-GPU and 64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ and $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$.
 We also report three evaluated-and-disabled mechanisms---temporal windowing, L2 \texttt{CuMem} TP scaling, and dynamic Mixed chunk co-control (\S\ref{sec:disc}).
 
 We make four contributions:
