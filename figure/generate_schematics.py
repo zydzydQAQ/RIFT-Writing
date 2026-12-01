@@ -334,7 +334,7 @@ def build_fig5():
 
     rbox(ax, cx + 1.51, 0.965, mw, mh, fc="#FFFFFF", ec=C_GRAY, lw=0.75, r=0.025, z=3)
     ax.text(cx + 1.51 + mw / 2, 1.32, "Online Adaptation", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_GRAY, zorder=4)
-    ax.text(cx + 1.51 + mw / 2, 1.12, "4-Mult Residual Calibrator\nRight-Censored Output Estimator", ha="center", va="center",
+    ax.text(cx + 1.51 + mw / 2, 1.12, "4-Mult Residual Calibrator\nStratified KM Survival Est.", ha="center", va="center",
             fontsize=5.85, color=C_INK, linespacing=1.22, zorder=4)
 
     # Seam S2
@@ -452,12 +452,12 @@ def build_fig6():
             fontsize=5.45, fontweight="bold", color=T_RED, linespacing=1.15, zorder=5)
 
     arrow(ax, (2.33, ay0 + 0.41), (0.99, ay0 + 0.41), color=C_RED, lw=1.0, ms=4.8)
-    ax.text(1.66, ay0 + 0.49, "Gate 2 Escape: KV/batch sat.", ha="center", va="center",
+    ax.text(1.66, ay0 + 0.49, "Gate 2 Escape: KV / batch / ITL", ha="center", va="center",
             fontsize=5.45, fontweight="bold", color=T_RED, zorder=5)
 
     arrow(ax, (0.99, ay0 + 0.27), (2.33, ay0 + 0.27), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
-    ax.text(W / 2, ay0 + 0.095, "Anti-ping-pong veto (\u226555% $B_D$ or \u226570% KV; 30\u201335 s hold)", ha="center", va="center",
-            fontsize=5.45, fontweight="bold", color=T_GRAY, zorder=5)
+    ax.text(W / 2, ay0 + 0.095, "Non-trapping veto (\u226555/70% $B_D$ or \u226570% KV; 25\u201335 s)", ha="center", va="center",
+            fontsize=5.35, fontweight="bold", color=T_GRAY, zorder=5)
 
     ax.text(W / 2, 1.135, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)

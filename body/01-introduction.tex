@@ -33,7 +33,7 @@ Separately, dynamic topology switches and reactive frequency controllers that sh
 We present \textbf{\sysname{}}, an energy-efficient LLM serving system for commodity GPU clusters based on frequency-decoupled selective disaggregation (Figure~\ref{fig:intro_paradigm}(c)).
 All workers run homogeneous vLLM~V1 servers capable of sub-second role transitions across Prefill (\texttt{P}), Decode (\texttt{D}), Mixed (\texttt{M}), and VRAM-resident parked (\texttt{L1}) states.
 A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clock tiers, and an \emph{arrival-realizable} 2D/APC selective disaggregation (SeDG) gate over uncached suffix length and prefix reuse ratio---requiring no output-length oracle at admission.
-A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, live KV/batch escape with symmetric anti-ping-pong vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
+A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, fast live KV/batch/ITL escape with non-trapping anti-ping-pong vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
 
 Below the slow loop, a microsecond \texttt{OnlineScheduler} tracks 16-token prefix blocks, scores live-batch delta energy alongside quadratic KV anti-herding, and isolates tight-TTFT short requests onto \texttt{M} in Hybrid mode.
 At 1\,Hz, per-instance slack DVFS trims calm GPU clocks via NVML upper caps, while a margin-separated \texttt{BudgetAwareShield} ($\sigma = 0.80 < \theta = 0.90$) triggers pool-targeted boosts, one-tick urgent L1 wakes, and symmetric pool rescues.
@@ -50,6 +50,6 @@ We make four contributions:
 \begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
   \item \textbf{Clock-Coupling and Crossover Study (\S\ref{sec:mot}):} Nine-tier L20 profiling across four dense and MoE models quantifies the clock-coupling tax, the APC full-$L$ handoff penalty, and crossover persistence up to $900\,\mathrm{GB/s}$ NVLink~4.
   \item \textbf{Adaptive Planning and 3-Gate Supervision (\S\ref{sec:design}):} An exact C++17 \texttt{PoolPlanner} with arrival-realizable 2D/APC SeDG gating and a 3-gate \texttt{PlanSupervisor} spanning Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
-  \item \textbf{Fast Routing, Slack DVFS, and Deadband Shield (\S\ref{sec:design}):} A microsecond \texttt{OnlineScheduler}, 4-multiplier calibrator, right-censored output estimator, per-instance slack DVFS, L1 parking, and 1\,Hz \texttt{BudgetAwareShield}.
+  \item \textbf{Fast Routing, Slack DVFS, and Deadband Shield (\S\ref{sec:design}):} A microsecond \texttt{OnlineScheduler}, 4-multiplier calibrator, stratified Kaplan-Meier estimator, per-instance slack DVFS, L1 parking, and 1\,Hz \texttt{BudgetAwareShield}.
   \item \textbf{vLLM~V1 Co-Design and Evaluation (\S\ref{sec:impl}--\S\ref{sec:disc}):} True-async P2P loading and boot-time mesh warmup evaluated across live $8\times$L20 hardware, 5-seed sweeps, 16--128~GPU scale-out, and three empirical negative findings.
 \end{itemize}

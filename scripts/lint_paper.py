@@ -47,7 +47,10 @@ CONTRAST_RE = re.compile(
     r"\b(?:however|yet|but|whereas|although|though|still|nevertheless|nonetheless|in contrast|on the other hand)\b",
     re.IGNORECASE,
 )
-LEAK_RE = re.compile(r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9", re.IGNORECASE)
+LEAK_RE = re.compile(
+    r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd",
+    re.IGNORECASE,
+)
 MATH_UNBRACED_COMMA_RE = re.compile(r"\$[^$]*\d,\d{3}[^$]*\$")
 VERT_RULE_RE = re.compile(r"\\begin\{tabular\}\{[^}]*\|[^}]*\}")
 

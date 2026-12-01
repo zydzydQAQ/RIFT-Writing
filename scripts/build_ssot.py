@@ -45,7 +45,33 @@ V3_DIR = Path("/data/rift-results/osdi27_v3")
 V3_PREV = V3_DIR / "des_preview"
 OLD_DIR = Path("/data/rift-results/osdi27")
 B4_DIR = Path("/root/RIFT/outputs/batch4_regression_final")
-CODE_DIR = Path("/root/RIFT")
+MAIN_CODE_DIR = Path("/root/RIFT")
+M1B_WORKTREE_DIR = MAIN_CODE_DIR / ".worktrees/osdi27-route-b-fixes"
+
+
+def resolve_code_dir() -> Path:
+    """Resolve active codebase: RIFT_CODE_DIR env override, else unmerged M1b worktree, else /root/RIFT."""
+    env_dir = os.environ.get("RIFT_CODE_DIR")
+    if env_dir:
+        return Path(env_dir)
+    if M1B_WORKTREE_DIR.is_dir():
+        try:
+            wt_sha = subprocess.check_output(
+                ["git", "-C", str(M1B_WORKTREE_DIR), "rev-parse", "HEAD"], text=True
+            ).strip()
+            rc = subprocess.run(
+                ["git", "-C", str(MAIN_CODE_DIR), "merge-base", "--is-ancestor", wt_sha, "HEAD"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ).returncode
+            if rc != 0:
+                return M1B_WORKTREE_DIR
+        except Exception:
+            return M1B_WORKTREE_DIR
+    return MAIN_CODE_DIR
+
+
+CODE_DIR = resolve_code_dir()
 
 ROOT_DIR = Path("/root/RIFT-Writing")
 GEN_DIR = ROOT_DIR / "generated"
@@ -160,15 +186,46 @@ def add_bottom_subcaptions(fig, axes_and_texts, y_fig: float = 0.018):
         )
 
 
-def resolve_stage_csv(filename: str) -> Tuple[Path, bool]:
-    """Return (path, is_live). Prefers top-level live v3 file when both vllm and rift rows exist; falls back to des_preview."""
+def resolve_stage_csv(
+    filename: str,
+    required_systems: Tuple[str, ...] = ("vllm", "rift"),
+    key_cols: Tuple[str, ...] = (),
+    require_diurnal_ts: bool = False,
+) -> Tuple[Path, bool]:
+    """Return (path, is_live). Prefers top-level live v3 CSV only when all required systems
+    (including paired vllm + rift) and any auxiliary timeseries exist; else falls back to des_preview."""
     live_p = V3_DIR / filename
     if live_p.exists() and live_p.stat().st_size > 100:
         try:
-            df_chk = pd.read_csv(live_p, usecols=["system"])
-            sys_set = set(df_chk["system"].dropna().astype(str))
-            if "vllm" in sys_set and "rift" in sys_set:
-                return live_p, True
+            df_chk = pd.read_csv(live_p)
+            if "system" in df_chk.columns:
+                if "oracle_output_len" in df_chk.columns:
+                    sys_col = np.where(
+                        (df_chk["system"] == "rift")
+                        & (df_chk["oracle_output_len"].astype(str).str.lower() == "true"),
+                        "rift_oracle",
+                        df_chk["system"].astype(str),
+                    )
+                    df_chk = df_chk.assign(_sys_chk=sys_col)
+                else:
+                    df_chk = df_chk.assign(_sys_chk=df_chk["system"].astype(str))
+                sys_set = set(df_chk["_sys_chk"].dropna().astype(str))
+                if all(s in sys_set for s in required_systems):
+                    paired_ok = True
+                    if key_cols and all(c in df_chk.columns for c in key_cols):
+                        v_keys = set(df_chk[df_chk["_sys_chk"] == "vllm"].set_index(list(key_cols)).index)
+                        r_keys = set(df_chk[df_chk["_sys_chk"] == "rift"].set_index(list(key_cols)).index)
+                        paired_ok = len(v_keys & r_keys) > 0
+                    ts_ok = True
+                    if require_diurnal_ts:
+                        ts_dir = V3_DIR / "exp4_aligned_timeseries"
+                        ts_ok = (
+                            ts_dir.is_dir()
+                            and bool(list(ts_dir.glob("*_rift_timeseries.csv")))
+                            and bool(list(ts_dir.glob("*_vllm_timeseries.csv")))
+                        )
+                    if paired_ok and ts_ok:
+                        return live_p, True
         except Exception:
             pass
     prev_p = V3_PREV / filename
@@ -183,25 +240,42 @@ def compute_codebase_stats() -> Dict[str, str]:
     sha = subprocess.check_output(
         ["git", "-C", str(CODE_DIR), "rev-parse", "--short", "HEAD"], text=True
     ).strip()
+    main_sha = subprocess.check_output(
+        ["git", "-C", str(MAIN_CODE_DIR), "rev-parse", "--short", "HEAD"], text=True
+    ).strip()
+
+    # Read files strictly from committed HEAD so LOC counts match CodeGitSha deterministically
+    # even when concurrent edits occur in the working tree.
+    tracked = subprocess.check_output(
+        ["git", "-C", str(CODE_DIR), "ls-tree", "-r", "--name-only", "HEAD"], text=True
+    ).splitlines()
+
+    def read_head_lines(rel_path: str) -> List[str]:
+        blob = subprocess.check_output(
+            ["git", "-C", str(CODE_DIR), "show", f"HEAD:{rel_path}"],
+            text=True,
+            errors="ignore",
+        )
+        return blob.splitlines()
 
     def count_files(paths: List[str]) -> Tuple[int, int, int]:
         raw = 0
         nb = 0
         for p in paths:
-            lines = Path(p).read_text(errors="ignore").splitlines()
+            lines = read_head_lines(p)
             raw += len(lines)
             nb += sum(1 for l in lines if l.strip())
         return len(paths), raw, nb
 
-    cpp_h = sorted(glob.glob(str(CODE_DIR / "cpp/include/**/*.hpp"), recursive=True))
-    cpp_c = sorted(glob.glob(str(CODE_DIR / "cpp/src/**/*.cpp"), recursive=True))
+    cpp_h = sorted(p for p in tracked if p.startswith("cpp/include/") and p.endswith(".hpp"))
+    cpp_c = sorted(p for p in tracked if p.startswith("cpp/src/") and p.endswith(".cpp"))
     # Core runtime Python: control + engine + proxy + top-level runtime modules (excluding eval/profiler/baselines)
-    py_all = sorted([p for p in glob.glob(str(CODE_DIR / "python/rift/**/*.py"), recursive=True) if "__pycache__" not in p])
+    py_all = sorted(p for p in tracked if p.startswith("python/rift/") and p.endswith(".py") and "__pycache__" not in p)
     py_runtime = [
         p for p in py_all
         if not any(seg in p for seg in ["/eval/", "/profiler/", "/baselines/"])
     ]
-    patch_py = sorted(glob.glob(str(CODE_DIR / "patches/**/*.py"), recursive=True))
+    patch_py = sorted(p for p in tracked if p.startswith("patches/") and p.endswith(".py"))
 
     nh, rh, nbh = count_files(cpp_h)
     nc, rc, nbc = count_files(cpp_c)
@@ -212,13 +286,14 @@ def compute_codebase_stats() -> Dict[str, str]:
     tot_raw = rh + rc + rp_rt + rp_ov
     tot_nb = nbh + nbc + nbp_rt + nbp_ov
 
-    sup_loc = len((CODE_DIR / "cpp/src/supervisor.cpp").read_text(errors="ignore").splitlines())
-    pln_loc = len((CODE_DIR / "cpp/src/planner.cpp").read_text(errors="ignore").splitlines())
-    sch_loc = len((CODE_DIR / "cpp/src/scheduler.cpp").read_text(errors="ignore").splitlines())
-    shd_loc = len((CODE_DIR / "cpp/src/shield.cpp").read_text(errors="ignore").splitlines())
+    sup_loc = len(read_head_lines("cpp/src/supervisor.cpp"))
+    pln_loc = len(read_head_lines("cpp/src/planner.cpp"))
+    sch_loc = len(read_head_lines("cpp/src/scheduler.cpp"))
+    shd_loc = len(read_head_lines("cpp/src/shield.cpp"))
 
     return {
         "CodeGitSha": sha,
+        "MainCodeGitSha": main_sha,
         "LocTotalFiles": str(tot_files),
         "LocTotalRaw": fmt_int(tot_raw),
         "LocTotalNonBlank": fmt_int(tot_nb),
@@ -800,12 +875,48 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         M[key] = f"{row['gpu_sav_pct']:.1f}"
 
     # --- Live Stage 1 (exp2_aligned_rate_scale.csv: CLEAN NVML + UNCONTAMINATED RAPL) ---
-    df2 = pd.read_csv(V3_DIR / "exp2_aligned_rate_scale.csv")
-    v2 = df2[df2["system"] == "vllm"].set_index(["model", "workload", "rate_rps"])
-    r2_idx = set(df2[df2["system"] == "rift"].set_index(["model", "workload", "rate_rps"]).index)
-    # Keep only completed cells with both paired vllm baseline and rift measurement
-    has_vr = [(r.model, r.workload, r.rate_rps) in v2.index and (r.model, r.workload, r.rate_rps) in r2_idx for r in df2.itertuples()]
-    df2 = df2[has_vr].copy()
+    df2_raw = pd.read_csv(V3_DIR / "exp2_aligned_rate_scale.csv")
+    df2_raw = df2_raw.drop_duplicates(subset=["system", "model", "workload", "rate_rps"], keep="last").copy()
+
+    # Calibrated DES host CPU+DRAM RAPL model MAPE across ALL clean live Stage-1 rows:
+    # host_cpu_dram_j = 330.5 * (total_gpus / 8.0) * duration_s + 0.0231 * gross_gpu_j
+    rapl_ok = df2_raw[(df2_raw["host_cpu_dram_kj"] > 0) & (df2_raw["duration_s"] > 0)].copy()
+    if len(rapl_ok):
+        tg_col = rapl_ok["total_gpus"].astype(float) if "total_gpus" in rapl_ok.columns else 8.0
+        pred_host_j = (330.5 * (tg_col / 8.0)) * rapl_ok["duration_s"].astype(float) + 0.0231 * (
+            rapl_ok["gross_energy_kj"].astype(float) * 1000.0
+        )
+        act_host_j = rapl_ok["host_cpu_dram_kj"].astype(float) * 1000.0
+        rapl_mape = float(np.mean(np.abs(pred_host_j - act_host_j) / act_host_j) * 100.0)
+        M["DesRaplCalMape"] = f"{rapl_mape:.2f}"
+        M["DesRaplCalRows"] = fmt_int(len(rapl_ok))
+    else:
+        M["DesRaplCalMape"] = "0.00"
+        M["DesRaplCalRows"] = "0"
+
+    # Count non-RIFT baseline-locked Stage-1 curves (all 5 non-RIFT baselines present across >=5 rates)
+    non_rift_req = {"vllm", "distserve", "dynamollm", "ecoserve", "greenllm"}
+    n_baseline_curves = 0
+    for _, g_mw in df2_raw.groupby(["model", "workload"]):
+        cells_ok = 0
+        for _, g_r in g_mw.groupby("rate_rps"):
+            if non_rift_req.issubset(set(g_r["system"].dropna().astype(str))):
+                cells_ok += 1
+        if cells_ok >= 5:
+            n_baseline_curves += 1
+    total_live_stage1_rows = len(df2_raw)
+    M["LiveStageOneTotalRows"] = fmt_int(total_live_stage1_rows)
+    M["LiveStageOneBaselineCurves"] = str(n_baseline_curves)
+
+    v2 = df2_raw[df2_raw["system"] == "vllm"].set_index(["model", "workload", "rate_rps"])
+    r2_idx = set(df2_raw[df2_raw["system"] == "rift"].set_index(["model", "workload", "rate_rps"]).index)
+    # Keep strictly completed paired cells having BOTH vllm baseline and rift measurement
+    # (safely excludes 5/6 non-RIFT curves awaiting unified RIFT without crashing or skewing ratios!)
+    has_vr = [
+        (r.model, r.workload, r.rate_rps) in v2.index and (r.model, r.workload, r.rate_rps) in r2_idx
+        for r in df2_raw.itertuples()
+    ]
+    df2 = df2_raw[has_vr].copy()
     df2["v_gpu"] = [float(v2.loc[(r.model, r.workload, r.rate_rps), "j_per_good_token"]) for r in df2.itertuples()]
     df2["v_ws"]  = [float(v2.loc[(r.model, r.workload, r.rate_rps), "whole_server_j_per_good_token"]) for r in df2.itertuples()]
     df2["v_slo"] = [float(v2.loc[(r.model, r.workload, r.rate_rps), "slo_attainment_pct"]) for r in df2.itertuples()]
@@ -836,18 +947,19 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         ws_sav  = (1.0 - geomean(iso["whole_server_j_per_good_token"] / iso["v_ws"])) * 100.0 if len(iso) else 0.0
         n_p = int(g["pass"].sum())
         tot = len(g)
-        m_slo = float(g["slo_attainment_pct"].mean())
+        m_slo = float(g["slo_attainment_pct"].mean()) if tot > 0 else 0.0
         agg_rows.append({
             "system": s, "pass": n_p, "total": tot, "mean_slo": m_slo,
             "gpu_sav": gpu_sav, "ws_sav": ws_sav, "iso_n": len(iso),
         })
         k = sys_macro[s]
         M[f"Live{k}Pass"] = f"{n_p}/{tot}"
-        M[f"Live{k}PassPct"] = f"{n_p/tot*100:.1f}"
+        M[f"Live{k}PassPct"] = f"{(n_p / tot * 100.0) if tot > 0 else 0.0:.1f}"
         M[f"Live{k}GpuSav"] = f"{gpu_sav:.2f}"
         M[f"Live{k}WsSav"] = f"{ws_sav:.2f}"
         M[f"Live{k}MeanSlo"] = f"{m_slo:.1f}"
-    M["LiveGrnCollapsedCells"] = str(max(0, agg_rows[0]["pass"] - [r for r in agg_rows if r["system"] == "greenllm"][0]["pass"]))
+    grn_df = df2[df2["system"] == "greenllm"]
+    M["LiveGrnCollapsedCells"] = str(int(((grn_df["v_slo"] >= 90.0) & (~grn_df["pass"])).sum()))
 
     # Per-curve RIFT breakdown (compact zero-collision x-labels)
     curve_rows = []
@@ -979,7 +1091,13 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     fig.savefig(FIG_EVAL / "fig7_eval_live_main.pdf", format="pdf", bbox_inches=None)
     plt.close(fig)
 
-    return {"live_stage1_rows": len(df2), "live_stage1_curves": n_curves, "live_stage1_cells": n_cells}
+    return {
+        "live_stage1_rows": len(df2),
+        "live_stage1_total_rows": total_live_stage1_rows,
+        "live_stage1_curves": n_curves,
+        "live_stage1_baseline_curves": n_baseline_curves,
+        "live_stage1_cells": n_cells,
+    }
 
 
 # ===========================================================================
@@ -1189,11 +1307,16 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     M["ScaleDistDynFailMaxPct"] = f"{(1.0 - min(all_dd)/40.0)*100:.0f}"
     pd.DataFrame(rows_9a).to_csv(CSV_EVAL / "fig9a_scaleout_5seed.csv", index=False)
 
-    # Panel (b): Stress (exp3 SLO scale + exp3b Burst CV) — live if available, else des_preview
-    p_slo, live_slo = resolve_stage_csv("exp3_aligned_slo_scale.csv")
-    p_cv,  live_cv  = resolve_stage_csv("exp3b_aligned_burst_cv.csv")
-    df_slo = pd.read_csv(p_slo)
-    df_cv  = pd.read_csv(p_cv)
+    # Panel (b): Stress (exp3 SLO scale + exp3b Burst CV) — live if available with paired vllm+rift, else des_preview
+    stress_req = ("vllm", "rift", "ecoserve", "dynamollm", "distserve", "greenllm")
+    p_slo, live_slo = resolve_stage_csv(
+        "exp3_aligned_slo_scale.csv", required_systems=stress_req, key_cols=("model", "workload", "slo_scale")
+    )
+    p_cv, live_cv = resolve_stage_csv(
+        "exp3b_aligned_burst_cv.csv", required_systems=stress_req, key_cols=("model", "workload", "burst_cv")
+    )
+    df_slo = pd.read_csv(p_slo).drop_duplicates(subset=["system", "model", "workload", "slo_scale"], keep="last")
+    df_cv  = pd.read_csv(p_cv).drop_duplicates(subset=["system", "model", "workload", "burst_cv"], keep="last")
 
     slo_vals = sorted(float(v) for v in df_slo["slo_scale"].unique())
     cv_vals  = sorted(float(v) for v in df_cv["burst_cv"].unique())
@@ -1204,9 +1327,14 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
 
     def calc_stress_sav(df, group_col):
         v = df[df["system"] == "vllm"].set_index(["model", "workload", group_col])
+        r_idx = set(df[df["system"] == "rift"].set_index(["model", "workload", group_col]).index)
         df = df.copy()
-        has_v = [(r.model, r.workload, getattr(r, group_col)) in v.index for r in df.itertuples()]
-        df = df[has_v].copy()
+        has_vr = [
+            (r.model, r.workload, getattr(r, group_col)) in v.index
+            and (r.model, r.workload, getattr(r, group_col)) in r_idx
+            for r in df.itertuples()
+        ]
+        df = df[has_vr].copy()
         df["v_j"] = [float(v.loc[(r.model, r.workload, getattr(r, group_col)), "j_per_good_token"]) for r in df.itertuples()]
         df["v_slo"] = [float(v.loc[(r.model, r.workload, getattr(r, group_col)), "slo_attainment_pct"]) for r in df.itertuples()]
         df["pass"] = df["slo_attainment_pct"] >= 90.0
@@ -1323,8 +1451,17 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
 # 5. Evaluation: Ablation & 30-Min Diurnal Timeseries (Fig. 10)
 # ===========================================================================
 def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
-    p_ab, live_ab = resolve_stage_csv("exp5a_aligned_incremental_ablation.csv")
-    p_di, live_di = resolve_stage_csv("exp4_aligned_diurnal_30min.csv")
+    ab_req = ("vllm", "rift", "rift_l1_nodg_pool", "rift_l2_sedg_static", "rift_l3_inst_dvfs_chunk", "fudg_dvfs")
+    p_ab, live_ab = resolve_stage_csv(
+        "exp5a_aligned_incremental_ablation.csv",
+        required_systems=ab_req,
+        key_cols=("model", "workload", "rate_rps", "burst_cv"),
+    )
+    p_di, live_di = resolve_stage_csv(
+        "exp4_aligned_diurnal_30min.csv",
+        required_systems=("vllm", "rift", "greenllm"),
+        require_diurnal_ts=True,
+    )
 
     dfa = pd.read_csv(p_ab)
     # Distinguish regular non-oracle RIFT from oracle_output_len=True rows
@@ -1336,9 +1473,15 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         )
     else:
         dfa["sys_key"] = dfa["system"]
+    dfa = dfa.drop_duplicates(subset=["sys_key", "model", "workload", "rate_rps", "burst_cv"], keep="last").copy()
     va = dfa[dfa["sys_key"] == "vllm"].set_index(["model", "workload", "rate_rps", "burst_cv"])
-    has_v = [(r.model, r.workload, r.rate_rps, r.burst_cv) in va.index for r in dfa.itertuples()]
-    dfa = dfa[has_v].copy()
+    ra_idx = set(dfa[dfa["sys_key"] == "rift"].set_index(["model", "workload", "rate_rps", "burst_cv"]).index)
+    has_vr = [
+        (r.model, r.workload, r.rate_rps, r.burst_cv) in va.index
+        and (r.model, r.workload, r.rate_rps, r.burst_cv) in ra_idx
+        for r in dfa.itertuples()
+    ]
+    dfa = dfa[has_vr].copy()
     dfa["v_j"] = [float(va.loc[(r.model, r.workload, r.rate_rps, r.burst_cv), "j_per_good_token"]) for r in dfa.itertuples()]
     dfa["v_slo"] = [float(va.loc[(r.model, r.workload, r.rate_rps, r.burst_cv), "slo_attainment_pct"]) for r in dfa.itertuples()]
     dfa["pass"] = dfa["slo_attainment_pct"] >= 90.0
@@ -1360,7 +1503,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         sub = dfa[dfa["sys_key"] == s]
         ok = sub[sub["iso"]]
         sav = (1.0 - geomean(ok["j_per_good_token"] / ok["v_j"])) * 100.0 if len(ok) else 0.0
-        mslo = float(sub["slo_attainment_pct"].mean())
+        mslo = float(sub["slo_attainment_pct"].mean()) if len(sub) else 0.0
         rows_10a.append({"system": s, "label": lbl, "iso_sav": sav, "mean_slo": mslo,
                          "pass": int(sub["pass"].sum()), "total": len(sub)})
         M[f"{ab_macro[s]}Sav"] = f"{sav:.1f}"
@@ -1368,11 +1511,11 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         M[f"{ab_macro[s]}Pass"] = f"{int(sub['pass'].sum())}/{len(sub)}"
     M["AbLOneDeltaAbs"] = f"{abs(float(M['AbLOneSav'])):.1f}"
     r_full_sub = dfa[dfa["sys_key"] == "rift"]
-    M["AbFullMinSlo"] = f"{float(r_full_sub['slo_attainment_pct'].min()):.1f}"
+    M["AbFullMinSlo"] = f"{float(r_full_sub['slo_attainment_pct'].min()) if len(r_full_sub) else 0.0:.1f}"
     pd.DataFrame(rows_10a).to_csv(CSV_EVAL / "fig10a_ablation.csv", index=False)
 
     # Diurnal 30-min summary + timeseries
-    dfd = pd.read_csv(p_di)
+    dfd = pd.read_csv(p_di).drop_duplicates(subset=["system"], keep="last")
     vd = dfd[dfd["system"] == "vllm"].iloc[0]
     rd = dfd[dfd["system"] == "rift"].iloc[0]
     gd = dfd[dfd["system"] == "greenllm"].iloc[0]
@@ -1538,11 +1681,15 @@ def process_negative_findings(M: Dict[str, str]):
 def emit_generated_metrics(M: Dict[str, str]):
     lines = [
         "% Auto-generated by scripts/build_ssot.py — DO NOT EDIT BY HAND.",
-        f"% Source /root/RIFT HEAD: {M['CodeGitSha']}",
+        f"% Source active codebase HEAD: {M['CodeGitSha']} (main /root/RIFT HEAD: {M['MainCodeGitSha']})",
         f"% Generated UTC: {datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%SZ')}",
         "",
     ]
+    internal_only = {"CodeGitSha", "MainCodeGitSha"}
+    n_emitted = 0
     for k in sorted(M.keys()):
+        if k in internal_only:
+            continue
         if not k.isalpha():
             raise ValueError(f"LaTeX macro name must be pure ASCII letters: {k}")
         val = M[k]
@@ -1550,8 +1697,9 @@ def emit_generated_metrics(M: Dict[str, str]):
         if re.fullmatch(r"\d{1,3}(?:,\d{3})+", val):
             val = val.replace(",", "{,}")
         lines.append(f"\\newcommand{{\\{k}}}{{{val}}}")
+        n_emitted += 1
     (GEN_DIR / "generated_metrics.tex").write_text("\n".join(lines) + "\n")
-    print(f"Wrote {len(M)} SSOT macros to {GEN_DIR / 'generated_metrics.tex'}")
+    print(f"Wrote {n_emitted} SSOT macros to {GEN_DIR / 'generated_metrics.tex'}")
 
 
 def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_live: Dict[str, bool], ab_live: Dict[str, bool]):
@@ -1560,8 +1708,34 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     st_slo = "FINAL_V3 (Live)" if stress_live["live_slo"] else "PENDING_LIVE (DES Preview fallback)"
     st_stress = "FINAL_V3 (Live)" if (stress_live["live_cv"] and stress_live["live_slo"]) else "PENDING_LIVE (DES Preview fallback)"
     st_ab  = "FINAL_V3 (Live)" if ab_live["live_ab"]      else "PENDING_LIVE (DES Preview fallback)"
-    st_di  = "FINAL_V3 (Live)" if ab_live["live_di"]      else "PENDING_LIVE (DES Preview fallback)"
-    live_tag = "FINAL_V3 (Live 15/15)" if live_info["live_stage1_curves"] >= 15 else f"INTERIM_LIVE_V3 ({live_info['live_stage1_curves']}/15 curves, {live_info['live_stage1_rows']} rows)"
+
+    # Inspect top-level live Stage 5 (diurnal) even while plotting DES Preview fallback pending unified RIFT
+    p_s5_live = V3_DIR / "exp4_aligned_diurnal_30min.csv"
+    if ab_live["live_di"]:
+        s5_prov = f"live (`{M['CodeGitSha']}`)"
+        s5_scope = "6/6 rows + 1,800s live timeseries (Qwen2.5-14B TP2)"
+        st_di = "FINAL_V3 (Live)"
+    elif p_s5_live.exists() and p_s5_live.stat().st_size > 100:
+        df_s5_live = pd.read_csv(p_s5_live).drop_duplicates(subset=["system"], keep="last")
+        s5_sys = sorted(df_s5_live["system"].dropna().astype(str).unique()) if "system" in df_s5_live.columns else []
+        s5_prov = f"live baselines (`{M['MainCodeGitSha']}`) + `des_preview` plot fallback"
+        s5_scope = f"{len(s5_sys)}/6 live baselines ({', '.join(s5_sys)}); DES Preview plotted pending unified RIFT"
+        st_di = f"INTERIM_LIVE_V3 ({len(s5_sys)}/6 non-RIFT locked; DES Preview fallback)"
+    else:
+        s5_prov = "`des_preview` (pre-`4e96f0e`)"
+        s5_scope = "6 rows + 1,800s timeseries (Qwen2.5-14B TP2)"
+        st_di = "PENDING_LIVE (DES Preview fallback)"
+
+    live_tag = (
+        "FINAL_V3 (Live 15/15)"
+        if live_info["live_stage1_curves"] >= 15
+        else (
+            f"INTERIM_LIVE_V3 ({live_info['live_stage1_curves']}/15 paired curves, "
+            f"{live_info['live_stage1_rows']} paired rows; "
+            f"{live_info['live_stage1_baseline_curves']}/15 curves w/ 5/5 non-RIFT baselines locked, "
+            f"{live_info['live_stage1_total_rows']} total live rows)"
+        )
+    )
 
     # Stage 6 (sim2real: live + matched DES) & Stage 7 (mooncake_anchor) live status
     p_s6_live = V3_DIR / "exp6a_aligned_sim2real_live.csv"
@@ -1583,23 +1757,30 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 
     p_s7_live = V3_DIR / "exp2b_aligned_mooncake_anchor.csv"
     if p_s7_live.exists() and p_s7_live.stat().st_size > 100:
-        df_s7 = pd.read_csv(p_s7_live)
-        s7_sys = sorted(df_s7["system"].unique()) if "system" in df_s7.columns else []
-        s7_prov = f"live (`{M['CodeGitSha']}`)"
-        s7_scope = f"{len(df_s7)}/6 rows ({', '.join(s7_sys)})"
-        st_s7 = "FINAL_V3 (Live)" if ("rift" in s7_sys and len(s7_sys) >= 6) else f"INTERIM_LIVE_V3 ({len(s7_sys)}/6 systems)"
+        df_s7 = pd.read_csv(p_s7_live).drop_duplicates(subset=["system"], keep="last")
+        s7_sys = sorted(df_s7["system"].dropna().astype(str).unique()) if "system" in df_s7.columns else []
+        s7_prov = f"live (`{M['MainCodeGitSha']}`)" if "rift" not in s7_sys else f"live (`{M['CodeGitSha']}`)"
+        s7_scope = f"{len(s7_sys)}/6 rows ({', '.join(s7_sys)})"
+        st_s7 = "FINAL_V3 (Live)" if ("rift" in s7_sys and len(s7_sys) >= 6) else f"INTERIM_LIVE_V3 ({len(s7_sys)}/6 non-RIFT locked; pending unified RIFT)"
     else:
         s7_prov, s7_scope, st_s7 = "queued", "0/6 rows (Qwen3-30B mooncake_toolagent)", "PENDING_LIVE"
+
+    code_note = (
+        f"`{M['CodeGitSha']}` (Milestone-1b worktree synced to manuscript; main `/root/RIFT` Wave-E checkout at `{M['MainCodeGitSha']}`)"
+        if M["CodeGitSha"] != M["MainCodeGitSha"]
+        else f"`{M['CodeGitSha']}`"
+    )
 
     md = f"""# RiftServe OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
 - **Last SSOT Sync**: `{now_utc}`
-- **Tracked Codebase (`/root/RIFT` HEAD)**: `{M['CodeGitSha']}` (`{M['LocTotalFiles']}` core runtime files, `{M['LocTotalRaw']}` raw / `{M['LocTotalNonBlank']}` non-blank LOC)
+- **Tracked Codebase**: {code_note} (`{M['LocTotalFiles']}` core runtime files, `{M['LocTotalRaw']}` raw / `{M['LocTotalNonBlank']}` non-blank LOC)
 - **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
+- **Milestone-1b Data Provenance Note**: Design, algorithm, and implementation text is aligned to Milestone-1b (`{M['CodeGitSha']}`); existing 5-seed DES (`4e96f0e`), 3-point gate (`4ee51d9`), and interim Stage-1 paired RIFT rows (`4ee51d9..{M['MainCodeGitSha']}`) pre-date Milestone-1b and await the unified Milestone-1b rerun after Wave E locks all non-RIFT baselines.
 - **Scientific Integrity Guards Active**:
-  - `C1`: `gate_live_3pt.csv` whole-server RAPL excluded (concurrent CPU DES contamination); clean RAPL (`{M['LiveHostPowerMin']}--{M['LiveHostPowerMax']} W`) sourced exclusively from `exp2_aligned_rate_scale.csv`.
+  - `C1`: `gate_live_3pt.csv` whole-server RAPL excluded (concurrent CPU DES contamination); clean RAPL (`{M['LiveHostPowerMin']}--{M['LiveHostPowerMax']} W`) sourced exclusively from `exp2_aligned_rate_scale.csv` (calibrated DES host model MAPE `{M['DesRaplCalMape']}%` across `{M['DesRaplCalRows']}` live rows).
   - `C2`: `-1.0` SLO-infeasible sentinel checked (`> 0`) with exhaustive 4-way partition assertions (`Mixed Wins`, `PD Energy`, `PD M-Infeas.`, `Both Infeas.`) in `exp1_crossover_*` and `exp1b_interconnect_*`.
-  - `C3`: `des_preview/` explicitly tagged as *DES Preview (Pending Live Stages 2--5)* in captions and plots; Stages 6--7 tracked below.
+  - `C3`: `des_preview/` explicitly tagged as *DES Preview (Pending Live Stages 2--5)* in captions and plots; non-RIFT locked progress for Stages 1, 5, and 7 tracked transparently without contaminating paired RIFT ratios.
 
 ## Dataset Provenance & 7-Stage Live Campaign Progress
 
@@ -1607,17 +1788,17 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 
 | Dataset / Artifact | Provenance SHA | Rows / Scope | Status |
 | --- | --- | --- | --- |
-| Hardware Profiles (`profiles/*_tp*_*.json`) | `v3` | 4 models x 9 clock tiers | `FINAL_V3` |
+| Hardware Profiles (`profiles/*_tp*_*.json`) | `v3` | 4 models x 9 clock tiers (direct `p2p_bench.py` refresh queued post-Wave-E) | `FINAL_V3 (pre-p2p_bench)` |
 | Planner Overhead (`exp0_env_and_planner_overhead.json`) | `4e96f0e` | 8 GPUs (`{M['PlannerEightPFiftyUs']}` / `{M['PlannerEightPNinetyFiveUs']} us`), 64 GPUs (`{M['PlannerSixtyFourPFiftyMs']}` / `{M['PlannerSixtyFourPNinetyFiveMs']} ms`) | `FINAL_V3` |
 | 2D Crossover & Interconnect (`exp1*`, `exp1b*`) | `4e96f0e` | 4 models x 32 cells x APC/BW | `FINAL_V3` |
 | 3-Point Live Gate (`gate_live_3pt.csv`, GPU-only NVML) | `4ee51d9` | 15 rows (`{M['GateRiftPass']}` pass, `{M['GateRiftGpuGeo']}%` GPU GeoMean) | `FINAL_V3` |
-| 5-Seed DES Rate Sweep (`exp2c_des_full_rate_sweep.csv`) | `4e96f0e` | `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']}%` Iso-SLO) | `FINAL_V3` |
-| 5-Seed Cluster Scale-Out (`exp6_scaleout_*.csv`) | `4e96f0e` | 6 configs x 320 rows (16--128 GPUs + NVLink/RoCE) | `FINAL_V3` |
-| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..{M['CodeGitSha']}` | `{live_info['live_stage1_rows']}` rows, `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS; 3 models x 5 workloads) | `{live_tag}` |
+| 5-Seed DES Rate Sweep (`exp2c_des_full_rate_sweep.csv`) | `4e96f0e` | `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']}%` Iso-SLO) | `FINAL_V3 (pre-M1b rerun)` |
+| 5-Seed Cluster Scale-Out (`exp6_scaleout_*.csv`) | `4e96f0e` | 6 configs x 320 rows (16--128 GPUs + NVLink/RoCE) | `FINAL_V3 (pre-M1b rerun)` |
+| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..{M['MainCodeGitSha']}` | `{live_info['live_stage1_rows']}` paired rows / `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS); `{live_info['live_stage1_total_rows']}` total live rows (`{live_info['live_stage1_baseline_curves']}/15` curves w/ 5/5 non-RIFT locked) | `{live_tag}` |
 | Live Stage 2 Burst CV (`exp3b_aligned_burst_cv.csv`) | `des_preview` (pre-`4e96f0e`) | 48 rows | `{st_cv}` |
 | Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | `des_preview` (pre-`4e96f0e`) | 36 rows | `{st_slo}` |
-| Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows | `{st_ab}` |
-| Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | `des_preview` (pre-`4e96f0e`) | 6 rows + 1,800s timeseries (Qwen2.5-14B TP2) | `{st_di}` |
+| Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | `des_preview` (pre-`4e96f0e`) | 32 rows (`rift_no_chunk_cocontrol` dropped) | `{st_ab}` |
+| Live Stage 5 Diurnal 30-min (`exp4_aligned_diurnal_30min.csv`) | {s5_prov} | {s5_scope} | `{st_di}` |
 | Live Stage 6 Sim-to-Real (`exp6a_aligned_sim2real_{{live,des}}.csv`) | {s6_prov} | {s6_scope} | `{st_s6}` |
 | Live Stage 7 Mooncake Anchor (`exp2b_aligned_mooncake_anchor.csv`) | {s7_prov} | {s7_scope} | `{st_s7}` |
 | Sec. 7 Negative Findings (`batch4_regression_final/E,F,G` + `exp7`) | Batch-4 / `osdi27` | TW `{M['NegTwPairedRuns']}` pairs (`{M['NegTwMaxDeltaPct']}%`), L2 `+{M['NegLTwoEtoEWorseMin']}--{M['NegLTwoEtoEWorseMax']}%` | `FINAL_V3` |
@@ -1627,9 +1808,9 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | Artifact | File | Status |
 | --- | --- | --- |
 | HotCRP Abstract | `HOTCRP_ABSTRACT.md` / `body/00-abstract.tex` | `FINAL_V3` (anchored strictly on finalized v3 metrics) |
-| Sec. 1--5, 7--9 | `body/01-introduction.tex` .. `05`, `07`..`09` | `FINAL_V3` (aligned to `{M['CodeGitSha']}`) |
+| Sec. 1--5, 7--9 | `body/01-introduction.tex` .. `05`, `07`..`09` | `FINAL_V3` (aligned to Milestone-1b `{M['CodeGitSha']}`) |
 | Sec. 6 Evaluation | `body/06-evaluation.tex` | `{live_tag}` + `FINAL_V3` DES + `PENDING_LIVE` Stages 2--7 |
-| Fig. 1, 2, 5, 6 | `figure/{{01,02,04}}-*/fig{{1,2,5,6}}_*.pdf` | `FINAL_V3` |
+| Fig. 1, 2, 5, 6 | `figure/{{01,02,04}}-*/fig{{1,2,5,6}}_*.pdf` | `FINAL_V3` (aligned to Milestone-1b `{M['CodeGitSha']}`) |
 | Fig. 3, 4 | `figure/03-motivation/fig{{3,4}}_*.pdf` | `FINAL_V3` |
 | Fig. 7 | `figure/06-evaluation/fig7_eval_live_main.pdf` | `{live_tag}` |
 | Fig. 8 | `figure/06-evaluation/fig8_eval_des_ratesweep.pdf` | `FINAL_V3` |

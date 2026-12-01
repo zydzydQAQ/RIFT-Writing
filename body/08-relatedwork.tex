@@ -2,10 +2,8 @@
 \label{sec:related}
 
 \paragraph{Continuous Batching and Multi-Tenant LLM Serving.}
-Orca~\cite{yu2022orca} introduced iteration-level continuous batching, and vLLM~\cite{kwon2023vllm} eliminated KV fragmentation with PagedAttention.
-Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill slices to curb decode stalls on co-located GPUs, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
-AlpaServe~\cite{li2023alpaserve} multiplexes multi-model placements, while Llumnix~\cite{sun2024llumnix} migrates live requests across replicas to reduce tail queueing.
-These engines run at fixed maximum SM clocks and leave both the clock-coupling tax and active-idle power floor unaddressed.
+Orca~\cite{yu2022orca} introduced iteration-level continuous batching, vLLM~\cite{kwon2023vllm} eliminated KV fragmentation with PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill to curb co-located decode stalls, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
+AlpaServe~\cite{li2023alpaserve} multiplexes multi-model placements and Llumnix~\cite{sun2024llumnix} migrates live requests across replicas, yet all run at fixed peak SM clocks and leave clock coupling and active-idle power unaddressed.
 
 \paragraph{Prefill-Decode Disaggregation and Orchestration.}
 DistServe~\cite{zhong2024distserve} and Splitwise~\cite{patel2024splitwise} place prefill and decode on separate pools to eliminate phase interference, while Mooncake~\cite{qin2025mooncake} centers scheduling around a distributed KV cache pool.

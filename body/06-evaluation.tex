@@ -6,12 +6,6 @@ We evaluate \sysname{} on live $8\times$ NVIDIA L20 hardware and calibrated 2--1
 \subsection{Methodology, Models, and Calibration Accuracy}
 \label{sec:eval_setup}
 
-\paragraph{Hardware Testbed and Models.}
-Live hardware experiments run on an $8\times$ NVIDIA L20 server ($48\,\mathrm{GB}$ GDDR6 per GPU, $350\,\mathrm{W}$ TDP, PCIe Gen4 $\times 16$ switches, dual-socket host CPU with RAPL energy counters) running vLLM~0.10.1.1~(V1).
-Table~\ref{tab:eval_profiles} reports calibrated v3 profiles across four open-weight models spanning dense GQA, TP2 dense GQA, MLA sparse MoE, and FP8 sparse MoE: Llama-3.1-8B-Instruct (TP1), Qwen2.5-14B-Instruct (TP2, $1.75\times$ TTFT SLO scaling), DeepSeek-V2-Lite-Chat (TP1), and Qwen3-30B-A3B-FP8 (TP1).
-Holdout validation achieves under $5\%$ Mean Absolute Percentage Error (MAPE) on every end-to-end serving metric: \MapeTtftRange\% on TTFT, \MapeTpotRange\% on TPOT, \MapeEnergyRange\% on overall energy, \MapeMixEnergyRange\% on Mixed energy, and \MapePdEnergyRange\% on PD energy.
-On sub-$20\,\mathrm{ms}$ isolated KV micro-transfers, percentage MAPE is higher (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) because $20\,\mathrm{ms}$ NVML sampling quantizes short DMA bursts; these tiny absolute residuals (${<}0.3\,\mathrm{J}$) leave end-to-end PD energy error $\le \ProfLlamaPdEnergyMape\%$.
-
 \begin{table*}[t]
   \centering
   \caption{Hardware-calibrated v3 model profiles and holdout validation accuracy across nine L20 SM clock tiers ($600$--$2{,}520\,\mathrm{MHz}$). Idle power lists strict $2{,}520\,\mathrm{MHz}$ / $[210, f]$ ceiling-cap / L1-parked baselines.}
@@ -29,6 +23,13 @@ On sub-$20\,\mathrm{ms}$ isolated KV micro-transfers, percentage MAPE is higher 
     \bottomrule
   \end{tabular}
 \end{table*}
+
+\paragraph{Hardware Testbed and Models.}
+Live hardware experiments run on an $8\times$ NVIDIA L20 server ($48\,\mathrm{GB}$ GDDR6 per GPU, $350\,\mathrm{W}$ TDP, PCIe Gen4 $\times 16$ switches, dual-socket host CPU with RAPL energy counters) running vLLM~0.10.1.1~(V1).
+Table~\ref{tab:eval_profiles} reports calibrated v3 profiles across four open-weight models spanning dense GQA, TP2 dense GQA, MLA sparse MoE, and FP8 sparse MoE: Llama-3.1-8B-Instruct (TP1), Qwen2.5-14B-Instruct (TP2, $1.75\times$ TTFT SLO scaling), DeepSeek-V2-Lite-Chat (TP1), and Qwen3-30B-A3B-FP8 (TP1).
+Holdout validation achieves under $5\%$ Mean Absolute Percentage Error (MAPE) on every end-to-end serving metric: \MapeTtftRange\% on TTFT, \MapeTpotRange\% on TPOT, \MapeEnergyRange\% on overall energy, \MapeMixEnergyRange\% on Mixed energy, and \MapePdEnergyRange\% on PD energy.
+On sub-$20\,\mathrm{ms}$ isolated KV micro-transfers, $20\,\mathrm{ms}$ NVML quantization yields higher percentage MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy), yet tiny absolute residuals (${<}0.3\,\mathrm{J}$) keep end-to-end PD energy error $\le \ProfLlamaPdEnergyMape\%$.
+In DES, final-chunk PD prefill completion snapping removes artificial sub-step KV handoff lag, and host CPU+DRAM power matches live $8\times$L20 RAPL via $330.5\,\mathrm{W}\cdot\text{node\_share} + 0.0231\,P_{\mathrm{gpu}}$ ($\DesRaplCalMape\%$ MAPE across $\DesRaplCalRows$ clean live runs).
 
 \paragraph{Workloads, Baselines, and Iso-SLO Discipline.}
 We evaluate seven trace distributions: interactive chat (ShareGPT), short-output code completion (AzureCode), long-context summarization (LongBench~\cite{bai2024longbench}), chain-of-thought reasoning (ReasonCoT), warm-prefix agentic RAG+CoT (Agentic), high-APC tool-agent bursts (Mooncake~\cite{qin2025mooncake}), and a Multi-Tenant Mix pairing tight-SLO chat with RAG and CoT tenants.
@@ -54,7 +55,7 @@ It cuts GPU $\mathrm{J/gT}$ by $\GateRiftGpuGeo\%$ GeoMean across all three poin
 
 \paragraph{Live Stage-1 Aligned Rate-Scale Sweep (GPU and Whole-Server RAPL).}
 To measure clean whole-server energy (GPU NVML + host CPU/DRAM RAPL with zero background load; host draw $\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$), we execute an aligned rate-scale sweep spanning low load past vLLM's saturation knee.
-Figure~\ref{fig:eval_live_main} summarizes the $\LiveStageOneCurves/15$ completed curves ($\LiveStageOneRows$ live runs across $\LiveStageOneCells$ rate cells on Llama-3.1-8B-Instruct and DeepSeek-V2-Lite-Chat; the remaining $\LiveStageOneRemainingCurves$ Stage-1 curves---Llama-8B Multi-Tenant Mix, DeepSeek-V2-Lite ReasonCoT/Multi-Tenant Mix, and all five Qwen3-30B-A3B-FP8 workloads---remain active on the testbed).
+Figure~\ref{fig:eval_live_main} summarizes the $\LiveStageOneCurves/15$ completed paired curves ($\LiveStageOneRows$ paired runs across $\LiveStageOneCells$ rate cells on Llama-3.1-8B-Instruct and DeepSeek-V2-Lite-Chat); across the testbed, all five non-\sysname{} baselines are already locked on $\LiveStageOneBaselineCurves/15$ curves ($\LiveStageOneTotalRows$ live runs, plus Stage-5 diurnal and Stage-7 Mooncake), awaiting unified \sysname{} runs on the remaining $\LiveStageOneRemainingCurves$ curves.
 Across these $\LiveStageOneCells$ cells, \sysname{} matches vLLM's exact $\LiveRiftPass$ ($\LiveRiftPassPct\%$) SLO pass coverage (both fail only on the deliberate overload point above each knee) while cutting GPU energy by $\LiveRiftGpuSav\%$ and whole-server energy by $\LiveRiftWsSav\%$ GeoMean.
 
 Every baseline trades away either energy efficiency or SLO coverage.

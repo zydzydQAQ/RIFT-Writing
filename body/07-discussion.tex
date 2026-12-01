@@ -8,7 +8,7 @@ Across $\NegTwPairedRuns$ paired 8-GPU runs (and 2/4/8-GPU sweeps), it produced 
 
 \emph{Tier-2 \texttt{CuMem} TP Scaling} (disabled via \texttt{ALLOW\_TP\_SCALING=0}) completed standalone live $\mathrm{TP1}\leftrightarrow\mathrm{TP2}$ resharding in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$ across $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ of pinned H2D weights).
 Across diurnal traces, it changed $\mathrm{J/gT}$ by $+\NegLTwoEtoEAllMin$--$\NegLTwoEtoEWorseMax\%$ (degrading $+\NegLTwoEtoEWorseMin$--$\NegLTwoEtoEWorseMax\%$ across $\NegLTwoTrigCount$ triggered runs) while pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM, losing to fixed TP with L1 parking.
-\emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2{,}048$ pinned) hurt tail latency whenever shrinking $c_M$ inflated kernel-launch overhead and stalled long prompts after SeDG had already offloaded cold heavy prefills.
+\emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2{,}048$ pinned, with pure Prefill capped at $4{,}096$ tokens and the redundant \texttt{rift\_no\_chunk\_cocontrol} variant removed from ablation scripts) hurt tail latency whenever shrinking $c_M$ inflated kernel-launch overhead and stalled long prompts after SeDG had already offloaded cold heavy prefills.
 
 \paragraph{Plant Mismatch and Experimental Scope.}
 Under injected $+25\%$ hardware latency mismatch, \sysname{}'s 4-multiplier calibrator preserves $\NegMismatchShareSlo\%$ SLO ($\NegMismatchShareSav\%$ energy saving) on ShareGPT.
