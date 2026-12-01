@@ -128,8 +128,8 @@ def build_fig1():
 
     arrow(ax, (1.995, y0 + 0.22), (2.105, y0 + 0.22), color=C_RED, lw=0.9, ms=5.0)
     rbox(ax, 2.115, y0 + 0.04, 1.14, 0.36, fc=F_RED, ec=C_RED, lw=0.8, r=0.03, z=2)
-    ax.text(2.685, y0 + 0.29, "Clock-Coupling Tax", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(2.685, y0 + 0.135, "D over-clocked at $f_M$\nor P stalls TPOT", ha="center", va="center",
+    ax.text(2.685, y0 + 0.295, "Co-Location & Clock Tax", ha="center", va="center", fontsize=6.1, fontweight="bold", color=T_RED, zorder=4)
+    ax.text(2.685, y0 + 0.135, "Fused P/D interference\n+ shared clock $f_M$", ha="center", va="center",
             fontsize=5.95, color=C_INK, linespacing=1.18, zorder=4)
     ax.text(W / 2, 1.445, "(a) Co-Located Mixed + DVFS (vLLM, DynamoLLM)", ha="center", va="center",
             fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)
@@ -276,76 +276,77 @@ def build_fig2():
 
 
 # ===========================================================================
-# Figure 5: End-to-End RIFT Architecture (Double-Column: 7.000 x 2.38 in)
+# Figure 5: End-to-End RIFT Architecture (Double-Column: 7.000 x 2.22 in)
 # ===========================================================================
 def build_fig5():
-    W, H = 7.000, 2.38
+    W, H = 7.000, 2.22
+    dy = -0.16
     fig, ax = make_canvas(W, H)
 
     # Top Data Path: RIFT Proxy -> vLLM V1 Runtime
-    ax.plot([1.24, 1.35, 1.35, 6.26], [1.45, 1.45, 2.28, 2.28], color=C_BLUE, lw=0.95, ls="--", zorder=4)
-    arrow(ax, (6.26, 2.28), (6.26, 2.15), color=C_BLUE, lw=0.95, ms=5.0, ls="--")
-    rbox(ax, 2.12, 2.21, 2.95, 0.14, fc="#FFFFFF", ec=C_BLUE, lw=0.65, r=0.025, z=5)
-    ax.text(3.595, 2.28, "Data Path: /v1/completions · M / P_ONLY / PD Streaming",
-            ha="center", va="center", fontsize=6.2, fontweight="bold", color=T_BLUE, zorder=6)
+    ax.plot([1.24, 1.35, 1.35, 6.26], [1.45 + dy, 1.45 + dy, 2.28 + dy, 2.28 + dy], color=C_BLUE, lw=0.95, ls="--", zorder=4)
+    arrow(ax, (6.26, 2.28 + dy), (6.26, 2.15 + dy), color=C_BLUE, lw=0.95, ms=5.0, ls="--")
+    rbox(ax, 2.12, 2.21 + dy, 2.95, 0.14, fc="#FFFFFF", ec=C_BLUE, lw=0.65, r=0.025, z=5)
+    ax.text(3.595, 2.28 + dy, "Data Path: /v1/completions · M / P_ONLY / PD Streaming",
+            ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_BLUE, zorder=6)
 
     # Col 1: Clients + RIFT Proxy
-    rbox(ax, 0.06, 1.67, 1.18, 0.36, fc=F_GRAY, ec=C_GRAY, lw=0.8, r=0.03, z=2)
-    ax.text(0.65, 1.915, "Clients", ha="center", va="center", fontsize=7.1, fontweight="bold", color=T_GRAY, zorder=4)
-    ax.text(0.65, 1.76, "/v1/completions", ha="center", va="center", fontsize=6.2, color=C_INK, zorder=4)
-    arrow(ax, (0.65, 1.665), (0.65, 1.525), color=C_INK, lw=0.85, ms=4.8)
+    rbox(ax, 0.06, 1.67 + dy, 1.18, 0.36, fc=F_GRAY, ec=C_GRAY, lw=0.8, r=0.03, z=2)
+    ax.text(0.65, 1.915 + dy, "Clients", ha="center", va="center", fontsize=7.1, fontweight="bold", color=T_GRAY, zorder=4)
+    ax.text(0.65, 1.76 + dy, "/v1/completions", ha="center", va="center", fontsize=6.2, color=C_INK, zorder=4)
+    arrow(ax, (0.65, 1.665 + dy), (0.65, 1.525 + dy), color=C_INK, lw=0.85, ms=4.8)
 
-    rbox(ax, 0.06, 0.22, 1.18, 1.30, fc="#EBF5FB", ec=C_BLUE, lw=0.9, r=0.035, z=2)
-    rbox(ax, 0.06, 1.21, 1.18, 0.31, fc=C_BLUE, ec=C_BLUE, lw=0.9, r=0.03, z=3)
-    ax.text(0.65, 1.42, "RiftServe Proxy", ha="center", va="center", fontsize=6.7, fontweight="bold", color="#FFFFFF", zorder=4)
-    ax.text(0.65, 1.285, "PdStreamSession", ha="center", va="center", fontsize=6.1, fontweight="bold", color="#D4E6F1", zorder=4)
+    rbox(ax, 0.06, 0.22 + dy, 1.18, 1.30, fc="#EBF5FB", ec=C_BLUE, lw=0.9, r=0.035, z=2)
+    rbox(ax, 0.06, 1.21 + dy, 1.18, 0.31, fc=C_BLUE, ec=C_BLUE, lw=0.9, r=0.03, z=3)
+    ax.text(0.65, 1.42 + dy, "RiftServe Proxy", ha="center", va="center", fontsize=6.7, fontweight="bold", color="#FFFFFF", zorder=4)
+    ax.text(0.65, 1.285 + dy, "PdStreamSession", ha="center", va="center", fontsize=6.1, fontweight="bold", color="#D4E6F1", zorder=4)
 
     for py_i, txt in [(0.925, "16-tok Prefix\nHashing"), (0.595, "M / P_ONLY / PD\nSSE Overlap"), (0.275, "TTFT / TPOT\nTelemetry")]:
-        rbox(ax, 0.12, py_i, 1.06, 0.25, fc="#FFFFFF", ec=C_BLUE, lw=0.6, r=0.02, z=3)
-        ax.text(0.65, py_i + 0.125, txt, ha="center", va="center", fontsize=6.0, color=C_INK, linespacing=1.12, zorder=4)
+        rbox(ax, 0.12, py_i + dy, 1.06, 0.25, fc="#FFFFFF", ec=C_BLUE, lw=0.6, r=0.02, z=3)
+        ax.text(0.65, py_i + dy + 0.125, txt, ha="center", va="center", fontsize=6.1, color=C_INK, linespacing=1.12, zorder=4)
 
     # Seam S1
-    arrow(ax, (1.25, 1.30), (1.45, 1.30), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
-    arrow(ax, (1.25, 0.99), (1.45, 0.99), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
-    rbox(ax, 1.265, 1.07, 0.17, 0.15, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.025, z=6)
-    ax.text(1.35, 1.145, "S1", ha="center", va="center", fontsize=6.0, fontweight="bold", color=T_TEAL, zorder=7)
+    arrow(ax, (1.25, 1.30 + dy), (1.45, 1.30 + dy), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
+    arrow(ax, (1.25, 0.99 + dy), (1.45, 0.99 + dy), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
+    rbox(ax, 1.265, 1.07 + dy, 0.17, 0.15, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.025, z=6)
+    ax.text(1.35, 1.145 + dy, "S1", ha="center", va="center", fontsize=6.1, fontweight="bold", color=T_TEAL, zorder=7)
 
     # Col 2: Control Plane + Single-Source C++17 Core
     cx, cw = 1.46, 2.96
-    rbox(ax, cx, 0.92, cw, 1.22, fc="#F4FBF9", ec=C_TEAL, lw=0.95, r=0.035, z=2)
-    rbox(ax, cx, 1.93, cw, 0.21, fc=C_TEAL, ec=C_TEAL, lw=0.9, r=0.03, z=3)
-    ax.text(cx + cw / 2, 2.035, "Control Plane (RiftPolicy)", ha="center", va="center", fontsize=7.1, fontweight="bold", color="#FFFFFF", zorder=4)
+    rbox(ax, cx, 0.92 + dy, cw, 1.22, fc="#F4FBF9", ec=C_TEAL, lw=0.95, r=0.035, z=2)
+    rbox(ax, cx, 1.93 + dy, cw, 0.21, fc=C_TEAL, ec=C_TEAL, lw=0.9, r=0.03, z=3)
+    ax.text(cx + cw / 2, 2.035 + dy, "Control Plane (RiftPolicy)", ha="center", va="center", fontsize=7.1, fontweight="bold", color="#FFFFFF", zorder=4)
 
     mw, mh = 1.38, 0.435
-    rbox(ax, cx + 0.07, 1.445, mw, mh, fc="#FFFFFF", ec=C_TEAL, lw=0.75, r=0.025, z=3)
-    ax.text(cx + 0.07 + mw / 2, 1.80, "Slow Loop (6\u201310 s)", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(cx + 0.07 + mw / 2, 1.60, "PoolPlanner (Exact DP)\n+ C++ PlanSupervisor (3 Gates)", ha="center", va="center",
-            fontsize=5.85, color=C_INK, linespacing=1.22, zorder=4)
+    rbox(ax, cx + 0.07, 1.445 + dy, mw, mh, fc="#FFFFFF", ec=C_TEAL, lw=0.75, r=0.025, z=3)
+    ax.text(cx + 0.07 + mw / 2, 1.80 + dy, "Slow Loop (6\u201310 s)", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_TEAL, zorder=4)
+    ax.text(cx + 0.07 + mw / 2, 1.60 + dy, "PoolPlanner (Exact DP)\n+ C++ PlanSupervisor (3 Gates)", ha="center", va="center",
+            fontsize=6.0, color=C_INK, linespacing=1.20, zorder=4)
 
-    rbox(ax, cx + 1.51, 1.445, mw, mh, fc="#FFFFFF", ec=C_AMBER, lw=0.75, r=0.025, z=3)
-    ax.text(cx + 1.51 + mw / 2, 1.80, "Fast Loop (1 Hz)", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_AMBER, zorder=4)
-    ax.text(cx + 1.51 + mw / 2, 1.60, "BudgetAwareShield (4-Latch)\nPer-Instance Slack DVFS", ha="center", va="center",
-            fontsize=5.85, color=C_INK, linespacing=1.22, zorder=4)
+    rbox(ax, cx + 1.51, 1.445 + dy, mw, mh, fc="#FFFFFF", ec=C_AMBER, lw=0.75, r=0.025, z=3)
+    ax.text(cx + 1.51 + mw / 2, 1.80 + dy, "Fast Loop (1 Hz)", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_AMBER, zorder=4)
+    ax.text(cx + 1.51 + mw / 2, 1.60 + dy, "BudgetAwareShield (4-Latch)\nPer-Instance Slack DVFS", ha="center", va="center",
+            fontsize=6.0, color=C_INK, linespacing=1.20, zorder=4)
 
-    rbox(ax, cx + 0.07, 0.965, mw, mh, fc="#FFFFFF", ec=C_BLUE, lw=0.75, r=0.025, z=3)
-    ax.text(cx + 0.07 + mw / 2, 1.32, "Microsecond Routing", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_BLUE, zorder=4)
-    ax.text(cx + 0.07 + mw / 2, 1.12, "OnlineScheduler · 2D/APC Gate\nPrefixBlockCache · Anti-Herding", ha="center", va="center",
-            fontsize=5.85, color=C_INK, linespacing=1.22, zorder=4)
+    rbox(ax, cx + 0.07, 0.965 + dy, mw, mh, fc="#FFFFFF", ec=C_BLUE, lw=0.75, r=0.025, z=3)
+    ax.text(cx + 0.07 + mw / 2, 1.32 + dy, "Microsecond Routing", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_BLUE, zorder=4)
+    ax.text(cx + 0.07 + mw / 2, 1.12 + dy, "OnlineScheduler · 2D/APC Gate\nPrefixBlockCache · Anti-Herding", ha="center", va="center",
+            fontsize=5.9, color=C_INK, linespacing=1.20, zorder=4)
 
-    rbox(ax, cx + 1.51, 0.965, mw, mh, fc="#FFFFFF", ec=C_GRAY, lw=0.75, r=0.025, z=3)
-    ax.text(cx + 1.51 + mw / 2, 1.32, "Online Adaptation", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_GRAY, zorder=4)
-    ax.text(cx + 1.51 + mw / 2, 1.12, "4-Mult Residual Calibrator\nStratified KM Survival Est.", ha="center", va="center",
-            fontsize=5.85, color=C_INK, linespacing=1.22, zorder=4)
+    rbox(ax, cx + 1.51, 0.965 + dy, mw, mh, fc="#FFFFFF", ec=C_GRAY, lw=0.75, r=0.025, z=3)
+    ax.text(cx + 1.51 + mw / 2, 1.32 + dy, "Online Adaptation", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_GRAY, zorder=4)
+    ax.text(cx + 1.51 + mw / 2, 1.12 + dy, "4-Mult Residual Calibrator\nStratified KM Survival Est.", ha="center", va="center",
+            fontsize=6.0, color=C_INK, linespacing=1.20, zorder=4)
 
     # Seam S2
     for ax_x in [cx + 0.55, cx + 2.41]:
-        arrow(ax, (ax_x, 0.915), (ax_x, 0.76), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
-    rbox(ax, cx + 0.80, 0.77, 1.36, 0.135, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.025, z=6)
-    ax.text(cx + 1.48, 0.838, "S2: pybind11 Single-Source ABI", ha="center", va="center", fontsize=5.9, fontweight="bold", color=T_TEAL, zorder=7)
+        arrow(ax, (ax_x, 0.915 + dy), (ax_x, 0.76 + dy), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
+    rbox(ax, cx + 0.80, 0.77 + dy, 1.36, 0.135, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.025, z=6)
+    ax.text(cx + 1.48, 0.838 + dy, "S2: pybind11 Single-Source ABI", ha="center", va="center", fontsize=6.0, fontweight="bold", color=T_TEAL, zorder=7)
 
     # C++17 Core (6 modules including PlanSupervisor!)
-    rbox(ax, cx, 0.22, cw, 0.535, fc=F_TEAL, ec=C_TEAL, lw=0.95, r=0.035, z=2)
-    ax.text(cx + cw / 2, 0.665, "Single-Source C++17 Core (rift._core)", ha="center", va="center", fontsize=7.0, fontweight="bold", color=T_TEAL, zorder=4)
+    rbox(ax, cx, 0.22 + dy, cw, 0.535, fc=F_TEAL, ec=C_TEAL, lw=0.95, r=0.035, z=2)
+    ax.text(cx + cw / 2, 0.665 + dy, "Single-Source C++17 Core (rift._core)", ha="center", va="center", fontsize=7.0, fontweight="bold", color=T_TEAL, zorder=4)
 
     core_specs = [
         ("PerfEnergy\nModel",  0.46),
@@ -359,115 +360,118 @@ def build_fig5():
     total_w = sum(w for _, w in core_specs) + gap * (len(core_specs) - 1)
     bx = cx + (cw - total_w) / 2
     for label, pw in core_specs:
-        rbox(ax, bx, 0.265, pw, 0.305, fc="#FFFFFF", ec=C_TEAL, lw=0.7, r=0.02, z=3)
-        ax.text(bx + pw / 2, 0.418, label, ha="center", va="center", fontsize=5.45, fontweight="bold", color=C_INK, linespacing=1.15, zorder=4)
+        rbox(ax, bx, 0.265 + dy, pw, 0.305, fc="#FFFFFF", ec=C_TEAL, lw=0.7, r=0.02, z=3)
+        ax.text(bx + pw / 2, 0.418 + dy, label, ha="center", va="center", fontsize=5.6, fontweight="bold", color=C_INK, linespacing=1.15, zorder=4)
         bx += pw + gap
 
     # Seam S3
-    arrow(ax, (4.43, 1.52), (4.61, 1.52), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
-    arrow(ax, (4.43, 0.51), (4.61, 0.51), color=C_GRAY, lw=0.9, style="<|-|>", ms=4.6)
-    rbox(ax, 4.435, 0.95, 0.17, 0.15, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.025, z=6)
-    ax.text(4.52, 1.025, "S3", ha="center", va="center", fontsize=6.0, fontweight="bold", color=T_TEAL, zorder=7)
+    arrow(ax, (4.43, 1.52 + dy), (4.61, 1.52 + dy), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.6)
+    arrow(ax, (4.43, 0.51 + dy), (4.61, 0.51 + dy), color=C_GRAY, lw=0.9, style="<|-|>", ms=4.6)
+    rbox(ax, 4.435, 0.95 + dy, 0.17, 0.15, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.025, z=6)
+    ax.text(4.52, 1.025 + dy, "S3", ha="center", va="center", fontsize=6.1, fontweight="bold", color=T_TEAL, zorder=7)
 
     # Col 3: Actuator Seam
     ax_c, aw_c = 4.62, 0.83
-    rbox(ax, ax_c, 0.22, aw_c, 1.92, fc=F_PANEL, ec=C_GRAY, lw=0.85, r=0.035, z=2)
-    rbox(ax, ax_c, 1.93, aw_c, 0.21, fc=C_GRAY, ec=C_GRAY, lw=0.85, r=0.03, z=3)
-    ax.text(ax_c + aw_c / 2, 2.035, "Actuator Seam", ha="center", va="center", fontsize=6.8, fontweight="bold", color="#FFFFFF", zorder=4)
+    rbox(ax, ax_c, 0.22 + dy, aw_c, 1.92, fc=F_PANEL, ec=C_GRAY, lw=0.85, r=0.035, z=2)
+    rbox(ax, ax_c, 1.93 + dy, aw_c, 0.21, fc=C_GRAY, ec=C_GRAY, lw=0.85, r=0.03, z=3)
+    ax.text(ax_c + aw_c / 2, 2.035 + dy, "Actuator Seam", ha="center", va="center", fontsize=6.8, fontweight="bold", color="#FFFFFF", zorder=4)
 
-    rbox(ax, ax_c + 0.055, 1.02, aw_c - 0.11, 0.84, fc=F_BLUE, ec=C_BLUE, lw=0.85, r=0.025, z=3)
-    ax.text(ax_c + aw_c / 2, 1.72, "LiveVllm\nAdapter", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_BLUE, linespacing=1.12, zorder=4)
-    ax.text(ax_c + aw_c / 2, 1.30, "NVML [210,f]\nL1 Park/Wake\nBoot NCCL\nSoft Drain", ha="center", va="center",
-            fontsize=5.8, color=C_INK, linespacing=1.24, zorder=4)
+    rbox(ax, ax_c + 0.055, 1.02 + dy, aw_c - 0.11, 0.84, fc=F_BLUE, ec=C_BLUE, lw=0.85, r=0.025, z=3)
+    ax.text(ax_c + aw_c / 2, 1.72 + dy, "LiveVllm\nAdapter", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_BLUE, linespacing=1.12, zorder=4)
+    ax.text(ax_c + aw_c / 2, 1.30 + dy, "NVML [210,f]\nL1 Park/Wake\nBoot NCCL\nSoft Drain", ha="center", va="center",
+            fontsize=5.95, color=C_INK, linespacing=1.24, zorder=4)
 
-    rbox(ax, ax_c + 0.055, 0.28, aw_c - 0.11, 0.66, fc=F_GRAY, ec=C_GRAY, lw=0.8, ls="--", r=0.025, z=3)
-    ax.text(ax_c + aw_c / 2, 0.75, "DesQueue\nAdapter", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_GRAY, linespacing=1.12, zorder=4)
-    ax.text(ax_c + aw_c / 2, 0.45, "Parity DES\nDigital Twin\n(1:1 Core)", ha="center", va="center",
-            fontsize=5.8, color=T_GRAY, linespacing=1.22, zorder=4)
+    rbox(ax, ax_c + 0.055, 0.28 + dy, aw_c - 0.11, 0.66, fc=F_GRAY, ec=C_GRAY, lw=0.8, ls="--", r=0.025, z=3)
+    ax.text(ax_c + aw_c / 2, 0.75 + dy, "DesQueue\nAdapter", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_GRAY, linespacing=1.12, zorder=4)
+    ax.text(ax_c + aw_c / 2, 0.45 + dy, "Parity DES\nDigital Twin\n(1:1 Core)", ha="center", va="center",
+            fontsize=5.95, color=T_GRAY, linespacing=1.22, zorder=4)
 
-    arrow(ax, (5.46, 1.79), (5.58, 1.79), color=C_BLUE, lw=0.9, ms=4.8)
-    arrow(ax, (5.46, 1.19), (5.58, 1.19), color=C_BLUE, lw=0.9, ms=4.8)
+    arrow(ax, (5.46, 1.79 + dy), (5.58, 1.79 + dy), color=C_BLUE, lw=0.9, ms=4.8)
+    arrow(ax, (5.46, 1.19 + dy), (5.58, 1.19 + dy), color=C_BLUE, lw=0.9, ms=4.8)
 
     # Col 4: vLLM V1 + 4 Physical GPU States
     gx, gw = 5.59, 1.35
-    rbox(ax, gx, 0.22, gw, 1.92, fc=F_PANEL, ec=C_BLUE, lw=0.9, r=0.035, z=2)
-    rbox(ax, gx + 0.05, 1.65, gw - 0.10, 0.44, fc="#EBF5FB", ec=C_BLUE, lw=0.8, r=0.025, z=3)
-    ax.text(gx + gw / 2, 1.99, "vLLM V1 Runtime", ha="center", va="center", fontsize=6.8, fontweight="bold", color=T_BLUE, zorder=4)
-    ax.text(gx + gw / 2, 1.79, "RiftV1Scheduler / Worker\nAsync P2pNccl + APC Skip", ha="center", va="center",
-            fontsize=5.65, color=C_INK, linespacing=1.2, zorder=4)
+    rbox(ax, gx, 0.22 + dy, gw, 1.92, fc=F_PANEL, ec=C_BLUE, lw=0.9, r=0.035, z=2)
+    rbox(ax, gx + 0.05, 1.65 + dy, gw - 0.10, 0.44, fc="#EBF5FB", ec=C_BLUE, lw=0.8, r=0.025, z=3)
+    ax.text(gx + gw / 2, 1.99 + dy, "vLLM V1 Runtime", ha="center", va="center", fontsize=6.8, fontweight="bold", color=T_BLUE, zorder=4)
+    ax.text(gx + gw / 2, 1.79 + dy, "RiftV1Scheduler / Worker\nAsync P2pNccl + APC Skip", ha="center", va="center",
+            fontsize=5.8, color=C_INK, linespacing=1.2, zorder=4)
 
     cards = [
-        (1.32, 0.27, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",          ""),
-        (0.93, 0.27, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",          ""),
-        (0.59, 0.27, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · $c_M$=2,048, $f_M$",   ""),
-        (0.26, 0.27, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (31\u201340 W)",         "VRAM-resident (~150 ms)"),
+        (1.32, 0.27, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",    ""),
+        (0.93, 0.27, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",    ""),
+        (0.59, 0.27, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · Slack $f_M$",    "Chunk $c_M$ = 2,048"),
+        (0.26, 0.27, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (31\u201340 W)", "VRAM-resident (~150 ms)"),
     ]
     for cy, ch, fc, ec, tc, ls, l1, l2 in cards:
-        rbox(ax, gx + 0.06, cy, gw - 0.12, ch, fc=fc, ec=ec, lw=0.8, ls=ls, r=0.025, z=3)
+        rbox(ax, gx + 0.06, cy + dy, gw - 0.12, ch, fc=fc, ec=ec, lw=0.8, ls=ls, r=0.025, z=3)
         if l2:
-            ax.text(gx + gw / 2, cy + ch * 0.67, l1, ha="center", va="center", fontsize=6.0, fontweight="bold", color=tc, zorder=4)
-            ax.text(gx + gw / 2, cy + ch * 0.27, l2, ha="center", va="center", fontsize=5.55, color=C_INK, zorder=4)
+            ax.text(gx + gw / 2, cy + dy + ch * 0.67, l1, ha="center", va="center", fontsize=6.1, fontweight="bold", color=tc, zorder=4)
+            ax.text(gx + gw / 2, cy + dy + ch * 0.27, l2, ha="center", va="center", fontsize=5.65, color=C_INK, zorder=4)
         else:
-            ax.text(gx + gw / 2, cy + ch / 2, l1, ha="center", va="center", fontsize=6.0, fontweight="bold", color=tc, zorder=4)
+            ax.text(gx + gw / 2, cy + dy + ch / 2, l1, ha="center", va="center", fontsize=6.1, fontweight="bold", color=tc, zorder=4)
 
-    arrow(ax, (gx + gw / 2 - 0.18, 1.315), (gx + gw / 2 - 0.18, 1.205), color=C_RED, lw=0.95, ms=4.5)
-    ax.text(gx + gw / 2 - 0.11, 1.26, "Async P2P KV", ha="left", va="center", fontsize=5.5, fontweight="bold", color=T_RED, zorder=5)
-
-    ax.text(W / 2, 0.085,
-            "Three Narrow Seams:   [S1] Proxy \u2194 Policy Route/Telemetry    \u00b7    [S2] pybind11 Single-Source Core ABI    \u00b7    [S3] Live / DES Actuator Seam",
-            ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_GRAY, zorder=5)
+    arrow(ax, (gx + gw / 2 - 0.20, 1.315 + dy), (gx + gw / 2 - 0.20, 1.205 + dy), color=C_RED, lw=0.95, ms=4.5)
+    ax.text(gx + gw / 2 - 0.13, 1.26 + dy, "Async P2P KV", ha="left", va="center", fontsize=5.75, fontweight="bold", color=T_RED, zorder=5)
 
     save_pdf(fig, "figure/04-design/fig5_rift_architecture.pdf")
 
 
 # ===========================================================================
-# Figure 6: PlanSupervisor State Machine & 1 Hz Shield Cascade (3.335 x 2.22 in)
+# Figure 6: PlanSupervisor State Machine & 1 Hz Shield Cascade (3.335 x 2.28 in)
 # ===========================================================================
 def build_fig6():
-    W, H = 3.335, 2.22
+    W, H = 3.335, 2.28
     fig, ax = make_canvas(W, H)
 
     # Panel (a): C++ PlanSupervisor 3-Gate Paradigm Guard (top half, zero label overlap!)
-    ay0, ah0 = 1.24, 0.94
+    ay0, ah0 = 1.28, 0.96
     rbox(ax, 0.04, ay0, W - 0.08, ah0, fc=F_PANEL, ec=C_BORDER, lw=0.65, r=0.035, z=1)
 
     rbox(ax, 0.10, ay0 + 0.21, 0.88, 0.32, fc=F_AMBER, ec=C_AMBER, lw=0.85, r=0.03, z=3)
-    ax.text(0.54, ay0 + 0.425, "Pure-Mixed", ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_AMBER, zorder=4)
-    ax.text(0.54, ay0 + 0.285, "$n_M = S - n_{L1}$", ha="center", va="center", fontsize=5.7, color=C_INK, zorder=4)
+    ax.text(0.54, ay0 + 0.425, "Pure-Mixed", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_AMBER, zorder=4)
+    ax.text(0.54, ay0 + 0.285, "$n_M = S - n_{L1}$", ha="center", va="center", fontsize=5.8, color=C_INK, zorder=4)
 
-    rbox(ax, 1.18, ay0 + 0.59, 0.98, 0.30, fc=F_TEAL, ec=C_TEAL, lw=0.85, r=0.03, z=3)
-    ax.text(1.67, ay0 + 0.795, "3-Pool Hybrid", ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(1.67, ay0 + 0.665, "P + D + M (SeDG)", ha="center", va="center", fontsize=5.7, color=C_INK, zorder=4)
+    rbox(ax, 1.18, ay0 + 0.61, 0.98, 0.30, fc=F_TEAL, ec=C_TEAL, lw=0.85, r=0.03, z=3)
+    ax.text(1.67, ay0 + 0.815, "3-Pool Hybrid", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_TEAL, zorder=4)
+    ax.text(1.67, ay0 + 0.685, "P + D + M (SeDG)", ha="center", va="center", fontsize=5.8, color=C_INK, zorder=4)
 
     rbox(ax, 2.34, ay0 + 0.21, 0.88, 0.32, fc=F_BLUE, ec=C_BLUE, lw=0.85, r=0.03, z=3)
-    ax.text(2.78, ay0 + 0.425, "Pure-PD", ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_BLUE, zorder=4)
-    ax.text(2.78, ay0 + 0.285, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=5.6, color=C_INK, zorder=4)
+    ax.text(2.78, ay0 + 0.425, "Pure-PD", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_BLUE, zorder=4)
+    ax.text(2.78, ay0 + 0.285, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=5.7, color=C_INK, zorder=4)
 
-    arrow(ax, (0.58, ay0 + 0.535), (1.17, ay0 + 0.73), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.12)
-    ax.text(0.60, ay0 + 0.76, "Gate 3: 3% hyst.\n15 s cd \u00b7 2/3-streak", ha="center", va="center",
-            fontsize=5.45, fontweight="bold", color=T_TEAL, linespacing=1.15, zorder=5)
+    # Pure-Mixed <-> 3-Pool Hybrid (Gate 3 outer teal + Gate 2 escape inner red)
+    arrow(ax, (0.50, ay0 + 0.535), (1.17, ay0 + 0.77), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.16)
+    arrow(ax, (1.17, ay0 + 0.655), (0.76, ay0 + 0.535), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=-0.08)
+    ax.text(0.54, ay0 + 0.84, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
+            fontsize=5.65, fontweight="bold", color=T_TEAL, linespacing=1.10, zorder=5)
+    ax.text(1.06, ay0 + 0.565, "G2", ha="center", va="center",
+            fontsize=5.65, fontweight="bold", color=T_RED,
+            bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.88), zorder=6)
 
-    arrow(ax, (2.74, ay0 + 0.535), (2.17, ay0 + 0.73), color=C_RED, lw=0.95, style="-|>", ms=4.8, rad=0.12)
-    ax.text(2.74, ay0 + 0.76, "Gate 1: Fabric\n$\\rho_{\\mathrm{fab}} \\geq 0.88$", ha="center", va="center",
-            fontsize=5.45, fontweight="bold", color=T_RED, linespacing=1.15, zorder=5)
+    # Pure-PD <-> 3-Pool Hybrid (Gate 3 symmetric teal + Gate 1 fabric red)
+    arrow(ax, (2.82, ay0 + 0.535), (2.17, ay0 + 0.77), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=0.16)
+    arrow(ax, (2.56, ay0 + 0.535), (2.17, ay0 + 0.655), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.08)
+    ax.text(2.76, ay0 + 0.84, "Gate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)\n& Gate 3 (PD$\\leftrightarrow$H)", ha="center", va="center",
+            fontsize=5.6, fontweight="bold", color=T_RED, linespacing=1.10, zorder=5)
 
     arrow(ax, (2.33, ay0 + 0.41), (0.99, ay0 + 0.41), color=C_RED, lw=1.0, ms=4.8)
     ax.text(1.66, ay0 + 0.49, "Gate 2 Escape: KV / batch / ITL", ha="center", va="center",
-            fontsize=5.45, fontweight="bold", color=T_RED, zorder=5)
+            fontsize=5.7, fontweight="bold", color=T_RED, zorder=5)
 
     arrow(ax, (0.99, ay0 + 0.27), (2.33, ay0 + 0.27), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
-    ax.text(W / 2, ay0 + 0.095, "Non-trapping veto (\u226555/70% $B_{\\max}$ or \u226570% KV; 25\u201335 s)", ha="center", va="center",
-            fontsize=5.35, fontweight="bold", color=T_GRAY, zorder=5)
+    ax.text(W / 2, ay0 + 0.095, "Non-trapping veto (\u226555/70% $B_{\\max}$ or \u226570/72% KV; 25\u201335 s)", ha="center", va="center",
+            fontsize=5.6, fontweight="bold", color=T_GRAY, zorder=5)
 
-    ax.text(W / 2, 1.135, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",
+    ax.text(W / 2, 1.17, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)
 
     # Panel (b): Dual-Timescale Margin Separation & 1 Hz BudgetAwareShield Cascade
-    by0, bh0 = 0.17, 0.87
+    by0, bh0 = 0.17, 0.89
     rbox(ax, 0.04, by0, W - 0.08, bh0, fc=F_PANEL, ec=C_BORDER, lw=0.65, r=0.035, z=1)
 
     px0, px1 = 0.62, 3.22
-    py0, py1 = by0 + 0.11, by0 + 0.745
+    py0, py1 = by0 + 0.11, by0 + 0.76
 
     def map_y(val):
         return py0 + (val - 0.62) / (1.04 - 0.62) * (py1 - py0)
@@ -488,9 +492,9 @@ def build_fig6():
     ax.plot([px0, px1], [y_theta, y_theta], color=C_RED,  lw=0.8,  ls="--", zorder=3)
     ax.plot([px0, px1], [y_sigma, y_sigma], color=C_TEAL, lw=0.8,  ls="--", zorder=3)
 
-    ax.text(px0 - 0.04, y_slo,   "SLO 1.0",                 ha="right", va="center", fontsize=5.8, fontweight="bold", color=C_INK,  zorder=4)
-    ax.text(px0 - 0.04, y_theta, "$\\mathbf{\\theta}$=0.90", ha="right", va="center", fontsize=5.8, fontweight="bold", color=T_RED,  zorder=4)
-    ax.text(px0 - 0.04, y_sigma, "$\\mathbf{\\sigma}$=0.80", ha="right", va="center", fontsize=5.8, fontweight="bold", color=T_TEAL, zorder=4)
+    ax.text(px0 - 0.04, y_slo,   "SLO 1.0",                 ha="right", va="center", fontsize=6.0, fontweight="bold", color=C_INK,  zorder=4)
+    ax.text(px0 - 0.04, y_theta, "$\\mathbf{\\theta}$=0.90", ha="right", va="center", fontsize=6.0, fontweight="bold", color=T_RED,  zorder=4)
+    ax.text(px0 - 0.04, y_sigma, "$\\mathbf{\\sigma}$=0.80", ha="right", va="center", fontsize=6.0, fontweight="bold", color=T_TEAL, zorder=4)
 
     cx_pts = np.array([0.64, 0.92, 1.12, 1.24, 1.56, 1.88, 2.20, 2.52, 2.78, 3.00, 3.18])
     cy_val = np.array([0.79, 0.80, 0.85, 0.91, 0.95, 0.965, 0.94, 0.89, 0.84, 0.805, 0.795])
@@ -499,22 +503,22 @@ def build_fig6():
 
     ax.text(px0 + 0.03, py1 + 0.042,
             "1 Hz Shield Cascade (Deadband $\\mathbf{\\theta} - \\mathbf{\\sigma} = \\mathbf{0.10}$)",
-            ha="left", va="center", fontsize=6.1, fontweight="bold", color=T_BLUE, zorder=5)
+            ha="left", va="center", fontsize=6.2, fontweight="bold", color=T_BLUE, zorder=5)
 
-    ax.text(0.96, map_y(0.955), "Burst", ha="center", va="center", fontsize=5.7, fontweight="bold", color=T_RED, zorder=5)
+    ax.text(0.96, map_y(0.955), "Burst", ha="center", va="center", fontsize=5.9, fontweight="bold", color=T_RED, zorder=5)
     arrow(ax, (1.08, map_y(0.945)), (1.20, map_y(0.916)), color=C_RED, lw=0.75, ms=4.0)
 
     lbl_y = map_y(0.692)
     stages = [
         ((s0 + s1) / 2, T_TEAL,  "Planner\n6\u201310 s DP"),
-        ((s1 + s2) / 2, T_AMBER, "Level 1\n+2 Tiers"),
-        ((s2 + s3) / 2, T_RED,   "1-Tick L2\nL1 Wake"),
+        ((s1 + s2) / 2, T_AMBER, "Lv1\n+2 Tiers"),
+        ((s2 + s3) / 2, T_RED,   "1-Tick Lv2\nL1 Wake"),
         ((s3 + s4) / 2, T_BLUE,  "4-Latch\nDecay"),
     ]
     for sx_c, tc, txt in stages:
-        ax.text(sx_c, lbl_y, txt, ha="center", va="center", fontsize=5.7, fontweight="bold", color=tc, linespacing=1.15, zorder=4)
+        ax.text(sx_c, lbl_y, txt, ha="center", va="center", fontsize=5.9, fontweight="bold", color=tc, linespacing=1.15, zorder=4)
 
-    ax.text(px1, by0 + 0.045, "Time $t$ \u2192", ha="right", va="center", fontsize=5.8, color=T_GRAY, zorder=4)
+    ax.text(px1, by0 + 0.045, "Time $t$ \u2192", ha="right", va="center", fontsize=5.9, color=T_GRAY, zorder=4)
     ax.text(W / 2, 0.055, "(b) Margin Separation & 1 Hz BudgetAwareShield",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)
 

@@ -1,20 +1,20 @@
 \section{Discussion and Limitations}
 \label{sec:disc}
 
-\paragraph{Empirical Negative Findings (Disabled by Default).}
-Three appealing mechanisms proved neutral or net-negative end-to-end and are disabled by default.
-\emph{Mixed-Pool Temporal Windowing} pauses decode admission during short prefills.
-Across $\NegTwPairedRuns$ paired 8-GPU runs (and 2/4/8-GPU sweeps), it yielded $\NegTwMaxDeltaPct\%$ $\Delta\mathrm{J/gT}$ because slack DVFS and Decode-First scheduling absorb short bursts while NVML switches ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$) exceed sub-$10\,\mathrm{ms}$ windows.
+\paragraph{Empirical Negative Findings (Disabled or Retired).}
+Three appealing mechanisms proved impractical or net-negative end-to-end.
+\emph{Mixed-Pool Temporal Windowing} paused decode admission during short prefills; across $\NegTwPairedRuns$ paired runs, $\NegTwPurePdRuns/\NegTwPairedRuns$ ran Pure-PD (inapplicable) and on the remaining $\NegTwMixedRuns$ Mixed/Hybrid runs its slack gate did not trigger (zero activations; identical energy).
+Because a safe slack window proved too narrow and NVML locks ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$) limit sub-$10\,\mathrm{ms}$ pulsing, we retired it from the active runtime.
+\emph{Tier-2 CuMem TP Scaling} (\texttt{L2}, disabled) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D).
+Across five diurnal runs ($\NegLTwoTrigCount$ triggered), the $\NegLTwoIsoTrigCount$ Iso-SLO triggered runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ in $\mathrm{J/gT}$ (the third, $+\NegLTwoOvlDeltaPct\%$, was overloaded at $\le \NegLTwoOvlMaxSlo\%$ SLO for both vLLM and \sysname{}) while pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM, losing to fixed TP with L1 parking.
+\emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2{,}048$ pinned; Prefill capped at $4{,}096$) hurt tail latency when smaller $c_M$ inflated kernel overhead and stalled long prompts.
 
-\emph{Tier-2 \texttt{CuMem} TP Scaling} (disabled by default) completed live $\mathrm{TP}{=}1\leftrightarrow\mathrm{TP}{=}2$ resharding in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D weights).
-Across diurnal traces, it changed $\mathrm{J/gT}$ by $+\NegLTwoEtoEAllMin$--$\NegLTwoEtoEWorseMax\%$ ($+\NegLTwoEtoEWorseMin$--$\NegLTwoEtoEWorseMax\%$ across $\NegLTwoTrigCount$ triggered runs) while pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM, losing to fixed TP with L1 parking.
-\emph{Dynamic Mixed Chunk Co-Control} ($c_M = 2{,}048$ pinned; pure Prefill capped at $4{,}096$) hurt tail latency when smaller $c_M$ inflated kernel overhead and stalled long prompts after SeDG offloaded cold heavy prefills.
+\paragraph{Portability and Sensitivity.}
+\sysname{} uses dimensionless or profile-derived thresholds: SLO-relative prefill lanes verified on L20 and H100~NVLink profiles, cluster policy rebalancing (\texttt{RiftPolicy}) sizing Decode floors via sequence residence time $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ (ratio $\hat{K}\,T_{\mathrm{tpot}}/T_{\mathrm{replan}} \ge 6$), $G_{\mathrm{node}}$-scaled placement, and Pareto-knee-capped $q_{78}$ DVFS floors.
+Six stability parameters ($\sigma = 0.80$, $\theta = 0.90$, Gate-3 $3\%$ / $15\,\mathrm{s}$, $H = 60\,\mathrm{s}$, $\rho_{\mathrm{fab}} = 0.88$) have a $\pm 20\%$ perturbation matrix queued for archival.
 
-\paragraph{Architectural Portability and Parameter Sensitivity.}
-\sysname{} uses dimensionless or profile-derived thresholds: SLO-relative heterogeneous prefill lanes verified identically on L20 and H100~NVLink profiles, Decode floors use sequence residence ($\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$), placement scales with $G_{\mathrm{node}}$, and DVFS uses quantile ($q_{78}$) and nominal-reference floors capped at Pareto knees.
-Six stability parameters---$\sigma = 0.80$, $\theta = 0.90$, Gate-3 hysteresis ($3\%$), cooldown ($15\,\mathrm{s}$), horizon $H = 60\,\mathrm{s}$, and fabric ceiling $\rho_{\mathrm{fab}} = 0.88$---have a $\pm 20\%$ steady-state and burst/diurnal perturbation matrix queued for archival.
-
-\paragraph{Plant Mismatch and Experimental Scope.}
-Under $+25\%$ latency mismatch, \sysname{}'s calibrator preserves $\NegMismatchShareSlo\%$ SLO ($\NegMismatchShareSav\%$ saving) on ShareGPT and $\NegMismatchAgenticMaxSlo\%$ on Agentic RAG+CoT when vLLM passes ($\NegMismatchAgenticVllmPassSlo\%$).
-On the overloaded seed where vLLM falls to $\NegMismatchAgenticVllmFailSlo\%$, \sysname{} drops to $\NegMismatchAgenticMinSlo\%$; faster per-step tracking is future work.
-Live runs use an $8\times$L20 PCIe Gen4 node (16--128~GPU NVLink/RoCE uses calibrated DES); the remaining $\LiveStageOneRemainingCurves$ Stage-1 curves and Stages~2--7 continue on the testbed.
+\paragraph{Plant Mismatch and Scope.}
+Under $+25\%$ latency mismatch in pre-fix sweeps, calibrated and uncalibrated \sysname{} both pass ShareGPT ($\NegMismatchShareSlo\% / \NegMismatchShareSav\%$ vs.\ $\NegMismatchNoCalShareSlo\% / \NegMismatchNoCalShareSav\%$).
+On bursty Agentic RAG+CoT, uncalibrated \sysname{} beat the pre-fix calibrator on both seeds: $\NegMismatchNoCalAgenticMaxSlo\%$ vs.\ $\NegMismatchAgenticMaxSlo\%$ SLO when vLLM passes ($\NegMismatchAgenticVllmPassSlo\%$), and $\NegMismatchNoCalAgenticMinSlo\%$ ($\NegMismatchNoCalAgenticFailJ\,\mathrm{J/gT}$) vs.\ $\NegMismatchAgenticMinSlo\%$ ($\NegMismatchAgenticFailJ\,\mathrm{J/gT}$) on the overloaded seed (vLLM $\NegMismatchAgenticVllmFailSlo\%$).
+These results motivated our steady-state ITL and ramp-guard calibrator fixes (\S\ref{sec:design:supervisor}), awaiting post-fix re-evaluation.
+Live runs use $8\times$L20 PCIe Gen4 (16--128~GPU NVLink/RoCE uses calibrated DES); the remaining $\LiveStageOneRemainingCurves$ Stage-1 curves and Stages~2--7 continue on hardware.

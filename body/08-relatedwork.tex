@@ -1,18 +1,15 @@
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Continuous Batching, Memory, and Multi-Tenant Serving.}
+\paragraph{Batching, Memory, and Multi-Tenant Serving.}
 Orca~\cite{yu2022orca} introduced iteration-level batching, vLLM~\cite{kwon2023vllm} curbed KV fragmentation via PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
-Orthogonal engines include vAttention~\cite{prabhu2025vattention} (OS virtual-memory KV allocation) and LoongServe~\cite{wu2024loongserve} (elastic sequence parallelism).
-AlpaServe~\cite{li2023alpaserve} multiplexes models and Llumnix~\cite{sun2024llumnix} migrates requests, yet all run at peak SM clocks and ignore clock coupling and idle power.
+Orthogonal engines include vAttention~\cite{prabhu2025vattention} (virtual-memory KV) and LoongServe~\cite{wu2024loongserve} (elastic sequence parallelism), while AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex and migrate requests at peak clocks without addressing co-location, clock coupling, or idle power.
 
 \paragraph{Disaggregated Serving.}
-DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, and TetriInfer~\cite{hu2024tetriinfer} split prefill and decode onto dedicated pools, while Mooncake~\cite{qin2025mooncake} schedules around a distributed KV pool.
-EcoServe~\cite{ecoserve2026} reduces transfers via temporal disaggregation and macro-instances without DVFS.
+DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} split prefill and decode onto dedicated pools or KV tiers, while EcoServe~\cite{ecoserve2026} cuts transfers via temporal disaggregation and macro-instances without DVFS.
 Unlike \sysname{}, static PD pays full-$L$ KV penalties on warm-APC or short traffic, fragments silos, and decouples topology from DVFS.
 
-\paragraph{GPU Energy Optimization and Serving DVFS.}
-Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} optimize GPU energy in DNN/LLM training rather than two-phase serving under per-token SLOs.
-Clover~\cite{li2023clover} trades accuracy across model variants to cut carbon, whereas \sysname{} preserves exact weights.
-POLCA~\cite{patel2024polca} studies datacenter LLM power capping, DynamoLLM~\cite{stojkovic2025dynamollm} scales Mixed pools while keeping clock coupling, and GreenLLM~\cite{greenllm2025} pairs pure PD with DVFS yet collapses on high-APC and bursty traffic (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
-\sysname{} unifies Pure-Mixed, Pure-PD, and Hybrid topologies with arrival-realizable SeDG, slack DVFS, L1 parking, and 1\,Hz shielding.
+\paragraph{GPU Energy and Serving DVFS.}
+Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training energy rather than two-phase SLO serving; Clover~\cite{li2023clover} trades accuracy across model variants, whereas \sysname{} preserves exact weights.
+POLCA~\cite{patel2024polca} caps LLM power, DynamoLLM~\cite{stojkovic2025dynamollm} scales Mixed pools with co-location and clock coupling, and GreenLLM~\cite{greenllm2026} pairs pure PD with DVFS yet collapses on high-APC and bursty traffic (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
+\sysname{} unifies Pure-Mixed, Pure-PD, and Hybrid pools with arrival-realizable SeDG, slack DVFS, L1 parking, and 1\,Hz shielding.

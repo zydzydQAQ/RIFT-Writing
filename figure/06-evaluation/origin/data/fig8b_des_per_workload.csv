@@ -13,6 +13,13 @@ reasoning_cot,greenllm,23.37,88
 agentic_rag_cot,greenllm,19.34,60
 mooncake_toolagent,greenllm,24.75,16
 multi_tenant_mix,greenllm,27.94,85
+sharegpt,distserve,17.76,80
+azure_code,distserve,-1.83,96
+longbench_ext,distserve,-0.76,90
+reasoning_cot,distserve,8.03,75
+agentic_rag_cot,distserve,26.5,67
+mooncake_toolagent,distserve,10.27,10
+multi_tenant_mix,distserve,14.45,65
 sharegpt,ecoserve,-0.8,51
 azure_code,ecoserve,6.07,92
 longbench_ext,ecoserve,2.04,99

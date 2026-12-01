@@ -9,12 +9,10 @@ During \emph{prefill}, the model processes $L$ prompt tokens in parallel via $O(
 During \emph{decode}, the model generates $K$ tokens sequentially over mean context $C = L + K/2$; each step streams full model weights and $B \cdot C$ KV entries for batch $B$, leaving decode memory-bandwidth-bound.
 
 Production model families span wide compute and KV footprints.
-Dense Grouped-Query Attention (GQA) models---Llama-3.1-8B-Instruct~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B-Instruct~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$)---activate all parameters per token.
+Dense Grouped-Query Attention (GQA) models---Llama-3.1-8B-Instruct~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B-Instruct~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$)---activate all weights per token.
 Sparse MoE models activate a subset of experts: DeepSeek-V2-Lite-Chat~\cite{deepseek2024v2} uses Multi-Head Latent Attention (MLA) to compress KV state to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B-Instruct), while Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$ KV state.
-Across both families, tensor parallelism (TP) of degree $g$ partitions $N$ GPUs into $S = N/g$ serving slots.
-
-Multi-turn chat, RAG, and tool agents share long prefixes~\cite{zheng2024sglang,qin2025mooncake}.
-Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token KV blocks; at hit ratio $h$, prefill computes only uncached suffix $L_u = (1 - h)L$, while decode still attends over full $C = L + K/2$.
+Tensor parallelism (TP) of degree $g$ partitions $N$ GPUs into $S = N/g$ serving slots.
+In multi-turn chat, RAG, and tool agents~\cite{zheng2024sglang,qin2025mooncake}, Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token KV blocks; at hit ratio $h$, prefill computes only uncached suffix $L_u = (1 - h)L$, while decode still attends over full $C = L + K/2$.
 
 \begin{figure}[t]
   \centering
@@ -34,11 +32,12 @@ GPU DVFS~\cite{patel2024polca,stojkovic2025dynamollm} adjusts discrete SM freque
 Across a $g$-GPU tensor-parallel slot, prefill energy over $L_u$ uncached tokens at clock $f_P$ is $E_P(L_u, f_P) = g\,P_p(L_u, f_P)\,t_p(L_u, f_P)$, with per-GPU power $P_p$ and latency $t_p$.
 Per-step decode energy at clock $f_D$ is $E_D(B, C, f_D) = g\,P_d(B, C, f_D)\,t_d(B, C, f_D)$, with per-GPU power $P_d$ and step latency $t_d$.
 Let $E_{\mathrm{kv}}(L)$ denote cross-GPU KV transfer energy (zero under local Mixed execution where $f_P = f_D = f_M$).
-The amortized active energy per request is:
+Under idealized decoupled execution, the amortized active energy per request is:
 \begin{equation}
   E_{\mathrm{req}} = E_P(L_u, f_P) + \frac{K}{B}\,E_D(B, C, f_D) + E_{\mathrm{kv}}(L).
   \label{eq:bg_energy}
 \end{equation}
-Cluster energy sums Eq.~\ref{eq:bg_energy} across all completed requests plus active-idle draw $P_{\mathrm{idle}}$ on unutilized GPUs, standby draw $P_{L1}$ on parked GPUs, and transition energy.
+Under co-located Mixed execution, fused chunks reduce prefill energy via weight-read amortization $w$ while adding co-location stall energy (\S\ref{sec:design:planner}, Eq.~\ref{eq:coupling_tax}).
+Cluster energy sums active request energy plus active-idle draw $P_{\mathrm{idle}}$ on unutilized GPUs, standby draw $P_{L1}$ on parked GPUs, and transition energy.
 Under multi-tenant serving~\cite{li2023alpaserve,sun2024llumnix}, each request carries per-tenant latency targets $(T_{\mathrm{ttft}}, T_{\mathrm{tpot}})$ and counts as SLO-compliant only when both TTFT and TPOT fall within target.
 Following an \emph{Iso-SLO} discipline, we measure cluster energy per SLO-compliant output token ($\mathrm{J/gT}$) strictly on regimes sustaining $\ge 90.0\%$ request SLO attainment, paired with whole-server CPU, DRAM, and GPU accounting on live hardware.

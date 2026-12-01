@@ -1,9 +1,9 @@
 # RiftServe OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
-- **Last SSOT Sync**: `2026-12-01 20:28 UTC`
-- **Tracked Codebase**: `8401eee` (Milestone-1b worktree synced to manuscript; main `/root/RIFT` Wave-E checkout at `ee1c97f`) (`39` core runtime files, `32,597` raw / `30,555` non-blank LOC)
+- **Last SSOT Sync**: `2026-12-01 21:45 UTC`
+- **Tracked Codebase**: `71ec6cf` (Milestone-1b worktree synced to manuscript; main `/root/RIFT` Wave-E checkout at `ee1c97f`) (`39` core runtime files, `32,627` raw / `30,585` non-blank LOC)
 - **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
-- **Milestone-1b Data Provenance Note**: Design, algorithm, and implementation text is aligned to Milestone-1b (`8401eee`); existing 5-seed DES (`4e96f0e`), 3-point gate (`4ee51d9`), and interim Stage-1 paired RIFT rows (`4ee51d9..ee1c97f`) pre-date Milestone-1b and await the unified Milestone-1b rerun after Wave E locks all non-RIFT baselines.
+- **Milestone-1b Data Provenance Note**: Design, algorithm, and implementation text is aligned to Milestone-1b (`71ec6cf`); existing 5-seed DES (`4e96f0e`), 3-point gate (`4ee51d9`), and interim Stage-1 paired RIFT rows (`4ee51d9..ee1c97f`) pre-date Milestone-1b and await the unified Milestone-1b rerun after Wave E locks all non-RIFT baselines.
 - **Scientific Integrity Guards Active**:
   - `C1`: `gate_live_3pt.csv` whole-server RAPL excluded (concurrent CPU DES contamination); clean TP=1 RAPL (`331.7--392.2 W`, calibrated DES host model MAPE `2.06%` across `390` clean TP=1 live rows, excluding `31` contaminated `>395 W` rows; TP=2 diurnal Ray/NCCL polling adds `+45--60 W`, `13.29%` residual under TP=1 fit).
   - `C2`: Both legacy `-1.0` and post-`4a66b7b` `NaN` SLO-infeasible sentinels guarded via `np.isfinite(x) & (x > 0)` with exhaustive 4-way partition assertions (`Mixed Wins`, `PD Energy`, `PD M-Infeas.`, `Both Infeas.`) in `exp1_crossover_*` and `exp1b_interconnect_*`.
@@ -35,9 +35,9 @@
 | Artifact | File | Status |
 | --- | --- | --- |
 | HotCRP Abstract | `HOTCRP_ABSTRACT.md` / `body/00-abstract.tex` | `FINAL_V3` (anchored strictly on finalized v3 metrics) |
-| Sec. 1--5, 7--9 | `body/01-introduction.tex` .. `05`, `07`..`09` | `FINAL_V3` (aligned to Milestone-1b `8401eee`) |
+| Sec. 1--5, 7--9 | `body/01-introduction.tex` .. `05`, `07`..`09` | `FINAL_V3` (aligned to Milestone-1b `71ec6cf`) |
 | Sec. 6 Evaluation | `body/06-evaluation.tex` | `INTERIM_LIVE_V3 (7/15 paired curves, 216 paired rows; 15/15 curves w/ 5/5 non-RIFT baselines locked, 421 total live rows)` + `FINAL_V3` DES + `PENDING_LIVE` Stages 2--7 |
-| Fig. 1, 2, 5, 6 | `figure/{01,02,04}-*/fig{1,2,5,6}_*.pdf` | `FINAL_V3` (aligned to Milestone-1b `8401eee`) |
+| Fig. 1, 2, 5, 6 | `figure/{01,02,04}-*/fig{1,2,5,6}_*.pdf` | `FINAL_V3` (aligned to Milestone-1b `71ec6cf`) |
 | Fig. 3, 4 | `figure/03-motivation/fig{3,4}_*.pdf` | `FINAL_V3` |
 | Fig. 7 | `figure/06-evaluation/fig7_eval_live_main.pdf` | `INTERIM_LIVE_V3 (7/15 paired curves, 216 paired rows; 15/15 curves w/ 5/5 non-RIFT baselines locked, 421 total live rows)` |
 | Fig. 8 | `figure/06-evaluation/fig8_eval_des_ratesweep.pdf` | `FINAL_V3` |
