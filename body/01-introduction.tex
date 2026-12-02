@@ -28,7 +28,7 @@ Even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNv
 Unconditional PD also suffers handoff-tail collapse on warm-prefix Mooncake traces ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM in 5-seed sweeps).
 
 Production traffic introduces two additional hazards (\S\ref{sec:mot_tenant}).
-Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking cuts draw by $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with an ${\sim}150\,\mathrm{ms}$ NVML wake bound.
+Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident L1 parking cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with $33.8/35.9\,\mathrm{ms}$ P50/P95 measured wake latency (budgeted at a conservative $150\,\mathrm{ms}$ planner bound).
 Separately, dynamic topology switches and reactive DVFS sharing one latency threshold oscillate between down-clocking, boosts, and premature paradigm flips.
 
 We present \textbf{\sysname{}}, an energy-efficient LLM serving system based on frequency-decoupled selective disaggregation (Figure~\ref{fig:intro_paradigm}(c)).
@@ -38,7 +38,7 @@ A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, fa
 
 Below the slow loop, a microsecond \texttt{OnlineScheduler} tracks 16-token prefix blocks, scores live-batch delta energy with quadratic KV anti-herding, and isolates tight-TTFT short requests onto \texttt{M} in Hybrid mode.
 At 1\,Hz, per-instance slack DVFS trims calm clocks via NVML upper caps, while a margin-separated \texttt{BudgetAwareShield} ($\sigma = 0.80 < \theta = 0.90$) triggers pool-targeted boosts, urgent L1 wakes, and symmetric rescues.
-Our vLLM~0.10.1.1~(V1) co-design adds owner-thread generation-fenced RPCs, boot NCCL warmup, true-async KV loading, and Decode-APC skipping.
+Our vLLM~0.10.1.1~(V1) co-design adds single-writer owner-thread control RPCs, boot NCCL warmup, true-async KV loading, and Decode-APC skipping.
 
 We evaluate \sysname{} on an $8\times$ NVIDIA L20 server and calibrated 2--128~GPU simulations across dense GQA, MLA MoE, and FP8 MoE models (\S\ref{sec:eval}).
 On the 3-point hardware gate, \sysname{} passes $\GateRiftPass$ regimes and cuts GPU energy by $\GateRiftGpuGeo\%$ GeoMean (up to $\GateAzureGpuSav\%$, zero live NCCL inits).
