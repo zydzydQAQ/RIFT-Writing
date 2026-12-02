@@ -9,7 +9,7 @@ Existing serving engines commit a cluster to one static paradigm~\cite{ecoserve2
 Non-disaggregated (NoDG) chunked-prefill systems such as vLLM~\cite{kwon2023vllm} and Sarathi-Serve~\cite{agrawal2024sarathi} interleave prefill chunks and decode steps on every GPU to share KV capacity and avoid transfers.
 Applying Dynamic Voltage and Frequency Scaling (DVFS)~\cite{patel2024polca,stojkovic2025dynamollm} exposes a two-part \emph{mixed co-location and clock-coupling tax} (Figure~\ref{fig:intro_paradigm}(a)).
 Compute-bound prefill reaches its energy optimum near $\MotLlamaPfOptFreq\,\mathrm{MHz}$, whereas memory-bandwidth-bound decode cuts power by $\MotLlamaDcPowDrop\%$ at $1{,}200\,\mathrm{MHz}$ for only $\MotLlamaDcLatUp\%$ higher step latency.
-Co-locating both phases on one SM clock compounds fused-step interference ($\TaxColocShareMinPct\%$--$\TaxColocShareMaxPct\%$ of the cold-prompt tax) with SM clock mismatch (\S\ref{sec:mot_coupling}).
+On long cold prompts ($L \ge 4{,}096$), co-locating both phases compounds fused-step interference ($\TaxColocFourKShareMinPct\%$--$\TaxColocFourKShareMaxPct\%$ at $L{=}4{,}096$; $\TaxColocLongShareMinPct\%$ at DeepSeek $L{=}8{,}192$) with SM clock mismatch ($0.0\%$ interference on $L \le 256$ for 3/4 models, \S\ref{sec:mot_coupling}).
 At $4{,}096$ cold tokens, this tax adds $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat ($\TaxDsFourKColoc\,\mathrm{J}$ interference + $\TaxDsFourKClk\,\mathrm{J}$ clock mismatch) and $\TaxQwenThirtyFourK\,\mathrm{J}$ on Qwen3-30B-A3B-FP8.
 
 \begin{figure}[t]
@@ -25,7 +25,7 @@ Short prompts fail to amortize cross-GPU KV transfers: on Llama-3.1-8B-Instruct 
 Automatic Prefix Caching (APC)~\cite{zheng2024sglang,qin2025mooncake} widens this gap because prefix hits shrink prefill compute to $L_u \ll L$, while stateless \texttt{P}$\to$\texttt{D} handoffs still ship all $L$ KV blocks.
 Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverQwenThirtyColdPd/32$ to $\XoverQwenThirtyWarmPd/32$ cells on Qwen3-30B-A3B-FP8 and $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ on Llama-3.1-8B-Instruct.
 Even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNvlNineMQwenThirty/32$--$\ExpOneBNvlNineMLlama/32$ cells.
-Rigid PD silos also collapse under shifting traffic: on warm-prefix Mooncake tool-agent traces, pure disaggregated DVFS passes only $\DesMoonFuDgPass$ runs and GreenLLM passes $\DesMoonGrnPass$.
+Unconditional PD also suffers handoff-tail collapse on warm-prefix Mooncake traces ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM in 5-seed sweeps).
 
 Production traffic introduces two additional hazards (\S\ref{sec:mot_tenant}).
 Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking cuts draw by $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with an ${\sim}150\,\mathrm{ms}$ NVML wake bound.
@@ -33,7 +33,7 @@ Separately, dynamic topology switches and reactive DVFS sharing one latency thre
 
 We present \textbf{\sysname{}}, an energy-efficient LLM serving system based on frequency-decoupled selective disaggregation (Figure~\ref{fig:intro_paradigm}(c)).
 Homogeneous vLLM~V1 workers perform sub-second transitions across Prefill (\texttt{P}), Decode (\texttt{D}), Mixed (\texttt{M}), and VRAM-resident parked (\texttt{L1}) states.
-A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clocks, and an \emph{arrival-realizable} 2D/APC selective disaggregation (SeDG) gate over uncached suffix and prefix reuse---requiring no output-length oracle.
+A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clocks, and an \emph{arrival-realizable} APC-aware selective disaggregation (SeDG) gate ($\tau$ with warm-APC guard)---requiring no output-length oracle.
 A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, fast KV/batch/ITL escape with non-trapping vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
 
 Below the slow loop, a microsecond \texttt{OnlineScheduler} tracks 16-token prefix blocks, scores live-batch delta energy with quadratic KV anti-herding, and isolates tight-TTFT short requests onto \texttt{M} in Hybrid mode.
@@ -49,7 +49,7 @@ It sustains $\ScaleRiftPcieMinSav\%$--$\ScaleRiftPcieMaxSav\%$ savings across 16
 We make four contributions:
 \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
   \item \textbf{Co-Location, Clock-Coupling, and Crossover Study (\S\ref{sec:mot}):} Nine-tier L20 profiling across four models decomposes mixed interference vs.\ SM clock mismatch, quantifies APC full-$L$ handoff cost, and shows crossover persistence up to $900\,\mathrm{GB/s}$ NVLink~4.
-  \item \textbf{Adaptive Planning and 3-Gate Supervision (\S\ref{sec:design}):} An exact C++17 \texttt{PoolPlanner} with arrival-realizable 2D/APC SeDG gating and a 3-gate \texttt{PlanSupervisor} spanning Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
+  \item \textbf{Adaptive Planning and 3-Gate Supervision (\S\ref{sec:design}):} An exact C++17 \texttt{PoolPlanner} with arrival-realizable APC-aware SeDG gating and a 3-gate \texttt{PlanSupervisor} spanning Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
   \item \textbf{Fast Routing, Slack DVFS, and Deadband Shield (\S\ref{sec:design}):} Microsecond \texttt{OnlineScheduler}, 4-multiplier calibrator, stratified KM estimator, per-instance slack DVFS, L1 parking, and 1\,Hz \texttt{BudgetAwareShield}.
   \item \textbf{vLLM~V1 Co-Design and Evaluation (\S\ref{sec:impl}--\S\ref{sec:disc}):} True-async P2P loading and boot-time mesh warmup evaluated across live $8\times$L20 hardware, 5-seed sweeps, 16--128~GPU scale-out, and three negative findings.
 \end{itemize}

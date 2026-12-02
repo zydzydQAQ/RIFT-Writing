@@ -21,13 +21,13 @@ Sparse MoE models exhibit an even sharper split: Qwen3-30B-A3B-FP8 decode drops 
 \end{figure*}
 
 Co-locating chunked prefill and decode on a Mixed GPU imposes a two-component \emph{mixed co-location and clock-coupling tax} ($\Delta E_{\mathrm{tax}}$, Figure~\ref{fig:mot_coupling}(b)): fused-step co-location interference plus SM clock mismatch when both phases share $f_M$.
-At $(L = 4{,}096, K = 128)$ cold prompts, co-location interference accounts for $\TaxColocShareMinPct\%$--$\TaxColocShareMaxPct\%$ of this tax.
-It adds $\TaxLlamaFourK\,\mathrm{J}$ on Llama-3.1-8B-Instruct ($\TaxLlamaFourKColoc\,\mathrm{J}$ interference + $\TaxLlamaFourKClk\,\mathrm{J}$ clock mismatch, $\TaxLlamaFourKClkPct\%$) and $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat ($\TaxDsFourKColoc + \TaxDsFourKClk\,\mathrm{J}$, $\TaxDsFourKClkPct\%$).
-The penalty reaches $\TaxDsEightK\,\mathrm{J}$ ($\TaxDsEightKColoc + \TaxDsEightKClk\,\mathrm{J}$) at $L = 8{,}192$ on DeepSeek-V2-Lite-Chat and $\TaxQwenThirtyFourK\,\mathrm{J}$ ($\TaxQwenThirtyFourKColoc + \TaxQwenThirtyFourKClk\,\mathrm{J}$) on Qwen3-30B-A3B-FP8, where $f_M^* = f_D^*$ across its cold grid.
-SM clock mismatch grows on decode-heavy workloads when prefill pressure elevates $f_M$ above $f_D^*$, reaching $\TaxLlamaMaxClkJ\,\mathrm{J}$ on Llama-3.1-8B-Instruct and $\TaxDsMaxClkJ\,\mathrm{J}$ ($\TaxDsMaxClkPct\%$ of $E_{\mathrm{mix}}$) on DeepSeek-V2-Lite-Chat at $K = 1{,}536$.
-Sparse MoE models pay higher co-location interference than dense GQA because fused mixed batches cannot amortize disjoint expert weights across prefill and decode tokens (fitted weight amortization $w = \ProfDeepSeekAmort$--$\ProfQwenThirtyAmort$ vs.\ $\ProfLlamaAmort$ on Llama-3.1-8B-Instruct).
+At $(L{=}4{,}096, K{=}128)$ cold prompts, co-location drives $\TaxColocFourKShareMinPct\%$--$\TaxColocFourKShareMaxPct\%$ of this tax across TP=1 models ($\TaxColocLongShareMinPct\%$ at DeepSeek $L{=}8{,}192$).
+It adds $\TaxLlamaFourK\,\mathrm{J}$ on Llama-3.1-8B ($\TaxLlamaFourKColoc\,\mathrm{J}$ interference + $\TaxLlamaFourKClk\,\mathrm{J}$ clock mismatch, $\TaxLlamaFourKClkPct\%$) and $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite ($\TaxDsFourKColoc + \TaxDsFourKClk\,\mathrm{J}$, $\TaxDsFourKClkPct\%$).
+The penalty reaches $\TaxDsEightK\,\mathrm{J}$ ($\TaxDsEightKColoc + \TaxDsEightKClk\,\mathrm{J}$) at DeepSeek $L{=}8{,}192$ and $\TaxQwenThirtyFourK\,\mathrm{J}$ ($\TaxQwenThirtyFourKColoc + \TaxQwenThirtyFourKClk\,\mathrm{J}$) on Qwen3-30B-A3B-FP8 ($f_M^* = f_D^*$ across its cold grid).
+SM clock mismatch grows on decode-heavy workloads when prefill pressure elevates $f_M$ above $f_D^*$, reaching $\TaxLlamaMaxClkJ\,\mathrm{J}$ on Llama-3.1-8B and $\TaxDsMaxClkJ\,\mathrm{J}$ ($\TaxDsMaxClkPct\%$ of $E_{\mathrm{mix}}$) on DeepSeek-V2-Lite at $K = 1{,}536$.
+Sparse MoE models pay higher interference than dense GQA because fused batches cannot amortize disjoint expert weights across phases (fitted $w = \ProfDeepSeekAmort$--$\ProfQwenThirtyAmort$ vs.\ $\ProfLlamaAmort$ on Llama-3.1-8B).
 
-\insightbox{Insight 1}{Prefill minimizes energy near $\MotLlamaPfOptFreq\,\mathrm{MHz}$ while decode cuts power $\MotDcPowDropMin\%$--$\MotDcPowDropMax\%$ at $1{,}200\,\mathrm{MHz}$; co-location adds $\TaxLlamaFourK$--$\TaxDsEightK\,\mathrm{J}$ on long cold prompts ($\TaxColocShareMinPct\%$--$\TaxColocShareMaxPct\%$ interference; SM clock mismatch up to $\TaxDsMaxClkJ\,\mathrm{J}$ on long decodes).}
+\insightbox{Insight 1}{Prefill minimizes energy near $\MotLlamaPfOptFreq\,\mathrm{MHz}$ while decode cuts power $\MotDcPowDropMin\%$--$\MotDcPowDropMax\%$ at $1{,}200\,\mathrm{MHz}$; co-location adds $\TaxLlamaFourK$--$\TaxDsEightK\,\mathrm{J}$ on long cold prompts ($L \in \{4{,}096, 8{,}192\}$, $\TaxColocLongShareMinPct\%$--$\TaxColocLongShareMaxPct\%$ interference; clock mismatch up to $\TaxDsMaxClkJ\,\mathrm{J}$).}
 
 \subsection{2D Crossover, APC, and Fast Fabrics}
 \label{sec:mot_crossover}
@@ -55,9 +55,9 @@ Active-GPU idle and fixed handoffs persist regardless of wire speed, while $50\%
 \subsection{Idle Power, Fragmentation, and Oscillation}
 \label{sec:mot_tenant}
 
-Dynamic multi-tenant workloads expose three operational hazards.
-During lulls, an active-idle L20 at $2{,}520\,\mathrm{MHz}$ draws $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking ($210/405\,\mathrm{MHz}$) cuts power by $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ (${\sim}150\,\mathrm{ms}$ wake bound).
-Rigid PD silos fragment capacity: in 5-seed sweeps (\S\ref{sec:eval_des}), FuDG+DVFS passes $\DesMoonFuDgPass$ and GreenLLM $\DesMoonGrnPass$ on warm-prefix Mooncake traces.
-Controllers sharing one threshold for re-planning and DVFS boosts ping-pong between down-clocking, boosts, and draining decode pools under KV pressure.
+Dynamic multi-tenant workloads expose three hazards.
+During lulls, an active-idle L20 at $2{,}520\,\mathrm{MHz}$ draws $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking ($210/405\,\mathrm{MHz}$) cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ (${\sim}150\,\mathrm{ms}$ wake bound).
+Rigid PD silos fragment capacity and expose short-output handoff tails: in 5-seed sweeps (\S\ref{sec:eval_des}), FuDG+DVFS passes $\DesMoonFuDgPass$ and GreenLLM $\DesMoonGrnPass$ on Mooncake.
+Controllers sharing one threshold ping-pong between down-clocking, boosts, and draining decode pools under KV pressure.
 
 \insightbox{Insight 3}{Capturing low-load savings without SLO collapse requires sub-second L1 parking, adaptive Pure-Mixed/Pure-PD/Hybrid switching, and stability guards separating slow planning from fast protection.}

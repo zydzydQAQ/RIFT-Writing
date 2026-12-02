@@ -3,13 +3,13 @@
 
 \paragraph{Batching, Memory, and Multi-Tenant Serving.}
 Orca~\cite{yu2022orca} introduced iteration-level batching, vLLM~\cite{kwon2023vllm} curbed KV fragmentation via PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
-vAttention~\cite{prabhu2025vattention} and LoongServe~\cite{wu2024loongserve} optimize virtual KV and sequence parallelism, while AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex requests at peak clocks without addressing co-location, clock coupling, or idle draw.
+vAttention~\cite{prabhu2025vattention} and LoongServe~\cite{wu2024loongserve} optimize virtual KV and sequence parallelism; AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex at peak clocks without addressing co-location, clock coupling, or idle draw.
 
 \paragraph{Disaggregated Serving.}
-DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} split prefill and decode across dedicated pools or KV tiers, while EcoServe~\cite{ecoserve2026} cuts transfers via temporal disaggregation and macro-instances without DVFS.
-At peak clocks, EcoServe leaves decode frequency slack and clock-coupling tax unrecovered; static PD pays full-$L$ KV penalties on warm-APC or short traffic, fragments silos, and decouples topology from DVFS.
+DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} split phases across dedicated pools or KV tiers; EcoServe~\cite{ecoserve2026} cuts transfers via temporal disaggregation without DVFS.
+At peak clocks, EcoServe leaves decode slack and clock coupling unrecovered; static PD pays full-$L$ KV penalties on warm-APC/short traffic and decouples topology from DVFS.
 
 \paragraph{GPU Energy and DVFS.}
-Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training energy, while Clover~\cite{li2023clover} trades accuracy across model variants (\sysname{} preserves exact weights).
+Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} optimize training energy; Clover~\cite{li2023clover} trades accuracy across variants (\sysname{} keeps exact weights).
 POLCA~\cite{patel2024polca} caps power, DynamoLLM~\cite{stojkovic2025dynamollm} scales Mixed pools with co-location and clock coupling, and GreenLLM~\cite{greenllm2026} pairs pure PD with DVFS yet collapses on high-APC and bursty traffic (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
 \sysname{} unifies Pure-Mixed, Pure-PD, and Hybrid pools with SeDG, slack DVFS, L1 parking, and 1\,Hz shielding.

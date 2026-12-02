@@ -165,9 +165,9 @@ def build_fig1():
     rbox(ax, 0.03, y2, W - 0.06, h2, fc="#F4F8FB", ec=C_BLUE, lw=0.85, r=0.03, z=1)
 
     rbox(ax, 0.075, y2 + 0.055, 0.77, 0.45, fc=F_TEAL, ec=C_TEAL, lw=0.85, r=0.03, z=2)
-    ax.text(0.46, y2 + 0.39, "2D/APC", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_TEAL, zorder=4)
+    ax.text(0.46, y2 + 0.39, "APC-Aware", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_TEAL, zorder=4)
     ax.text(0.46, y2 + 0.26, "SeDG Gate", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(0.46, y2 + 0.125, "($\\tau$, $\\gamma_{\\mathrm{apc}}$)", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
+    ax.text(0.46, y2 + 0.125, "($\\tau$, $h\\geq 0.60$)", ha="center", va="center", fontsize=6.1, color=C_INK, zorder=4)
 
     arrow(ax, (0.85, y2 + 0.36), (1.005, y2 + 0.40), color=C_RED, lw=0.85, ms=4.8)
     arrow(ax, (0.85, y2 + 0.19), (1.005, y2 + 0.16), color=C_AMBER, lw=0.85, ms=4.8)
@@ -330,7 +330,7 @@ def build_fig5():
 
     rbox(ax, cx + 0.06, 0.985 + dy, mw, mh, fc="#FFFFFF", ec=C_BLUE, lw=0.75, r=0.025, z=3)
     ax.text(cx + 0.06 + mw / 2, 1.35 + dy, "Microsecond Routing", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=4)
-    ax.text(cx + 0.06 + mw / 2, 1.14 + dy, "OnlineScheduler · 2D/APC Gate\nPrefixBlockCache · Anti-Herding", ha="center", va="center",
+    ax.text(cx + 0.06 + mw / 2, 1.14 + dy, "OnlineScheduler · APC SeDG Gate\nPrefixBlockCache · Anti-Herding", ha="center", va="center",
             fontsize=6.4, color=C_INK, linespacing=1.18, zorder=4)
 
     rbox(ax, cx + 1.58, 0.985 + dy, mw, mh, fc="#FFFFFF", ec=C_GRAY, lw=0.75, r=0.025, z=3)
@@ -442,14 +442,14 @@ def build_fig6():
     ax.text(2.795, ay0 + 0.445, "Pure-PD", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=4)
     ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
-    # Pure-Mixed <-> 3-Pool Hybrid: Gate 3 outer teal, Gate 2 red escape (H->M), and dashed veto (M->H)
-    arrow(ax, (0.36, ay0 + 0.555), (1.12, ay0 + 0.91), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.20)
-    arrow(ax, (1.12, ay0 + 0.82), (0.56, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=-0.04)
-    arrow(ax, (0.74, ay0 + 0.555), (1.12, ay0 + 0.735), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.04)
-    ax.text(0.49, ay0 + 0.91, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
-            fontsize=6.4, fontweight="bold", color=T_TEAL, linespacing=1.08, zorder=5)
-    ax.text(0.76, ay0 + 0.74, "G2", ha="center", va="center",
-            fontsize=6.4, fontweight="bold", color=T_RED,
+    # Pure-Mixed <-> 3-Pool Hybrid: Gate 3 outer teal (routed strictly below text), Gate 2 red escape (H->M), and dashed veto (M->H)
+    arrow(ax, (0.38, ay0 + 0.555), (1.12, ay0 + 0.855), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.04)
+    arrow(ax, (1.12, ay0 + 0.785), (0.60, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.0)
+    arrow(ax, (0.80, ay0 + 0.555), (1.12, ay0 + 0.725), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.03)
+    ax.text(0.47, ay0 + 0.945, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
+            fontsize=6.2, fontweight="bold", color=T_TEAL, linespacing=1.08, zorder=5)
+    ax.text(0.84, ay0 + 0.665, "G2", ha="center", va="center",
+            fontsize=6.2, fontweight="bold", color=T_RED,
             bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.92), zorder=6)
 
     # Pure-PD <-> 3-Pool Hybrid: Gate 3 symmetric teal (Gate 1 goes Pure-PD -> Pure-Mixed!)
