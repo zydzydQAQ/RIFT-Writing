@@ -240,6 +240,41 @@ def resolve_stage_csv(
     return prev_p, False
 
 
+def assert_profile_validation_sync(prof_path: Path, val_path: Path, max_dt_s: float = 3600.0) -> float:
+    """Hard provenance guard: fail immediately on profile-vs-validation timestamp split-brain."""
+    dt_mtime = abs(os.path.getmtime(prof_path) - os.path.getmtime(val_path))
+    if dt_mtime > max_dt_s:
+        raise RuntimeError(
+            f"Profile-vs-validation timestamp split-brain: "
+            f"|mtime(profile) - mtime(validation)| = {dt_mtime:.1f}s > {max_dt_s:.0f}s "
+            f"({prof_path} vs {val_path})"
+        )
+    return dt_mtime
+
+
+def resolve_git_sha_at_path(path: Path, fallback_sha: str) -> str:
+    """Resolve the short git SHA in MAIN_CODE_DIR active at `path`'s modification timestamp."""
+    if not path.exists():
+        return fallback_sha
+    try:
+        mtime_int = int(os.path.getmtime(path))
+        sha = subprocess.check_output(
+            ["git", "-C", str(MAIN_CODE_DIR), "rev-list", "-n", "1", f"--before={mtime_int}", "HEAD"],
+            text=True,
+        ).strip()
+        if sha:
+            return sha[:7]
+    except Exception:
+        pass
+    return fallback_sha
+
+
+def fmt_signed_minus(val: float, fmt: str = ".1f", suffix: str = "") -> str:
+    """Format numeric label with true Unicode minus sign for negative values."""
+    s = f"{abs(val):{fmt}}{suffix}"
+    return f"\u2212{s}" if val < 0 else s
+
+
 def fmt_int(n: int) -> str:
     return f"{int(round(n)):,}"
 
@@ -343,13 +378,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
         raw_path  = V3_PROFILES_DIR / f"{mod}_tp{tp}_raw_samples.json"
         val_path  = V3_PROFILES_DIR / f"{mod}_tp{tp}_validation.json"
         # Hard provenance guard: prevent profile-vs-validation timestamp split-brain
-        dt_mtime = abs(os.path.getmtime(prof_path) - os.path.getmtime(val_path))
-        if dt_mtime > 3600.0:
-            raise RuntimeError(
-                f"Profile-vs-validation timestamp split-brain for {mod}: "
-                f"|mtime(profile) - mtime(validation)| = {dt_mtime:.1f}s > 3600s "
-                f"({prof_path} vs {val_path})"
-            )
+        assert_profile_validation_sync(prof_path, val_path, max_dt_s=3600.0)
         p_prof = json.loads(prof_path.read_text())
         p_raw  = json.loads(raw_path.read_text())
         p_val  = json.loads(val_path.read_text())
@@ -851,8 +880,9 @@ def process_profiles_and_motivation(M: Dict[str, str]):
                 elif r_i == 0 and c_i == 4:
                     x_pos = c_i + 0.16
                 elif r_i == 1 and c_i == 4:
-                    x_pos = c_i + 0.14
-                    y_pos = r_i - 0.17
+                    # Shift LEFTWARD into open cell center-left, well clear of red APC 60% contour on right edge!
+                    x_pos = c_i - 0.14
+                    y_pos = r_i - 0.12
                 elif r_i == 2 and c_i == 3:
                     x_pos = c_i - 0.21
                 elif r_i == 2 and c_i == 4:
@@ -1054,37 +1084,46 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         M[key] = f"{row['gpu_sav_pct']:.1f}"
 
     # --- Live Stage 1 (exp2_aligned_rate_scale.csv: CLEAN NVML + UNCONTAMINATED RAPL) ---
-    # Guard against mid-flight pruning during unified Part-B reruns: if the active Stage-1 CSV has
-    # fewer complete 6-system paired curves than a preserved pre-rerun snapshot, plot the fuller
-    # snapshot until the unified rerun catches up (auto-switching as soon as live >= snapshot).
+    # Guard against mid-flight pruning during unified Part-B reruns: keep the fuller pre-rerun
+    # snapshot until the active Stage-1 CSV has BOTH >= as many complete 6-system paired curves
+    # AND >= as many complete 5-baseline locked curves (never silently dropping 15/15 locked
+    # baselines down to partial mid-flight coverage!).
     non_rift_req = {"vllm", "distserve", "dynamollm", "ecoserve", "greenllm"}
     all_six_req = non_rift_req | {"rift"}
 
-    def _count_complete_stage1_curves(csv_path: Path) -> int:
+    def _count_stage1_curves(csv_path: Path) -> Tuple[int, int]:
         if not csv_path.exists() or csv_path.stat().st_size <= 100:
-            return 0
+            return 0, 0
         try:
             d_chk = pd.read_csv(csv_path).drop_duplicates(
                 subset=["system", "model", "workload", "rate_rps"], keep="last"
             )
-            n_ok = 0
+            n6, n5 = 0, 0
             for _, g_mw in d_chk.groupby(["model", "workload"]):
                 nr = int(g_mw["rate_rps"].nunique())
                 c6 = sum(
                     all_six_req.issubset(set(g_r["system"].dropna().astype(str)))
                     for _, g_r in g_mw.groupby("rate_rps")
                 )
+                c5 = sum(
+                    non_rift_req.issubset(set(g_r["system"].dropna().astype(str)))
+                    for _, g_r in g_mw.groupby("rate_rps")
+                )
                 if c6 >= 5 and c6 == nr:
-                    n_ok += 1
-            return n_ok
+                    n6 += 1
+                if c5 >= 5 and c5 == nr:
+                    n5 += 1
+            return n6, n5
         except Exception:
-            return 0
+            return 0, 0
 
     p_s1_active = V3_DIR / "exp2_aligned_rate_scale.csv"
     p_s1_bak = V3_DIR / "exp2_aligned_rate_scale.csv.bak_pre_3abaea5_unified"
-    n_active_s1 = _count_complete_stage1_curves(p_s1_active)
-    n_bak_s1 = _count_complete_stage1_curves(p_s1_bak)
-    using_s1_snapshot = bool(p_s1_bak.exists() and n_bak_s1 > n_active_s1)
+    n_active_s1, n_active_s1_base = _count_stage1_curves(p_s1_active)
+    n_bak_s1, n_bak_s1_base = _count_stage1_curves(p_s1_bak)
+    using_s1_snapshot = bool(
+        p_s1_bak.exists() and (n_bak_s1 > n_active_s1 or n_bak_s1_base > n_active_s1_base)
+    )
     p_s1_use = p_s1_bak if using_s1_snapshot else p_s1_active
     df2_raw = pd.read_csv(p_s1_use)
     df2_raw = df2_raw.drop_duplicates(subset=["system", "model", "workload", "rate_rps"], keep="last").copy()
@@ -1233,6 +1272,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     n_cells = df2.groupby(["model", "workload", "rate_rps"]).ngroups
 
     M["LiveStageOneRows"] = fmt_int(len(df2))
+    M["LiveStageOnePairedRiftRows"] = fmt_int(int((df2["system"] == "rift").sum()))
     M["LiveStageOneCurves"] = str(n_curves)
     M["LiveStageOneRemainingCurves"] = str(max(0, 15 - n_curves))
     M["LiveStageOneCells"] = str(n_cells)
@@ -1343,13 +1383,13 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
                       fontsize=6.2, fontweight="bold" if r["system"] == "rift" else "normal",
                       color="#1B4F72" if r["system"] == "rift" else "#111111", zorder=6)
         else:
-            ax_a.text(i - w/2 - 0.045, r["gpu_sav"] - 0.7, f"{r['gpu_sav']:.1f}", ha="center", va="top",
+            ax_a.text(i - w/2 - 0.045, r["gpu_sav"] - 0.7, fmt_signed_minus(r["gpu_sav"]), ha="center", va="top",
                       fontsize=6.1, color="#333333", zorder=6)
         if r["ws_sav"] >= 0:
             ax_a.text(i + w/2 + 0.035, r["ws_sav"] + 0.7, f"{r['ws_sav']:.1f}", ha="center", va="bottom",
                       fontsize=6.1, color="#333333", zorder=6)
         else:
-            ax_a.text(i + w/2 + 0.045, r["ws_sav"] - 0.7, f"{r['ws_sav']:.1f}", ha="center", va="top",
+            ax_a.text(i + w/2 + 0.045, r["ws_sav"] - 0.7, fmt_signed_minus(r["ws_sav"]), ha="center", va="top",
                       fontsize=6.1, color="#555555", zorder=6)
         # Pass-rate badge cleanly above bars; emphasize GreenLLM's collapse unmistakably
         is_ok = (r["pass"] >= agg_rows[0]["pass"])
@@ -1424,12 +1464,15 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         "live_stage1_rows": len(df2),
         "live_stage1_baseline_rows": baseline_live_stage1_rows,
         "live_stage1_rift_rows": rift_live_stage1_rows,
+        "live_stage1_paired_rift_rows": int((df2["system"] == "rift").sum()),
         "live_stage1_total_rows": total_live_stage1_rows,
         "live_stage1_curves": n_curves,
         "live_stage1_baseline_curves": n_baseline_curves,
         "live_stage1_cells": n_cells,
         "live_stage1_snapshot": using_s1_snapshot,
         "live_stage1_unified_active_curves": n_active_s1,
+        "live_stage1_unified_active_base_curves": n_active_s1_base,
+        "live_stage1_csv_path": p_s1_use,
     }
 
 
@@ -1536,6 +1579,7 @@ def process_exp2c(M: Dict[str, str]):
     ]
     mc_q30_pd_means = mc_q30_pd_low.groupby("system")[["rate_rps", "steady_tpot_p95_ms", "tpot_p95_ms"]].mean()
     M["DesMoonQwenLowRps"] = f"{float(mc_q30_pd_means['rate_rps'].mean()):.2f}"
+    M["DesMoonQwenLowTtftMin"] = f"{float(mc_q30_pd_low['ttft_attainment_pct'].min()):.0f}"
     M["DesMoonPdLowSteadyMinMs"] = f"{float(mc_q30_pd_means['steady_tpot_p95_ms'].min()):.1f}"
     M["DesMoonPdLowSteadyMaxMs"] = f"{float(mc_q30_pd_means['steady_tpot_p95_ms'].max()):.1f}"
     M["DesMoonPdLowTpotMinMs"] = f"{float(mc_q30_pd_means['tpot_p95_ms'].min()):.1f}"
@@ -1869,7 +1913,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
             sd = std_mat[sys][bi]
             p_cnt = pass_mat[sys][bi]
             xc = bar.get_x() + bar.get_width() * 0.50
-            y_lbl = h + sd + 1.1
+            y_lbl = h + sd + 1.4
             if sys == "rift":
                 lbl_r = f"{h:.0f}%" if p_cnt == 40 else f"{h:.0f}%*"
                 ax_a.text(xc, y_lbl, lbl_r,
@@ -1878,13 +1922,13 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
             elif p_cnt < 40:
                 dx_lbl = 0.0
                 if sys == "distserve":
-                    dx_lbl = +0.015
+                    dx_lbl = +0.030  # cleanly clear right edge of taller FuDG+DVFS bar wall
                 elif sys == "greenllm":
-                    dx_lbl = -0.028
+                    dx_lbl = -0.042  # cleanly clear of adjacent FuDG+DVFS 38 label at 16 GPUs
                 elif sys == "fudg_dvfs":
-                    dx_lbl = +0.014
+                    dx_lbl = +0.006
                 elif sys == "dynamollm":
-                    dx_lbl = +0.010
+                    dx_lbl = +0.016
                 ax_a.text(xc + dx_lbl, y_lbl, f"{p_cnt}",
                           ha="center", va="bottom", fontsize=5.9, fontweight="bold",
                           color="#922B21", rotation=90, zorder=7)
@@ -1902,7 +1946,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     ax_a.set_xlabel("Cluster Scale & Interconnect Fabric (5-Seed DES)", labelpad=2.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
     ax_a.set_xlim(-0.56, 5.78)
-    ax_a.set_ylim(0, 60.0)
+    ax_a.set_ylim(0, 61.5)
     ax_a.set_yticks([0, 15, 30, 45, 60])
 
     # Panel (b): SLO Scale (0.6x-1.5x) & Burst CV (1.0-4.0) grouped comparison
@@ -2148,7 +2192,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
             ax_a.scatter([i], [r["common_sav"]], marker="D", s=16, color="#922B21", edgecolor="white", lw=0.5, zorder=7)
         y_top = max(r["iso_sav"], r["common_sav"] if has_diamond else 0.0) + (3.2 if has_diamond else 1.2)
         ax_a.text(i, y_top,
-                  f"{r['iso_sav']:.1f}%\n({r['pass']}/{r['total']})",
+                  f"{fmt_signed_minus(r['iso_sav'], '.1f', '%')}\n({r['pass']}/{r['total']})",
                   ha="center", va="bottom", fontsize=lbl_fs_10a,
                   fontweight="bold" if r["system"] == "rift" else "normal",
                   color="#1B4F72" if r["system"] == "rift" else "#222222", zorder=6)
@@ -2342,12 +2386,14 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
         live_p = V3_DIR / filename
         if is_live_flag and live_p.exists():
             n_rows = len(pd.read_csv(live_p))
-            return f"live (`{M['CodeGitSha']}`)", f"{n_rows} live rows", "FINAL_V3 (Live)"
+            sha_live = resolve_git_sha_at_path(live_p, M["CodeGitSha"])
+            return f"live (`{sha_live}`)", f"{n_rows} live rows", "FINAL_V3 (Live)"
         if live_p.exists() and live_p.stat().st_size > 100:
             df_p = pd.read_csv(live_p)
             syss = sorted(df_p["system"].dropna().astype(str).unique()) if "system" in df_p.columns else []
             non_r = [s for s in syss if s != "rift"]
-            prov = f"live baselines (`{M['MainCodeGitSha']}`) + `des_preview` plot fallback"
+            sha_live = resolve_git_sha_at_path(live_p, M["MainCodeGitSha"])
+            prov = f"live baselines (`{sha_live}`) + `des_preview` plot fallback"
             scope = f"{len(df_p)} partial live rows ({len(non_r)} non-RIFT systems); DES Preview plotted"
             return prov, scope, "INTERIM_LIVE_V3 (partial; DES Preview fallback)"
         return "`des_preview` (pre-`4e96f0e`)", preview_rows_note, "PENDING_LIVE (DES Preview fallback)"
@@ -2372,18 +2418,20 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     # Inspect top-level live Stage 5 (diurnal) even while plotting DES Preview fallback pending unified RIFT
     p_s5_live = V3_DIR / "exp4_aligned_diurnal_30min.csv"
     if ab_live["live_di"]:
-        s5_prov = f"live (`{M['CodeGitSha']}`)"
+        sha_s5 = resolve_git_sha_at_path(p_s5_live, M["CodeGitSha"])
+        s5_prov = f"live (`{sha_s5}`)"
         s5_scope = "6/6 rows + 1,800s live timeseries (Qwen2.5-14B TP2)"
         st_di = "FINAL_V3 (Live)"
     elif p_s5_live.exists() and p_s5_live.stat().st_size > 100:
         df_s5_live = pd.read_csv(p_s5_live).drop_duplicates(subset=["system"], keep="last")
         s5_sys = sorted(df_s5_live["system"].dropna().astype(str).unique()) if "system" in df_s5_live.columns else []
+        sha_s5 = resolve_git_sha_at_path(p_s5_live, M["MainCodeGitSha"])
         if "rift" in s5_sys:
-            s5_prov = f"live (`{M['CodeGitSha']}`) + `des_preview` plot fallback"
+            s5_prov = f"live (`{sha_s5}`) + `des_preview` plot fallback"
             s5_scope = f"{len(s5_sys)}/6 live rows ({', '.join(s5_sys)}); awaiting live timeseries"
             st_di = f"INTERIM_LIVE_V3 ({len(s5_sys)}/6 rows, timeseries pending; DES Preview fallback)"
         else:
-            s5_prov = f"live baselines (`{M['MainCodeGitSha']}`) + `des_preview` plot fallback"
+            s5_prov = f"live baselines (`{sha_s5}`) + `des_preview` plot fallback"
             s5_scope = f"{len(s5_sys)}/6 live baselines ({', '.join(s5_sys)}); DES Preview plotted pending unified RIFT"
             st_di = f"INTERIM_LIVE_V3 ({len(s5_sys)}/6 non-RIFT locked; DES Preview fallback)"
     else:
@@ -2391,8 +2439,15 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
         s5_scope = "6 rows + 1,800s timeseries (Qwen2.5-14B TP2)"
         st_di = "PENDING_LIVE (DES Preview fallback)"
 
+    s1_prov = (
+        "`4ee51d9..ee1c97f`"
+        if live_info.get("live_stage1_snapshot")
+        else f"live (`{resolve_git_sha_at_path(Path(live_info['live_stage1_csv_path']), M['CodeGitSha'])}`)"
+    )
     s1_snap_note = (
-        f"; pre-`3abaea5` snapshot while unified rerun has {live_info['live_stage1_unified_active_curves']}/15 curves in flight"
+        f"; pre-`3abaea5` snapshot while unified rerun has "
+        f"{live_info['live_stage1_unified_active_curves']}/15 paired & "
+        f"{live_info['live_stage1_unified_active_base_curves']}/15 baseline curves in flight"
         if live_info.get("live_stage1_snapshot")
         else ""
     )
@@ -2414,7 +2469,8 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     if p_s6_live.exists() and p_s6_live.stat().st_size > 200:
         s6_live_rows = len(pd.read_csv(p_s6_live))
         s6_des_rows = len(pd.read_csv(p_s6_des_live)) if (p_s6_des_live.exists() and p_s6_des_live.stat().st_size > 200) else 0
-        s6_prov = f"live (`{M['CodeGitSha']}`)"
+        sha_s6 = resolve_git_sha_at_path(p_s6_live, M["CodeGitSha"])
+        s6_prov = f"live (`{sha_s6}`)"
         s6_scope = f"{s6_live_rows} live / {s6_des_rows} DES rows (2/4/8-GPU multi_tenant_mix)"
         st_s6 = "FINAL_V3 (Live)" if (s6_live_rows >= 36 and s6_des_rows >= 36) else f"INTERIM_LIVE_V3 ({s6_live_rows} live rows)"
     elif p_s6_prev.exists():
@@ -2429,7 +2485,8 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     if p_s7_live.exists() and p_s7_live.stat().st_size > 100:
         df_s7 = pd.read_csv(p_s7_live).drop_duplicates(subset=["system"], keep="last")
         s7_sys = sorted(df_s7["system"].dropna().astype(str).unique()) if "system" in df_s7.columns else []
-        s7_prov = f"live (`{M['MainCodeGitSha']}`)" if "rift" not in s7_sys else f"live (`{M['CodeGitSha']}`)"
+        sha_s7 = resolve_git_sha_at_path(p_s7_live, M["MainCodeGitSha"])
+        s7_prov = f"live baselines (`{sha_s7}`)" if "rift" not in s7_sys else f"live (`{sha_s7}`)"
         s7_scope = f"{len(s7_sys)}/6 rows ({', '.join(s7_sys)})"
         st_s7 = "FINAL_V3 (Live)" if ("rift" in s7_sys and len(s7_sys) >= 6) else f"INTERIM_LIVE_V3 ({len(s7_sys)}/6 non-RIFT locked; pending unified RIFT)"
     else:
@@ -2465,7 +2522,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 | 3-Point Live Gate (`gate_live_3pt.csv`, GPU-only NVML) | `4e96f0e` | 15 rows (`{M['GateRiftPass']}` pass, `{M['GateRiftGpuGeo']}%` GPU GeoMean) | `PRE_FIX_V3 (pending unified rerun)` |
 | 5-Seed DES Rate Sweep (`exp2c_des_full_rate_sweep.csv`) | `4e96f0e` | `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']} +/- {M['DesRiftIsoStd']}%` Iso-SLO) | `PRE_FIX_V3 (pending unified rerun)` |
 | 5-Seed Cluster Scale-Out (`exp6_scaleout_*.csv`) | `4e96f0e` | 6 configs x 320 rows (16--128 GPUs + NVLink/RoCE) | `PRE_FIX_V3 (pending unified rerun)` |
-| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | `4ee51d9..ee1c97f` | `{live_info['live_stage1_rows']}` paired rows / `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS); `{live_info['live_stage1_baseline_rows']}` baseline + `{live_info['live_stage1_rift_rows']}` RIFT = `{live_info['live_stage1_total_rows']}` total live rows (`{live_info['live_stage1_baseline_curves']}/15` curves w/ 5/5 non-RIFT locked) | `{live_tag}` |
+| Live Stage 1 Rate-Scale (`exp2_aligned_rate_scale.csv`) | {s1_prov} | `{live_info['live_stage1_rows']}` paired rows / `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftGpuSav']}%` GPU / `{M['LiveRiftWsSav']}%` WS); `{live_info['live_stage1_baseline_rows']}` baseline + `{live_info['live_stage1_rift_rows']}` RIFT = `{live_info['live_stage1_total_rows']}` total live rows (`{live_info['live_stage1_baseline_curves']}/15` curves w/ 5/5 non-RIFT locked) | `{live_tag}` |
 | Live Stage 2 Burst CV (`exp3b_aligned_burst_cv.csv`) | {s2_prov} | {s2_scope} | `{st_cv}` |
 | Live Stage 3 SLO Scale (`exp3_aligned_slo_scale.csv`) | {s3_prov} | {s3_scope} | `{st_slo}` |
 | Live Stage 4 Ablation (`exp5a_aligned_incremental_ablation.csv`) | {s4_prov} | {s4_scope} | `{st_ab}` |

@@ -162,7 +162,8 @@ For committed KV util.\ $u_{\mathrm{kv}}$, quadratic anti-herding adds $\psi(u_{
   \Phi_{\mathrm{M}}  &= \Phi_0(T_{\mathrm{tpot}}^{(i)}) + 0.055 B_M + \delta_{\mathrm{pref}} + \delta_{\mathrm{aff}} + \delta_{\mathrm{bal}}.
   \label{eq:route_score}
 \end{align}
-Here $\hat{t}_1, \hat{t}_2$ denote predicted TTFT and TPOT, with $T_{\mathrm{tpot}}^{\mathrm{eff}} = \min(T_{\mathrm{tpot}}^{(i)}, T_{\mathrm{tpot}}^{\mathrm{co}})$, $\tilde{e} = e / \max(10, e + 150)$ normalizes live-batch delta energy $e$ (Joules), and $B_D, B_M$ are candidate \texttt{D}/\texttt{M} decode batches (in Hybrid mode, Mixed checks co-tenant TPOT first).
+Here $\hat{t}_1, \hat{t}_2$ denote predicted TTFT and TPOT, with $T_{\mathrm{tpot}}^{\mathrm{eff}} = \min(T_{\mathrm{tpot}}^{(i)}, T_{\mathrm{tpot}}^{\mathrm{co}})$, $\tilde{e} = e / \max(10, e + 150)$ normalizes live-batch delta energy $e$ (Joules), and $B_D, B_M$ are candidate \texttt{D}/\texttt{M} batches (Hybrid checks Mixed co-tenant TPOT first).
+
 On PD, $\delta_{\mathrm{loc}}$ currently penalizes \texttt{PIX} $<$ \texttt{NODE} $<$ \texttt{SYS} $<$ Cross-Node locality (NIC fan-in $(m_D{-}2)/m_D$ for $m_D \ge 3$ Decode nodes, tapered at $60\%$--$80\%$ KV; L20 inversion in \S\ref{sec:impl}), and $\delta_{\mathrm{apc}} \ge 0$ rewards Decode prefix hits.
 Term $\delta_{\mathrm{aux}}$ sums excess-sequence balancing (\texttt{d\_seq\_bal\_pen}), lane steering (\texttt{lane\_pen}), and co-tenant chunk protection (\texttt{p\_cotenant\_pen}).
 On \texttt{M}, $\delta_{\mathrm{pref}}, \delta_{\mathrm{aff}}, \delta_{\mathrm{bal}}$ penalize prefill contention, enforce TPOT/chunk affinity on large pools, and balance excess batches.
@@ -179,14 +180,15 @@ Over feasible tiers $\mathcal{F}_{\mathrm{ok}} \subseteq \mathcal{F}$, Prefill G
 where $E_{\mathrm{pll}}(f) = 0$ unless $f > f_{\mathrm{cur}} > f_{\min}$ and $P_0(t_p)$ interpolates linearly from $P_{\mathrm{idle}}^{\min}$ ($t_p \le 0.5\,\mathrm{s}$) to $P_{L1}$ ($t_p \ge 2.0\,\mathrm{s}$).
 Set $\mathcal{F}_{\mathrm{ok}}$ fits queued, active, KV, and switch time in $0.78\,T_{\mathrm{ttft}}^{(i)}/\kappa_{P,\mathrm{ttft}}$ unloaded ($0.70$ queued/co-decoding).
 For unloaded non-co-decoding $L_u \ge 2{,}048$, soft HoL tries $0.58\,T_{\mathrm{ttft}}^{(i)}/\kappa_{P,\mathrm{ttft}}$, then $0.85$ and $1.0$ of the $0.78$ budget capped at the prefill Pareto knee, before relaxing uncapped.
+
 Decode GPUs apply Little's-Law KV selection against $0.85\,T_{\mathrm{tpot}}/\kappa_{D,\mathrm{tpot}}$ ($0.78$ single-slot, $C \ge 2{,}048$) with a plan-clock floor at $u_{\mathrm{kv}} \ge 45\%$ (or $>18\%$ slowdown on $u_{\mathrm{kv}} \ge 30\%$ / $C \ge 4{,}096$).
 During handoffs, a knee-capped nominal floor engages at $u_{\mathrm{kv}} \ge 75\%$ (queued $\ge 65\%$).
 KV floors step up to knee-capped $q_{78} = \mathrm{nearest\_tier}(f_{\min} + 0.78(f_{\max} - f_{\min}))$ at $u_{\mathrm{kv}} \ge 85\%$ and to the knee at $\ge 94\%$ (queued $\ge 74\%/82\%$).
 On rate-adaptive draining tails (silence $\ge \max(8\,\mathrm{s}, 5\times\mathrm{IAT}_{\mathrm{EWMA}})$, $\ge 4$ parked slots), Decode DVFS minimizes cluster step energy including parked static power below the voltage cliff.
-In valleys, \texttt{PoolPlanner} parks excess slots in \texttt{ParkedL1} ($210/405\,\mathrm{MHz}$, $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$, ${\sim}150\,\mathrm{ms}$ wake bound), soft-draining Decode slots to zero before retirement to avoid HTTP~503 deadlocks.
+In valleys, \texttt{PoolPlanner} parks spare slots in \texttt{ParkedL1} ($210/405\,\mathrm{MHz}$, $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$, ${\sim}150\,\mathrm{ms}$ wake), soft-draining Decode slots to zero before retirement (avoiding HTTP~503).
 
 \paragraph{Margin-Separated 1\,Hz Shield.}
 \texttt{BudgetAwareShield} enforces $\sigma = 0.80 < \theta = 0.90$ ($10\%$ deadband, Figure~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token $1\to 2$ handoffs.
 It monitors global/per-tenant ($\ge 4$ samples) trailing p90 TTFT/TPOT, 12-step EWMA ITL, stuck prefills, and fleet-scaled KV pressure ($\lceil n_D/8 \rceil$ GPUs at $u_{\mathrm{kv}} \ge 88\%$; immediate at $\ge 94\%$).
 It suppresses L1 wakes without extending escalation cooldowns, capping isolated $\ge 94\%$ KV spikes at Lv1 under peer slack ($<72\%$ mean, $<45\%$ min) and solo unqueued prefills beside idle peers at Lv2 boosts.
-On breach, Lv1 applies pool-targeted $+2$-tier boosts to the Pareto knee ($2{,}100$--$2{,}310\,\mathrm{MHz}$), escalating in one tick to Lv2 ($2{,}520\,\mathrm{MHz}$ + node-balanced L1 wakes), with symmetric rescue (\texttt{P}$\to$\texttt{D}, \texttt{D}$\to$\texttt{P}, \texttt{D}$\to$\texttt{M}) and four decaying latches.
+On breach, Lv1 boosts target pools $+2$ tiers to the knee ($2{,}100$--$2{,}310\,\mathrm{MHz}$), escalating in one tick to Lv2 ($2{,}520\,\mathrm{MHz}$ + node-balanced L1 wakes), with symmetric rescue (\texttt{P}$\to$\texttt{D}, \texttt{D}$\to$\texttt{P}, \texttt{D}$\to$\texttt{M}) and four latches.

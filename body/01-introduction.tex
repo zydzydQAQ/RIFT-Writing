@@ -9,7 +9,7 @@ Existing serving engines commit a cluster to one static paradigm~\cite{ecoserve2
 Non-disaggregated (NoDG) chunked-prefill systems such as vLLM~\cite{kwon2023vllm} and Sarathi-Serve~\cite{agrawal2024sarathi} interleave prefill chunks and decode steps on every GPU to share KV capacity and avoid transfers.
 Applying Dynamic Voltage and Frequency Scaling (DVFS)~\cite{patel2024polca,stojkovic2025dynamollm} exposes a two-part \emph{mixed co-location and clock-coupling tax} (Figure~\ref{fig:intro_paradigm}(a)).
 Compute-bound prefill reaches its energy optimum near $\MotLlamaPfOptFreq\,\mathrm{MHz}$, whereas memory-bandwidth-bound decode cuts power by $\MotLlamaDcPowDrop\%$ at $1{,}200\,\mathrm{MHz}$ for only $\MotLlamaDcLatUp\%$ higher step latency.
-On long cold prompts ($L \ge 4{,}096$), co-locating both phases compounds fused-step interference ($\TaxColocFourKShareMinPct\%$--$\TaxColocFourKShareMaxPct\%$ at $L{=}4{,}096$; $\TaxColocLongShareMinPct\%$ at DeepSeek $L{=}8{,}192$) with SM clock mismatch ($0.0\%$ interference on $L \le 256$ for 3/4 models, \S\ref{sec:mot_coupling}).
+On long cold prompts ($L \ge 4{,}096$, $K{=}128$), co-locating both phases compounds fused-step interference ($\TaxColocFourKShareMinPct\%$--$\TaxColocFourKShareMaxPct\%$ at $L{=}4{,}096$; $\TaxColocLongShareMinPct\%$ at DeepSeek $L{=}8{,}192$) with SM clock mismatch ($0.0\%$ interference on $L \le 256$ for 3/4 models, \S\ref{sec:mot_coupling}).
 At $4{,}096$ cold tokens, this tax adds $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite-Chat ($\TaxDsFourKColoc\,\mathrm{J}$ interference + $\TaxDsFourKClk\,\mathrm{J}$ clock mismatch) and $\TaxQwenThirtyFourK\,\mathrm{J}$ on Qwen3-30B-A3B-FP8.
 
 \begin{figure}[t]

@@ -88,7 +88,7 @@ On Qwen3-30B Mix in this pre-fix gate, NoDG+DVFS edged \sysname{} ($+\GateNoDgQw
 
 \paragraph{Live Stage-1 Aligned Rate-Scale Sweep.}
 Figure~\ref{fig:eval_live_main} sweeps rates past vLLM's knee under clean RAPL ($\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$ host draw, zero background load).
-Five baselines are locked on $\LiveStageOneBaselineCurves/15$ curves ($\LiveStageOneBaselineRows$ baseline runs; $\LiveStageOneRiftRows$ paired \sysname{} runs on $\LiveStageOneCurves/15$ Llama-3.1-8B/DeepSeek-V2-Lite curves, Qwen3-30B $\LiveStageOneQwenThirtyCurves/5$ in flight, totaling $\LiveStageOneRows$ paired runs across $\LiveStageOneCells$ cells).
+Five baselines are locked on $\LiveStageOneBaselineCurves/15$ curves ($\LiveStageOneBaselineRows$ baseline runs; $\LiveStageOnePairedRiftRows$ paired \sysname{} runs on $\LiveStageOneCurves/15$ Llama-3.1-8B/DeepSeek-V2-Lite curves, Qwen3-30B $\LiveStageOneQwenThirtyCurves/5$ in flight, totaling $\LiveStageOneRows$ paired runs across $\LiveStageOneCells$ cells).
 NoDG+DVFS and FuDG+DVFS appear in the gate, 5-seed DES (\S\ref{sec:eval_des}), and ablation (\S\ref{sec:eval_ablation}).
 Across $\LiveStageOneCells$ cells, \sysname{} attains $\LiveRiftPass$ ($\LiveRiftPassPct\%$) coverage (vLLM: $\LiveVllmPass$, missing only overload), cutting GPU energy $\LiveRiftGpuSav\%$ and whole-server $\LiveRiftWsSav\%$ GeoMean.
 Baselines trade energy or SLO: GreenLLM saves $\LiveGrnGpuSav\%$ GPU ($\LiveGrnWsSav\%$ whole-server) at $\LiveGrnPass$ ($\LiveGrnMeanSlo\%$ SLO, $\LiveGrnCollapsedCells$ collapsed).
@@ -120,9 +120,9 @@ On common passing cells, \sysname{} beats GreenLLM ($\DesRiftVsGrnCommonSav\%$ v
 Its $\DesRiftFailCount/\DesSweepPerSysCells$ misses occur mainly at overload ($\DesRiftFailFullLoad$ at $1.00$; $\DesRiftFailHighLoad$ at $0.85$--$1.00$) and low-load Qwen2.5-14B Mooncake TPOT ($\DesRiftFailQwenFourteenMoonLow$ at $\le 0.65$).
 
 \sysname{} saves $\DesRiftLfQuarter\%$ at $0.25$ load via L1 parking and slack DVFS, tapering to $\DesRiftLfFull\%$ at $1.00$ load (Figure~\ref{fig:eval_des_sweep}(a)).
-On Mooncake (Figure~\ref{fig:eval_des_sweep}(b)), pure PD fails at $0.25$ load ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM).
-Despite $100\%$ TTFT attainment and $\DesMoonPdLowSteadyMinMs$--$\DesMoonPdLowSteadyMaxMs\,\mathrm{ms}$ steady TPOT on Qwen3-30B ($\DesMoonQwenLowRps\,\mathrm{rps}$), Token $1\to 2$ handoffs over short-$K$ tool calls lift TPOT p95 to $\DesMoonPdLowTpotMinMs$--$\DesMoonPdLowTpotMaxMs\,\mathrm{ms} > 80\,\mathrm{ms}$.
-\sysname{} runs Hybrid SeDG $\DesMoonRiftHybridPct\%$ ($\DesMoonRiftMixedPct\%$ Pure-Mixed) to reach $\DesMoonRiftPass$ ($\DesMoonRiftIsoSav\%$); live anchor baselines at $\LiveMoonAnchorRate\,\mathrm{rps}$ pass ($\LiveMoonDistSlo\%$ DistServe, $\LiveMoonGrnSlo\%$ / $-\LiveMoonGrnSav\%$ GreenLLM), motivating post-\texttt{p2p\_bench} reconciliation.
+On Mooncake (Figure~\ref{fig:eval_des_sweep}(b)), pure PD already fails at $0.25$ load ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM overall).
+Despite $\DesMoonQwenLowTtftMin\%$ TTFT attainment and $\DesMoonPdLowSteadyMinMs$--$\DesMoonPdLowSteadyMaxMs\,\mathrm{ms}$ steady TPOT on Qwen3-30B ($\DesMoonQwenLowRps\,\mathrm{rps}$), Token $1\to 2$ handoffs over short-$K$ tool calls lift TPOT p95 to $\DesMoonPdLowTpotMinMs$--$\DesMoonPdLowTpotMaxMs\,\mathrm{ms} > 80\,\mathrm{ms}$.
+\sysname{} runs Hybrid SeDG $\DesMoonRiftHybridPct\%$ ($\DesMoonRiftMixedPct\%$ Pure-Mixed) to reach $\DesMoonRiftPass$ ($\DesMoonRiftIsoSav\%$); live anchor baselines at $\LiveMoonAnchorRate\,\mathrm{rps}$ pass ($\LiveMoonDistSlo\%$ DistServe; GreenLLM $\LiveMoonGrnSlo\%$ SLO, $\LiveMoonGrnSav\%$ saving), motivating post-\texttt{p2p\_bench} reconciliation.
 
 \subsection{Cluster Scale-Out and Stress Regimes}
 \label{sec:eval_scale}
@@ -135,7 +135,7 @@ FuDG+DVFS falls to $\ScaleFuDgMinPass$--$\ScaleFuDgMaxPass/40$ on Agentic, while
 Figure~\ref{fig:eval_scaleout}(a) shows a safety-vs.-energy trade-off: GreenLLM passes $\ScaleGrnThirtyTwoPass$ and beats \sysname{} on 32~GPUs ($+\ScaleGrnGapThirtyTwoPp\,\mathrm{pp}$), 64~GPUs ($+\ScaleGrnGapSixtyFourPp\,\mathrm{pp}$), 128~GPUs ($+\ScaleGrnGapOneTwentyEightPp\,\mathrm{pp}$), and NVLink~900 ($+\ScaleGrnGapNvlNinePp\,\mathrm{pp}$).
 It edges NVLink~300 ($\ScaleGrnNvlThreeSav\%$ at $\ScaleGrnNvlThreePass$ vs.\ $\ScaleRiftNvlThreeSav\%$ at $\ScaleRiftNvlThreePass$) while falling to $\ScaleGrnSixteenPass$ on 16~GPUs.
 On bursty Agentic and 128-GPU Qwen3-30B Mix, Gate-2 PD$\to$M escapes (\S\ref{sec:design:supervisor}) hold Mixed for $25$--$35\,\mathrm{s}$, trading those margins for zero collapse across all seven traces (GreenLLM: $\DesGrnPassPct\%$ overall, $\DesMoonGrnPass$ Mooncake, $\LiveGrnPass$ live Stage~1).
-Figure~\ref{fig:eval_scaleout}(b) previews SLO ($\StressSloMin\times$--$\StressSloMax\times$) and burst ($\mathrm{CV} = \StressCvMin$--$\StressCvMax$) on cold ShareGPT ($h = 0\%$, \emph{DES Preview}; Stages~2--3 pending): \sysname{} passes $\StressSloRiftPass$ ($\StressSloRiftSav\%$) and $\StressCvRiftPass$ ($\StressCvRiftSav\%$) vs.\ EcoServe ($\StressSloEcoPass$/$\StressCvEcoPass$).
+Figure~\ref{fig:eval_scaleout}(b) previews SLO ($\StressSloMin\times$--$\StressSloMax\times$) and burst ($\mathrm{CV} = \StressCvMin$--$\StressCvMax$) on cold ShareGPT ($h = 0\%$, \emph{DES Preview}; Stages~2--3 pending): \sysname{} passes $\StressSloRiftPass$ ($\StressSloRiftSav\%$) and $\StressCvRiftPass$ ($\StressCvRiftSav\%$) vs.\ EcoServe ($\StressSloEcoPass$ and $\StressCvEcoPass$).
 GreenLLM also passes $\StressSloGrnPass$ ($\StressSloGrnSav\%$) and $\StressCvGrnPass$ ($\StressCvGrnSav\%$), beating \sysname{} on energy and SLO at $\mathrm{CV} = 4.0$ ($\StressCvFourGrnGeo\%$ / $\StressCvFourGrnMinSlo\%$ vs.\ $\StressCvFourRiftGeo\%$ / $\StressCvFourRiftMinSlo\%$).
 
 \subsection{Ablation, Diurnal Dynamics, and System Overhead}
