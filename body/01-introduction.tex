@@ -29,7 +29,7 @@ Unconditional PD also suffers handoff-tail collapse on warm-prefix Mooncake trac
 
 Production traffic introduces two additional hazards (\S\ref{sec:mot_tenant}).
 Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps).
-VRAM-resident L1 parking cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with $33.8/35.9\,\mathrm{ms}$ P50/P95 wake ($35.9\,\mathrm{ms}$ calibrated L20 budget; $150\,\mathrm{ms}$ uncalibrated C++ default).
+VRAM-resident L1 parking cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max wake ($35.9\,\mathrm{ms}$ calibrated L20 budget; $150\,\mathrm{ms}$ uncalibrated C++ fallback).
 Separately, dynamic topology switches and reactive DVFS sharing one latency threshold oscillate between down-clocking, boosts, and premature paradigm flips.
 
 We present \textbf{\sysname{}}, an energy-efficient LLM serving system based on frequency-decoupled selective disaggregation (Figure~\ref{fig:intro_paradigm}(c)).

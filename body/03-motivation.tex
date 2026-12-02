@@ -21,13 +21,13 @@ MoE sharpens this split: Qwen3-30B-A3B-FP8 decode drops $\MotQwenThirtyDcPowHi\!
 
 Co-locating chunked prefill and decode on a Mixed GPU imposes a two-component \emph{mixed co-location and clock-coupling tax} ($\Delta E_{\mathrm{tax}}$, Figure~\ref{fig:mot_coupling}(b)): fused-step co-location interference plus SM clock mismatch when both phases share $f_M$.
 At long cold prompts ($L{=}4{,}096, K{=}128$), co-location interference dominates the static-pool tax ($\TaxColocFourKShareMinPct\%$--$\TaxColocFourKShareMaxPct\%$ on TP=1; $\TaxColocLongShareMinPct\%$ at DeepSeek $L{=}8{,}192$), rather than clock mismatch alone.
-It adds $\TaxLlamaFourK\,\mathrm{J}$ on Llama-3.1-8B ($\TaxLlamaFourKColoc$ interference + $\TaxLlamaFourKClk\,\mathrm{J}$ clock, $\TaxLlamaFourKClkPct\%$) and $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite ($\TaxDsFourKColoc + \TaxDsFourKClk\,\mathrm{J}$, $\TaxDsFourKClkPct\%$).
+It adds $\TaxLlamaFourK\,\mathrm{J}$ on Llama-3.1-8B ($\TaxLlamaFourKColoc\,\mathrm{J}$ interference + $\TaxLlamaFourKClk\,\mathrm{J}$ clock, $\TaxLlamaFourKClkPct\%$) and $\TaxDsFourK\,\mathrm{J}$ on DeepSeek-V2-Lite ($\TaxDsFourKColoc + \TaxDsFourKClk\,\mathrm{J}$, $\TaxDsFourKClkPct\%$).
 The penalty reaches $\TaxDsEightK\,\mathrm{J}$ ($\TaxDsEightKColoc + \TaxDsEightKClk\,\mathrm{J}$) at DeepSeek $L{=}8{,}192$ and $\TaxQwenThirtyFourK\,\mathrm{J}$ ($\TaxQwenThirtyFourKColoc + \TaxQwenThirtyFourKClk\,\mathrm{J}$) on Qwen3-30B ($f_M^* = f_D^*$ across its cold grid).
 Across medium/short and decode-heavy regimes, interference and SM clock coupling jointly govern DVFS headroom and the 2D $(L, K)$ crossover.
 When prefill pressure lifts $f_M > f_D^*$, clock mismatch reaches $\TaxLlamaMaxClkJ\,\mathrm{J}$ on Llama-3.1-8B and $\TaxDsMaxClkJ\,\mathrm{J}$ ($\TaxDsMaxClkPct\%$ of $E_{\mathrm{mix}}$) on DeepSeek-V2-Lite at $K{=}1{,}536$.
 Sparse MoE models pay higher interference than dense GQA because fused batches cannot amortize disjoint expert weights across phases (fitted $w = \ProfDeepSeekAmort$--$\ProfQwenThirtyAmort$ vs.\ $\ProfLlamaAmort$ on Llama-3.1-8B).
 
-\insightbox{Insight 1}{Prefill minimizes energy near $\MotLlamaPfOptFreq\,\mathrm{MHz}$, while decode cuts power $\MotDcPowDropMin\%$--$\MotDcPowDropMax\%$ at $1{,}200\,\mathrm{MHz}$. Co-location dominates on long prompts ($\TaxLlamaFourK$--$\TaxDsEightK\,\mathrm{J}$, $\TaxColocLongShareMinPct\%$--$\TaxColocLongShareMaxPct\%$); interference and clock coupling jointly shape medium/short DVFS headroom ($\le \TaxDsMaxClkJ\,\mathrm{J}$ mismatch).}
+\insightbox{Insight 1}{Prefill minimizes energy near $\MotLlamaPfOptFreq\,\mathrm{MHz}$; decode cuts power $\MotDcPowDropMin\%$--$\MotDcPowDropMax\%$ at $1{,}200\,\mathrm{MHz}$. Co-location dominates long prompts ($\TaxLlamaFourK$--$\TaxDsEightK\,\mathrm{J}$, $\TaxColocLongShareMinPct\%$--$\TaxColocLongShareMaxPct\%$); interference and clock coupling jointly shape medium/short and decode-heavy headroom ($\le \TaxDsMaxClkJ\,\mathrm{J}$).}
 
 \subsection{2D Crossover, APC, and Fast Fabrics}
 \label{sec:mot_crossover}
@@ -46,7 +46,7 @@ On Qwen2.5-14B (TP=2), Mixed wins $\XoverQwenFourteenColdM/32$ short cells ($L \
 
 APC shifts this boundary toward local Mixed execution because prefill compute scales with $L_u = (1 - h)L$ while stateless \texttt{P}$\to$\texttt{D} transfers ship full $L$ (Figure~\ref{fig:mot_crossover}(a)).
 Raising APC from $0\%$ to $60\%$ cuts the $(L{=}4{,}096, K{=}128)$ tax $\TaxQwenThirtyApcDropX\times$ on Qwen3-30B ($\TaxQwenThirtyFourK\!\to\!\TaxQwenThirtyFourKApc\,\mathrm{J}$) and $\TaxDsApcDropX\times$ on DeepSeek-V2-Lite ($\TaxDsFourK\!\to\!\TaxDsFourKApc\,\mathrm{J}$).
-The PD-preferred region shrinks from $\XoverQwenThirtyColdPd\!\to\!\XoverQwenThirtyWarmPd/32$ (Qwen3-30B), $\XoverLlamaColdPd\!\to\!\XoverLlamaWarmPd/32$ (Llama-3.1-8B), and $\XoverDsColdPd\!\to\!\XoverDsWarmPd/32$ (DeepSeek-V2-Lite).
+The PD-preferred region shrinks $\XoverQwenThirtyColdPd\!\to\!\XoverQwenThirtyWarmPd/32$ (Qwen3-30B), $\XoverLlamaColdPd\!\to\!\XoverLlamaWarmPd/32$ (Llama-3.1-8B), and $\XoverDsColdPd\!\to\!\XoverDsWarmPd/32$ (DeepSeek-V2-Lite).
 Faster interconnects keep this boundary (Figure~\ref{fig:mot_crossover}(b)): at $900\,\mathrm{GB/s}$ NVLink~4 ($50\%$ APC), Mixed retains $\ExpOneBNvlNineMLlama/32$ cells on Llama-3.1-8B, DeepSeek-V2-Lite, and Qwen2.5-14B, plus $\ExpOneBNvlNineMQwenThirty/32$ on Qwen3-30B.
 Active-GPU idle and fixed handoffs persist regardless of wire speed, while $50\%$ APC restores Qwen2.5-14B PD feasibility at $L{=}8{,}192$ ($\ExpOneBNvlNineNeitherQwenFourteen/32$ mutually infeasible).
 
@@ -57,7 +57,7 @@ Active-GPU idle and fixed handoffs persist regardless of wire speed, while $50\%
 
 Dynamic multi-tenant traffic exposes three hazards.
 During lulls, active-idle L20s draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps).
-VRAM-resident L1 parking ($210/405\,\mathrm{MHz}$) cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max wake ($50$ cycles; $35.9\,\mathrm{ms}$ L20 budget, $150\,\mathrm{ms}$ C++ default).
+VRAM-resident L1 parking ($210/405\,\mathrm{MHz}$) cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$, waking in $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max ($50$ cycles; $35.9\,\mathrm{ms}$ calibrated budget, $150\,\mathrm{ms}$ fallback).
 Rigid PD silos fragment capacity and expose short-output handoff tails (\S\ref{sec:eval_des}: $\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM on Mooncake), while shared-threshold controllers ping-pong between down-clocking, boosts, and decode drains.
 
 \insightbox{Insight 3}{Capturing low-load savings without SLO collapse requires sub-second L1 parking, adaptive Pure-Mixed/Pure-PD/Hybrid switching, and stability guards separating slow planning from fast protection.}

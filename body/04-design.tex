@@ -1,7 +1,7 @@
 \section{\sysname{} Design}
 \label{sec:design}
 
-\sysname{} co-optimizes topology, routing, and frequency: overview (\S\ref{sec:design:overview}), discrete B\&B planning (\S\ref{sec:design:planner}), supervision (\S\ref{sec:design:supervisor}), and fast control (\S\ref{sec:design:fast}).
+\sysname{} integrates architecture (\S\ref{sec:design:overview}), discrete B\&B (\S\ref{sec:design:planner}), supervision (\S\ref{sec:design:supervisor}), and fast control (\S\ref{sec:design:fast}).
 
 \subsection{Architecture Overview}
 \label{sec:design:overview}
@@ -74,8 +74,8 @@ Because output length $K$ is unknown at arrival ($K_{\min} = 0$), \texttt{PoolPl
 It sweeps \texttt{apc\_\allowbreak keep\_\allowbreak ratio} $h_{\mathrm{keep}}$ across $\{0.35, 0.55, 1.0\}$ when forecast prefix hit rate $\ge 0.15$ (else $\{0.45, 1.0\}$, default $0.45$; $1.0$ off), retaining arrivals on \texttt{M} when $h \ge h_{\mathrm{keep}}$ and $L_u < \min(2{,}048, \max(1{,}024, 2\tau))$.
 In Hybrid mode, $L_u < \tau$ stays on \texttt{M} and $L_u \ge \tau$ takes \texttt{P}$\to$\texttt{D} unless retained by this guard or live cache affinity; $\tau = 0$ gives Pure-PD ($n_M = 0$) and $\tau = \infty$ Pure-Mixed ($n_P = n_D = 0$).
 
-\paragraph{Separable B\&B DP.}
-Over horizon $H{=}60\,\mathrm{s}$, \texttt{PoolPlanner} minimizes cluster energy across $(n_P, n_D, n_M, n_{L1})$, clocks $(f_P, f_D, f_M)$, and SeDG gate $(\tau, h_{\mathrm{keep}})$, aligning pure Prefill power to vLLM's $4{,}096$-token batch cap with $c_M{=}2{,}048$ pinned (\S\ref{sec:disc}):
+\paragraph{Discrete Separable B\&B DP.}
+Over horizon $H{=}60\,\mathrm{s}$, \texttt{PoolPlanner} minimizes cluster energy across slot allocations $(n_P, n_D, n_M, n_{L1})$, clock tiers $(f_P, f_D, f_M)$, and SeDG gate $(\tau, h_{\mathrm{keep}})$, aligning pure Prefill power to vLLM's $4{,}096$-token batch cap with $c_M{=}2{,}048$ pinned (\S\ref{sec:disc}):
 \begin{equation}
   J = H\bigl(\bar{P}_P \!+\! \bar{P}_D \!+\! \bar{P}_M \!+\! r_d \Delta E_{\mathrm{kv}}^{\mathrm{dma}}(\bar{L}_{\mathrm{tx}}, x) \!+\! g n_{L1} P_{L1}\bigr) \!+\! E_{\mathrm{tr}}.
   \label{eq:planner_obj}
@@ -85,11 +85,12 @@ Here $r_d \le r$ is the disaggregated rate and $\Delta E_{\mathrm{kv}}^{\mathrm{
 Term $E_{\mathrm{tr}}$ prices DVFS switches, L1 wakes, and drain-scaled transitions.
 Feasibility enforces per-tenant $\mathrm{TTFT} \le \sigma T_{\mathrm{ttft}}$ and $\mathrm{TPOT} \le \sigma T_{\mathrm{tpot}}$ ($\sigma = 0.80$), $M/G/c$ Erlang-C HoL queueing, and dynamic usable KV caps (p95 headroom up to $78\%$--$90\%$) with an $85\%$ KV-pressure clock floor.
 Demand uses 20-bin Hamilton-apportioned quadrature (256-request window) plus an unaveraged 21-point trapezoidal KV-handoff grid evaluated at weighted empirical-CDF $F^{-1}(0.95)$.
-Transfer latency adds PCIe Gen4 fan-in contention $1 + 0.35(1 - x)\min([n_P/n_D - 1]_+, 2)$ for cross-node fraction $x$ (omitted on full-bisection NVLink), and \texttt{PoolPlanner} rejects Pure-PD/Hybrid pairs at $\rho_{\mathrm{fab}} \ge 0.72$.
+Transfer latency adds PCIe Gen4 fan-in contention $1 + 0.35(1 - x)\min([n_P/n_D - 1]_+, 2)$ for cross-node fraction $x$ (omitted on full-bisection NVLink), and \texttt{PoolPlanner} rejects Pure-PD and Hybrid pairs when fabric load $\rho_{\mathrm{fab}} \ge 0.72$.
 
 Over the discrete topology, DVFS, and candidate gate grid (up to \texttt{kMaxAutoGates}${=}6$ deduplicated $(\tau, h_{\mathrm{keep}})$ gates), precomputed $M(n_M)$ energies $J_M$ and zero-cross-node lower bounds $J_P^{\mathrm{lb}}(n_P), J_D^{\mathrm{lb}}(n_D)$ prune $>99\%$ of combinations via monotonic $O(1)$ bounds.
-B\&B is exact over this discrete grid for $\le 16$ slots and applies bounded Hybrid slack ($1.15\times$--$1.25\times$ above 16 slots) to stay $<5\,\mathrm{ms}$: $\PlannerEightCand$ candidates on 8~GPUs in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ (P50) and $\PlannerSixtyFourCand$ on 64~GPUs in $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$ (Algorithm~\ref{alg:plan_sup}).
-When all plans fail under overload, \texttt{PoolPlanner} emits a capacity-maximizing fallback per paradigm for supervision.
+B\&B is exact over this discrete grid for $\le 16$ slots and bounds secondary Hybrid-escape search ($1.15\times$--$1.25\times$ of best above 16 slots) to stay $<5\,\mathrm{ms}$.
+It evaluates $\PlannerEightCand$ candidates on 8~GPUs in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ (P50) and $\PlannerSixtyFourCand$ on 64~GPUs in $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$ (Algorithm~\ref{alg:plan_sup}).
+When all plans fail under overload, \texttt{PoolPlanner} emits a capacity-maximizing fallback per paradigm for \texttt{PlanSupervisor} gating.
 
 \begin{algorithm}[t]
   \caption{Slow-Loop Planning and 3-Gate Supervision}
@@ -187,7 +188,7 @@ During handoffs, a knee-capped nominal floor engages at $u_{\mathrm{kv}} \ge 75\
 KV floors step up to knee-capped $q_{78} = \mathrm{nearest\_tier}(f_{\min} + 0.78(f_{\max} - f_{\min}))$ at $u_{\mathrm{kv}} \ge 85\%$ and to the knee at $\ge 94\%$ (queued $\ge 74\%/82\%$).
 On draining tails (silence $\ge \max(8\,\mathrm{s}, 5\times\mathrm{IAT}_{\mathrm{EWMA}})$, $\ge 4$ parked), Decode DVFS minimizes cluster step energy including parked draw below the voltage cliff.
 In valleys, \texttt{PoolPlanner} soft-drains Decode slots before \texttt{ParkedL1} (no HTTP~503): L20 locks $210\,\mathrm{MHz}$ SM and $405\,\mathrm{MHz}$ GDDR6 (vs.\ $9{,}001\,\mathrm{MHz}$; $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$), while HBM2e GPUs (A800) use SM-only park ($210\,\mathrm{MHz}$).
-Across $50$ NVML cycles, L20 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess); calibrated L20 profiles budget P95 (\texttt{l1\_\allowbreak wake\_s}${=}0.03593\,\mathrm{s}$), with a $150\,\mathrm{ms}$ uncalibrated C++ default.
+Across $50$ NVML cycles, L20 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess); calibrated L20 profiles budget P95 (\texttt{l1\_\allowbreak wake\_s}${=}0.03593\,\mathrm{s}$), while the uncalibrated C++ fallback uses $150\,\mathrm{ms}$.
 
 \paragraph{Margin-Separated 1\,Hz Shield.}
 \texttt{BudgetAwareShield} enforces $\sigma = 0.80 < \theta = 0.90$ ($10\%$ deadband, Figure~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token $1\to 2$ handoffs.

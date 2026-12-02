@@ -25,10 +25,12 @@ We evaluate \sysname{} on live $8\times$L20 hardware and 2--128~GPU DES across c
 \label{sec:eval_setup}
 
 \paragraph{Hardware Testbed and Models.}
-Live runs use $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe Gen4 $\times 16$, dual-socket RAPL) on vLLM~0.10.1.1~(V1), profiling Llama-3.1-8B (TP=1), Qwen2.5-14B (TP=2, $1.75\times$ TTFT), DeepSeek-V2-Lite (TP=1), and Qwen3-30B-A3B-FP8 (TP=1; Table~\ref{tab:eval_profiles}).
+Live runs use $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe~Gen4~$\times 16$, dual-socket RAPL) on vLLM~0.10.1.1~(V1).
+Table~\ref{tab:eval_profiles} profiles Llama-3.1-8B, DeepSeek-V2-Lite, Qwen3-30B-A3B-FP8 (TP=1), and Qwen2.5-14B (TP=2, $1.75\times$ TTFT).
 Holdout MAPE stays $<5\%$: \MapeTtftRange\% TTFT, \MapeTpotRange\% TPOT, \MapeEnergyRange\% overall, \MapeMixEnergyRange\% Mixed, \MapePdEnergyRange\% PD energy.
-Isolated KV probes show higher MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) from two effects, while end-to-end PD error stays $\le \ProfLlamaPdEnergyMape\%$ (DES final-chunk snapping removes sub-step lag).
-Under \texttt{PUT\_\allowbreak ASYNC} pipelined DMA, Qwen3-30B and Llama-3.1-8B Stage-2 probes see only the exposed post-prefill tail (below direct-P2P wire time), whereas sub-$10\,\mathrm{ms}$ MLA transfers (DeepSeek-V2-Lite) incur $20\,\mathrm{ms}$ NVML prefill-power bleed-over.
+Isolated KV probes show higher MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) from two effects, while end-to-end PD energy ($\le \ProfLlamaPdEnergyMape\%$) and TTFT (\MapeTtftRange\%) stay low.
+Under \texttt{PUT\_\allowbreak ASYNC} pipelined DMA, Qwen3-30B and Llama-3.1-8B Stage-2 timing probes see only the exposed post-prefill tail (below direct-P2P wire bandwidth).
+Sub-$10\,\mathrm{ms}$ MLA transfers (DeepSeek-V2-Lite) incur $20\,\mathrm{ms}$ NVML prefill-power bleed-over in energy probes (DES final-chunk snapping removes sub-step lag).
 
 For TP=1, host CPU+DRAM power fits RAPL via $\RaplBaseW\,\mathrm{W}\cdot(N / G_{\mathrm{node}}) + \RaplSlope\,P_{\mathrm{gpu}}$ ($\DesRaplCalMape\%$ MAPE, $\DesRaplCalRows$ clean runs $\le \RaplCleanMaxW\,\mathrm{W}$, excl.\ $\DesRaplContamRows$ CPU-contaminated).
 TP=2 diurnal runs add $+\DesRaplTpTwoExtraMinW$--$\DesRaplTpTwoExtraMaxW\,\mathrm{W}$ Ray/NCCL polling ($\DesRaplTpTwoMape\%$ under TP=1 fit; $\DesRaplTpTwoAwareMape\%$ with $+\RaplTpTwoExtraW\,\mathrm{W}$).
@@ -74,7 +76,7 @@ Table~\ref{tab:eval_workloads} lists seven traces: four raw datasets (ShareGPT-V
 All baselines share vLLM~V1, identical profiles, boot NCCL warmup, and uniform P2P flags on PD systems (\texttt{RIFT\_\allowbreak LOAD\_\allowbreak KV\_\allowbreak ASYNC=1} live; \texttt{RIFT\_\allowbreak P2P\_\allowbreak APC\_\allowbreak SKIP=1} live/DES).
 Core baselines are \textbf{vLLM}~\cite{kwon2023vllm} (Mixed, $2{,}520\,\mathrm{MHz}$, $=1.0$), \textbf{NoDG+DVFS} (Mixed + \sysname{} DVFS/L1), \textbf{DistServe}~\cite{zhong2024distserve} (PD, $2{,}520\,\mathrm{MHz}$), and \textbf{FuDG+DVFS} (PD + \sysname{} DVFS/L1).
 Cluster policies add \textbf{DynamoLLM}~\cite{stojkovic2025dynamollm} (Mixed pool DVFS), \textbf{EcoServe}~\cite{du2025ecoserve} (temporal disaggregation + dynamic consolidation, no DVFS), and \textbf{GreenLLM}~\cite{greenllm2026} (pure-PD SLO DFS, idle at $f_{\min}$).
-For conservative fairness, consolidating dynamic baselines (NoDG+DVFS, FuDG+DVFS, DynamoLLM, EcoServe) use our L1 idle-GPU parking when slots consolidate, avoiding inflated savings.
+For conservative fairness, consolidating dynamic baselines (NoDG+DVFS, FuDG+DVFS, DynamoLLM, EcoServe) use our L1 idle-GPU parking when slots consolidate, avoiding inflated \sysname{} savings.
 Energy reports $\mathrm{J/gT}$ on Iso-SLO cells ($\ge 90.0\%$ SLO for both system and vLLM) alongside pass fractions.
 
 \subsection{Live \texorpdfstring{$8\times$L20}{8xL20} Hardware Evaluation}
@@ -87,7 +89,8 @@ FuDG+DVFS passes $\GateFudgPass$ ($\GateFudgGpuGeo\%$, $\GateFudgQwenMixSlo\%$ S
 On Qwen3-30B Mix, NoDG+DVFS edged \sysname{} ($+\GateNoDgQwenMixGpuSav\%$ vs.\ $+\GateRiftQwenMixGpuSavTwo\%$; $\GateNoDgQwenMixSlo\%$ vs.\ $\GateRiftQwenMixSlo\%$ SLO).
 
 \paragraph{Live Stage-1 Aligned Rate-Scale Sweep.}
-Figure~\ref{fig:eval_live_main} sweeps rates past vLLM's knee under clean RAPL ($\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$, idle host), locking 5 baselines on $\LiveStageOneBaselineCurves/15$ curves ($\LiveStageOneBaselineRows$ runs; $\LiveStageOnePairedRiftRows$ paired \sysname{} runs on $\LiveStageOneCurves/15$ Llama-3.1-8B/DeepSeek-V2-Lite curves, Qwen3-30B $\LiveStageOneQwenThirtyCurves/5$ in flight, $\LiveStageOneRows$ paired runs across $\LiveStageOneCells$ cells).
+Figure~\ref{fig:eval_live_main} sweeps rates past vLLM's knee under clean RAPL ($\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$, idle host), locking 5 baselines on $\LiveStageOneBaselineCurves/15$ curves ($\LiveStageOneBaselineRows$ runs).
+Paired \sysname{} covers $\LiveStageOneCurves/15$ Llama-3.1-8B/DeepSeek-V2-Lite curves ($\LiveStageOnePairedRiftRows$ runs, $\LiveStageOneRows$ paired across $\LiveStageOneCells$ cells; Qwen3-30B $\LiveStageOneQwenThirtyCurves/5$ in flight).
 NoDG+DVFS and FuDG+DVFS appear in the gate, DES (\S\ref{sec:eval_des}), and ablation (\S\ref{sec:eval_ablation}).
 Across $\LiveStageOneCells$ cells, \sysname{} attains $\LiveRiftPass$ ($\LiveRiftPassPct\%$) vs.\ vLLM's $\LiveVllmPass$ (overload misses only), saving $\LiveRiftGpuSav\%$ GPU and $\LiveRiftWsSav\%$ whole-server GeoMean.
 GreenLLM saves $\LiveGrnGpuSav\%$ GPU ($\LiveGrnWsSav\%$ whole-server) at $\LiveGrnPass$ ($\LiveGrnMeanSlo\%$ SLO, $\LiveGrnCollapsedCells$ collapsed); on its $\LiveGrnCommonCells$ Iso-SLO cells, \sysname{} saves $\LiveRiftVsGrnCommonGpuSav\%$ vs.\ $\LiveGrnCommonGpuSav\%$.
@@ -111,7 +114,8 @@ Per curve (Figure~\ref{fig:eval_live_main}(b)), \sysname{} saves $\LiveRiftMinCu
   \label{fig:eval_ablation}
 \end{figure*}
 
-Across 4 models, 7 workloads, 5 loads ($0.25$--$1.00$), and 5 seeds ($\DesSweepTotalRuns$ runs, $\DesSweepPerSysCells$ cells/system via \texttt{DesQueueAdapter}, Figure~\ref{fig:eval_des_sweep}), \sysname{} passes $\DesRiftPassCount/\DesSweepPerSysCells$ ($\DesRiftPassPct\%$), achieving $\DesRiftIsoSav \pm \DesRiftIsoStd\%$ Iso-SLO saving and \#1 unfiltered GeoMean ($\DesRiftAllSav\%$).
+Across 4 models, 7 workloads, 5 loads ($0.25$--$1.00$), and 5 seeds ($\DesSweepTotalRuns$ runs, $\DesSweepPerSysCells$ cells/system via \texttt{DesQueueAdapter}, Figure~\ref{fig:eval_des_sweep}), \sysname{} passes $\DesRiftPassCount/\DesSweepPerSysCells$ ($\DesRiftPassPct\%$).
+It achieves $\DesRiftIsoSav \pm \DesRiftIsoStd\%$ Iso-SLO saving ($\pm 1\sigma$, 5 seeds) and \#1 unfiltered GeoMean ($\DesRiftAllSav\%$).
 NoDG+DVFS passes $\DesNoDgPassPct\%$ at $\DesNoDgIsoSav \pm \DesNoDgIsoStd\%$ ($-\DesRiftOverNoDgPp\,\mathrm{pp}$), quantifying co-location and clock-coupling tax.
 FuDG+DVFS hits $\DesFuDgIsoSav \pm \DesFuDgIsoStd\%$ yet loses $\DesRiftOverFuDgPassPp\,\mathrm{pp}$ coverage ($\DesFuDgPassPct\%$); GreenLLM ($\DesGrnPassPct\%$, $\DesGrnIsoSav \pm \DesGrnIsoStd\%$), DistServe ($\DesDistPassPct\%$, $\DesDistIsoSav\%$), and DynamoLLM ($\DesDynPassPct\%$, $\DesDynIsoSav\%$) drop further.
 On common passing cells, \sysname{} beats GreenLLM ($\DesRiftVsGrnCommonSav\%$ vs.\ $\DesGrnCommonSav\%$, $\DesGrnCommonCells$ cells) and stays within $\DesFuDgOverRiftCommonPp\,\mathrm{pp}$ of FuDG+DVFS ($\DesRiftVsFuDgCommonSav\%$ vs.\ $\DesFuDgCommonSav\%$, $\DesFuDgCommonCells$ cells) with $+\DesRiftOverFuDgExtraPass$ passes.
@@ -162,4 +166,4 @@ Full \sysname{} saves $\AbFullSav\%$ ($\AbFullPass$, $\AbFullSlo\%$ SLO), avoidi
 On the 30-min Qwen2.5-14B TP=2 diurnal trace (Figure~\ref{fig:eval_ablation}(b)), \sysname{} parks $\DiurnalMaxParkedSlots$ L1 slots, saving $\DiurnalRiftSav\%$ ($\DiurnalRiftSlo\%$ SLO) vs.\ GreenLLM's $+\DiurnalGrnWorse\%$ ($\DiurnalGrnSlo\%$) in DES Preview (live Stage-5 GreenLLM: $\LiveDiurnalGrnSav\%$ at $\LiveDiurnalGrnSlo\%$ SLO).
 
 Table~\ref{tab:eval_microbench} reports pre-fix costs ($N{=}\PlannerEightIters$/$\PlannerSixtyFourIters$ at 8/64~GPUs; $N{\ge}100$ queued): planning uses $<0.07\%$ of $6$--$10\,\mathrm{s}$ ($\PlannerEightPFiftyUs\,\mu\mathrm{s}$ / $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$) with $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks and zero live NCCL inits.
-L20 L1 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max over $50$ cycles ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess; $35.9\,\mathrm{ms}$ calibrated \texttt{l1\_\allowbreak wake\_s}${=}0.03593\,\mathrm{s}$, $150\,\mathrm{ms}$ uncalibrated C++ default).
+L20 L1 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max over $50$ cycles ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess; $35.9\,\mathrm{ms}$ calibrated \texttt{l1\_\allowbreak wake\_s}${=}0.03593\,\mathrm{s}$, $150\,\mathrm{ms}$ uncalibrated C++ fallback).

@@ -74,4 +74,4 @@ This document is the single authoritative engineering and writing specification 
 1. Five complete elements per published entry (full authors, complete title, venue, year, pages/article number).
 2. Uniform `"Proceedings of the <Full Venue Name> (<ACRONYM>)"` format across all `@inproceedings`.
 3. `{...}` brace protection on all acronyms and proper nouns; consistent Title Case.
-4. Full author lists (zero `and others`); correct 1-, 2-, and 3+-author inline citations; include peer-reviewed OSDI literature (`Orca`, `AlpaServe`, `DistServe`, `Sarathi-Serve`, `Llumnix`, `EcoServe (OSDI '26)`) and `GreenLLM (DAC '26)`.
+4. Full author lists (zero `and others`); correct 1-, 2-, and 3+-author inline citations; include peer-reviewed OSDI literature (`Orca`, `AlpaServe`, `DistServe`, `Sarathi-Serve`, `Llumnix`), `EcoServe (arXiv:2504.18154)`, and `GreenLLM (DAC '26)`.
