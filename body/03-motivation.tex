@@ -56,7 +56,8 @@ Active-GPU idle and fixed handoffs persist regardless of wire speed, while $50\%
 \label{sec:mot_tenant}
 
 Dynamic multi-tenant workloads expose three hazards.
-During lulls, an active-idle L20 at $2{,}520\,\mathrm{MHz}$ draws $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps), whereas VRAM-resident floor locking ($210/405\,\mathrm{MHz}$) cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ ($33.8/36.4\,\mathrm{ms}$ P50/max measured wake; $150\,\mathrm{ms}$ planner safety bound).
+During lulls, an active-idle L20 at $2{,}520\,\mathrm{MHz}$ draws $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps).
+VRAM-resident L1 parking ($210/405\,\mathrm{MHz}$) cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$, waking in $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max (conservative $150\,\mathrm{ms}$ planner bound).
 Rigid PD silos fragment capacity and expose short-output handoff tails: in 5-seed sweeps (\S\ref{sec:eval_des}), FuDG+DVFS passes $\DesMoonFuDgPass$ and GreenLLM $\DesMoonGrnPass$ on Mooncake.
 Controllers sharing one threshold ping-pong between down-clocking, boosts, and draining decode pools under KV pressure.
 

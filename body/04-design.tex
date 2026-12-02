@@ -27,7 +27,7 @@ These three timescales decouple cleanly: the slow loop updates pool roles and Se
 \paragraph{4-Mode 9-Tier Physical Model.}
 \texttt{PerfEnergyModel} models Prefill, Decode, Mixed steps, and KV transfer across nine SM tiers $\mathcal{F}$ ($600$--$2{,}520\,\mathrm{MHz}$), using regime-specific interpolants ($1/f$ prefill, $f^{-\gamma}$ decode with $\gamma \in [0.05, 1.0]$, linear static power, and $f^{2.2}$ dynamic power).
 PAVA isotonic regression and upper-bounded NNLS enforce monotonic latency and PCIe Gen4 ceilings ($\le 25\,\mathrm{GB/s}\times g$ per link, $\le 64\,\mathrm{GB/s}$ aggregate) while preserving NVLink.
-Fit and runtime preserve non-monotonic tiers without downward clamping ($\mathrm{PIX} < \mathrm{NODE}/\mathrm{SYS}$ under ACS; $\mathrm{TP} \ge 2$ \texttt{PIX} uses $\max(\mathrm{base}, \mathrm{NODE})$).
+Both \texttt{p2p\_\allowbreak bench.py} and runtime preserve measured non-monotonic tiers without downward clamping ($\mathrm{PIX} < \mathrm{NODE}/\mathrm{SYS}$ under PCIe ACS; $\mathrm{TP} \ge 2$ zeroes \texttt{PIX} for \texttt{NODE}/\texttt{SYS}).
 Prefill captures $O(L_u^2)$ attention and MoE activation $(1 - e^{-L_u/80})$; Decode models weights, MoE routing $\ln(1 + 2B)$, batch compute, and $B \cdot C$ KV reads.
 Mixed iterations run prefill slice $L_{\mathrm{ch}} = \max(32, \min(L_u, \max(32, c_M - B)))$ ($n_{\mathrm{ch}} = \lceil L_u / L_{\mathrm{ch}} \rceil$ chunks, chunk prefill latency $t_c$) alongside $B$ decodes in step time $t_s = \max(t_c, t_d, \alpha(t_c + t_d) - w\min(t_c, t_w))$.
 Here $\alpha \equiv \alpha(B, L_{\mathrm{ch}}, C)$ is a clamped state-dependent interference factor, $w \in [0, 1]$ is weight amortization, and $t_w$ is decode weight-streaming latency.
@@ -108,7 +108,7 @@ When all plans fail under overload, \texttt{PoolPlanner} emits a capacity-maximi
         \State Evaluate exact $J$ (Eq.~\ref{eq:planner_obj}) over $(f_P, f_D, f_M)$; update $\Pi^*$
       \EndFor
     \EndFor
-    \State \textbf{if} $\rho_{\mathrm{fab}} \ge 0.88$ \textbf{then return} Pure-M escape \Comment{Gate 1}
+    \State \textbf{if} $N {\le} G_{\mathrm{node}} \land \rho_{\mathrm{fab}} \ge 0.88$ \textbf{then return} Pure-M escape \Comment{Gate 1}
     \State \textbf{if} PD KV/batch/ITL collapse \textbf{then return} escape \Comment{Gate 2}
     \State \textbf{if} M-leave veto \textbf{or} healthy PD \textbf{then return} $\Pi_{\mathrm{cur}}$ \Comment{Gate 2}
     \State \textbf{if} $\mathrm{gain}(\Pi^*) \ge 3\% \land$ cooldown/streak \textbf{then return} $\Pi^*$ \Comment{Gate 3}
@@ -164,7 +164,8 @@ For committed KV util.\ $u \equiv u_{\mathrm{kv}}$, two-stage anti-herding adds 
 Here $\hat{t}_1, \hat{t}_2$ are predicted TTFT/TPOT, $T_{\mathrm{tpot}}^{\mathrm{eff}} = \min(T_{\mathrm{tpot}}^{(i)}, T_{\mathrm{tpot}}^{\mathrm{co}})$, $\tilde{e} = e / \max(10, e + 150)$ normalizes delta energy $e$ (J), and $B_D, B_M$ are \texttt{D}/\texttt{M} batches (Hybrid checks Mixed co-tenant TPOT first).
 On \texttt{M}, $h_M \in [0, 1]$ is cached prefix ratio ($0$ under waits, block shortage, or $\ge 93\%$ live KV), so $-0.35 h_M$ rewards APC affinity and $(1{-}0.65 h_M)$ discounts batch/balance.
 
-On PD, $\delta_{\mathrm{loc}}$ scores intra-node latency with concurrency-aware ACS routing (\S\ref{sec:impl}: faster single-flow \texttt{NODE} at low load; disjoint \texttt{PIX} at high per-node load, $\ge 3$ \texttt{P}/\texttt{D} slots and $\ge 2$ flows), adds cross-node NIC fan-in $(m_D{-}2)/m_D$ ($m_D \ge 3$, tapered at $60\%$--$80\%$ KV), and pairs with Decode APC reward $\delta_{\mathrm{apc}} \ge 0$.
+On PD, $\delta_{\mathrm{loc}}$ runs concurrency-aware ACS routing (\S\ref{sec:impl}): low per-node load prefers single-flow \texttt{NODE}, while high load ($\ge 3$ \texttt{P} and $\ge 3$ \texttt{D} slots, $\ge 2$ flows) prefers disjoint \texttt{PIX}.
+It adds cross-node NIC fan-in $(m_D{-}2)/m_D$ ($m_D \ge 3$, tapered $60\%$--$80\%$ KV) and Decode APC reward $\delta_{\mathrm{apc}} \ge 0$.
 Term $\delta_{\mathrm{aux}}$ sums \texttt{d\_\allowbreak seq\_\allowbreak bal\_\allowbreak pen}, \texttt{lane\_\allowbreak pen}, and \texttt{p\_\allowbreak cotenant\_\allowbreak pen}; on \texttt{M}, $\delta_{\mathrm{M}} = \delta_{\mathrm{pref}} + \delta_{\mathrm{aff}} + (1{-}0.65 h_M)\delta_{\mathrm{bal}}$ sums prefill contention, large-pool TPOT/chunk affinity, and APC-discounted batch balance.
 Hybrid routes short tight-TTFT prompts to \texttt{M} first; for $n_P n_D > 64$, node-local \texttt{(P, D)} shortlisting preserves locality.
 Dimensionless prefill lanes on \texttt{P} isolate tight-TTFT requests ($T_{\mathrm{ttft}}^{(i)} \le 0.75\,\bar{T}_{\mathrm{ttft}}$, unloaded peak prefill $\le 0.30\,T_{\mathrm{ttft}}^{(i)}$) from loose prompts ($T_{\mathrm{ttft}}^{(i)} \ge 0.80\,\bar{T}_{\mathrm{ttft}}$).
@@ -184,7 +185,8 @@ Decode GPUs apply Little's-Law KV selection against $0.85\,T_{\mathrm{tpot}}/\ka
 During handoffs, a knee-capped nominal floor engages at $u_{\mathrm{kv}} \ge 75\%$ (queued $\ge 65\%$).
 KV floors step up to knee-capped $q_{78} = \mathrm{nearest\_tier}(f_{\min} + 0.78(f_{\max} - f_{\min}))$ at $u_{\mathrm{kv}} \ge 85\%$ and to the knee at $\ge 94\%$ (queued $\ge 74\%/82\%$).
 On draining tails (silence $\ge \max(8\,\mathrm{s}, 5\times\mathrm{IAT}_{\mathrm{EWMA}})$, $\ge 4$ parked), Decode DVFS minimizes cluster step energy including parked draw below the voltage cliff.
-In valleys, \texttt{PoolPlanner} soft-drains Decode slots before \texttt{ParkedL1} (no HTTP~503): L20 GDDR6 locks $210/405\,\mathrm{MHz}$ (vs.\ $9{,}001\,\mathrm{MHz}$; $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$), waking in $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess; $150\,\mathrm{ms}$ \texttt{l1\_\allowbreak wake\_s} bound), whereas fixed-memory HBM2e GPUs (A800) use SM-only L1 park ($210\,\mathrm{MHz}$).
+In valleys, \texttt{PoolPlanner} soft-drains Decode slots before \texttt{ParkedL1} (no HTTP~503): L20 locks $210\,\mathrm{MHz}$ SM and $405\,\mathrm{MHz}$ GDDR6 (vs.\ $9{,}001\,\mathrm{MHz}$; $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$), while HBM2e GPUs (A800) use SM-only park ($210\,\mathrm{MHz}$).
+Measured L20 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess; $150\,\mathrm{ms}$ \texttt{l1\_\allowbreak wake\_s} bound).
 
 \paragraph{Margin-Separated 1\,Hz Shield.}
 \texttt{BudgetAwareShield} enforces $\sigma = 0.80 < \theta = 0.90$ ($10\%$ deadband, Figure~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token $1\to 2$ handoffs.

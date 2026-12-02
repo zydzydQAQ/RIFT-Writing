@@ -1,7 +1,7 @@
 \section{Discussion and Limitations}
 \label{sec:disc}
 
-\paragraph{Empirical Negative Findings (Disabled or Retired).}
+\paragraph{Empirical Negative Findings (Retired).}
 Three mechanisms proved net-negative.
 \emph{Mixed-Pool Temporal Windowing} paused decode during short prefills; across $\NegTwPairedRuns$ paired runs, $\NegTwPurePdRuns/\NegTwPairedRuns$ ran Pure-PD and $\NegTwMixedRuns$ Mixed/Hybrid runs had zero activations (identical energy); narrow slack under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks led us to retire it.
 \emph{Tier-2 CuMem TP Scaling} (\texttt{L2}, retired) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D).
