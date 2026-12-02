@@ -2,14 +2,17 @@
 \label{sec:related}
 
 \paragraph{Batching, Memory, and Multi-Tenant Serving.}
-Orca~\cite{yu2022orca} introduced iteration-level batching, vLLM~\cite{kwon2023vllm} curbed KV fragmentation via PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
-vAttention~\cite{prabhu2025vattention} and LoongServe~\cite{wu2024loongserve} optimize virtual KV and sequence parallelism; AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex at peak clocks without addressing co-location, clock coupling, or idle draw.
+Orca~\cite{yu2022orca} introduced iteration-level batching, vLLM~\cite{kwon2023vllm} curbed fragmentation via PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
+vAttention~\cite{prabhu2025vattention} and LoongServe~\cite{wu2024loongserve} optimize virtual KV and sequence parallelism; AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex at peak clocks, ignoring co-location, clock coupling, and idle draw.
 
-\paragraph{Disaggregated Serving.}
-DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} split phases across dedicated pools or KV tiers; EcoServe~\cite{ecoserve2026} cuts transfers via temporal disaggregation without DVFS.
-At peak clocks, EcoServe leaves decode slack and clock coupling unrecovered; static PD pays full-$L$ KV penalties on warm-APC/short traffic and decouples topology from DVFS.
+\paragraph{Disaggregated and Hybrid.}
+DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} split phases across static pools or KV tiers, paying full-$L$ KV handoffs on warm-APC/short traffic.
+EcoServe~\cite{du2025ecoserve} cuts transfers via temporal disaggregation at peak clocks without DVFS.
+Hybrid goodput engines---TaiChi~\cite{wang2025taichi} (latency shifting across aggregated/disaggregated roles) and DynaServe~\cite{ruan2025dynaserve} (elastic tandem PD)---omit DVFS and energy co-optimization.
+semi-PD~\cite{hong2025semipd} slices SMs via MPS over unified memory, binding P/D phases to one clock domain unlike \sysname{}'s clock-decoupled P/D/M pools.
 
-\paragraph{GPU Energy and DVFS.}
-Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} optimize training energy; Clover~\cite{li2023clover} trades accuracy across variants (\sysname{} keeps exact weights).
-POLCA~\cite{patel2024polca} caps power, DynamoLLM~\cite{stojkovic2025dynamollm} scales Mixed pools with co-location and clock coupling, and GreenLLM~\cite{greenllm2026} pairs pure PD with DVFS yet collapses on high-APC and bursty traffic (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
-\sysname{} unifies Pure-Mixed, Pure-PD, and Hybrid pools with SeDG, slack DVFS, L1 parking, and 1\,Hz shielding.
+\paragraph{GPU Energy \& DVFS.}
+Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} optimize training energy; Clover~\cite{li2023clover} trades accuracy (\sysname{} keeps exact weights).
+POLCA~\cite{patel2024polca} caps power, $\mu$-Serve~\cite{qiu2024userve} manages DL power without PD/SeDG switching, and DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply pool or predictive DVFS on fixed co-located serving.
+GreenLLM~\cite{greenllm2026} and VoltanaLLM~\cite{yu2025voltanallm} pair fixed PD topologies with SLO/feedback DVFS and routing, risking high-APC/short-output collapse (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}).
+\sysname{} co-optimizes Mixed/PD/Hybrid topologies with arrival-time SeDG gating, slack DVFS, L1 parking, and 1\,Hz shielding.

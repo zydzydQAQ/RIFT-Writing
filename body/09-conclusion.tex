@@ -1,6 +1,6 @@
 \section{Conclusion}
 \label{sec:conc}
 
-Energy-efficient LLM serving cannot commit to one static paradigm: Mixed pays a co-location and clock-coupling tax on cold prompts, while static PD wastes KV handoffs on short or warm-APC traffic.
-\sysname{} unifies Pure-Mixed, Pure-PD, and Hybrid pools via C++17 \texttt{PoolPlanner}, 3-gate \texttt{PlanSupervisor}, APC-aware routing, slack DVFS, L1 parking, and 1\,Hz shielding on vLLM~V1.
-It cuts GPU energy $\GateRiftGpuGeo\%$--$\LiveRiftGpuSav\%$ ($\LiveRiftWsSav\%$ whole-server) live, $\DesRiftIsoSav\%$ on 8-GPU 5-seed sweeps, and $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ on 16--128~GPU PCIe and 64-GPU NVLink/RoCE fabrics without collapse.
+Energy-efficient LLM serving cannot commit to one static paradigm: Mixed pays co-location and clock-coupling tax on cold prompts, while static PD wastes KV handoffs on short/warm-APC traffic.
+\sysname{} unifies Mixed, PD, and Hybrid pools via C++17 \texttt{PoolPlanner}, 3-gate \texttt{PlanSupervisor}, APC routing, slack DVFS, L1 parking, and 1\,Hz shielding on vLLM~V1.
+It cuts GPU energy $\GateRiftGpuGeo\%$--$\LiveRiftGpuSav\%$ ($\LiveRiftWsSav\%$ whole-server) live, $\DesRiftIsoSav\%$ on 8-GPU sweeps, and $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ on 16--128~GPU PCIe and 64-GPU NVLink/RoCE fabrics without collapse.

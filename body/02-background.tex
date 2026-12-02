@@ -38,7 +38,7 @@ Under idealized decoupled execution, the amortized active energy per request is:
   E_{\mathrm{req}} = E_P(L_u, f_P) + \frac{K}{B}\,E_D(B, C, f_D) + E_{\mathrm{kv}}(L).
   \label{eq:bg_energy}
 \end{equation}
-Under co-located Mixed execution, fused chunks reduce prefill energy via weight-read amortization $w$ while adding co-location stall energy (\S\ref{sec:design:planner}, Eq.~\ref{eq:coupling_tax}).
+Under co-located Mixed execution, fused chunks credit weight-read amortization $w$ while incurring both co-location stall energy and single-clock mismatch (\S\ref{sec:design:planner}, Eq.~\ref{eq:coupling_tax}).
 Cluster energy sums active request energy plus active-idle draw $P_{\mathrm{idle}}$ on unutilized GPUs, standby draw $P_{L1}$ on parked GPUs, and transition energy.
 Under multi-tenant serving~\cite{li2023alpaserve,sun2024llumnix}, each request carries per-tenant latency targets $(T_{\mathrm{ttft}}, T_{\mathrm{tpot}})$ and counts as SLO-compliant only when both TTFT and TPOT fall within target.
 Following an \emph{Iso-SLO} discipline, we measure cluster energy per SLO-compliant output token ($\mathrm{J/gT}$) strictly on regimes sustaining $\ge 90.0\%$ request SLO attainment, paired with whole-server CPU, DRAM, and GPU accounting on live hardware.

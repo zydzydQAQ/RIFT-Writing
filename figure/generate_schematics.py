@@ -188,7 +188,7 @@ def build_fig1():
     rbox(ax, 2.665, y2 + 0.055, 0.60, 0.45, fc=F_GRAY, ec=C_GRAY, lw=0.85, ls="--", r=0.03, z=2)
     ax.text(2.965, y2 + 0.385, "ParkedL1", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_GRAY, zorder=4)
     ax.text(2.965, y2 + 0.255, "31\u201340 W", ha="center", va="center", fontsize=6.4, fontweight="bold", color=C_TEAL, zorder=4)
-    ax.text(2.965, y2 + 0.125, "~150 ms", ha="center", va="center", fontsize=6.4, color=T_GRAY, zorder=4)
+    ax.text(2.965, y2 + 0.125, "35.9 ms", ha="center", va="center", fontsize=6.4, color=T_GRAY, zorder=4)
 
     ax.text(W / 2, 0.065, "(c) RiftServe: Frequency-Decoupled SeDG, Slack DVFS & L1 Parking", ha="center", va="center",
             fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=5)
@@ -320,7 +320,7 @@ def build_fig5():
     mw, mh = 1.45, 0.45
     rbox(ax, cx + 0.06, 1.47 + dy, mw, mh, fc="#FFFFFF", ec=C_TEAL, lw=0.75, r=0.025, z=3)
     ax.text(cx + 0.06 + mw / 2, 1.835 + dy, "Slow Loop (6\u201310 s)", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(cx + 0.06 + mw / 2, 1.625 + dy, "PoolPlanner (Exact DP)\n+ PlanSupervisor (3 Gates)", ha="center", va="center",
+    ax.text(cx + 0.06 + mw / 2, 1.625 + dy, "PoolPlanner (Discrete B&B)\n+ PlanSupervisor (3 Gates)", ha="center", va="center",
             fontsize=6.4, color=C_INK, linespacing=1.18, zorder=4)
 
     rbox(ax, cx + 1.58, 1.47 + dy, mw, mh, fc="#FFFFFF", ec=C_AMBER, lw=0.75, r=0.025, z=3)
@@ -401,7 +401,7 @@ def build_fig5():
         (1.35, 0.28, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",    ""),
         (0.94, 0.28, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",    ""),
         (0.59, 0.29, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · Slack $f_M$",    "Chunk $c_M$ = 2,048"),
-        (0.24, 0.29, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (31\u201340 W)", "VRAM-resident (~150 ms)"),
+        (0.24, 0.29, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (31\u201340 W)", "VRAM-resident (35.9 ms)"),
     ]
     for cy, ch, fc, ec, tc, ls, l1, l2 in cards:
         rbox(ax, gx + 0.05, cy + dy, gw - 0.10, ch, fc=fc, ec=ec, lw=0.8, ls=ls, r=0.025, z=3)
