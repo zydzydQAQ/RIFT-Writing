@@ -27,9 +27,9 @@ We evaluate \sysname{} on live $8\times$L20 hardware and 2--128~GPU DES across c
 \paragraph{Hardware Testbed and Models.}
 Live runs use $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe~Gen4~$\times 16$, dual-socket RAPL) on vLLM~0.10.1.1~(V1).
 Table~\ref{tab:eval_profiles} profiles Llama-3.1-8B, DeepSeek-V2-Lite, Qwen3-30B-A3B-FP8 (TP=1), and Qwen2.5-14B (TP=2, $1.75\times$ TTFT).
-Holdout MAPE stays $<5\%$: \MapeTtftRange\% TTFT, \MapeTpotRange\% TPOT, \MapeEnergyRange\% overall, \MapeMixEnergyRange\% Mixed, \MapePdEnergyRange\% PD energy.
-Isolated KV probes show higher MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) from two effects, while end-to-end PD energy ($\le \ProfLlamaPdEnergyMape\%$) and TTFT (\MapeTtftRange\%) stay low.
-Under \texttt{PUT\_\allowbreak ASYNC} pipelined DMA, Qwen3-30B and Llama-3.1-8B Stage-2 timing probes see only the exposed post-prefill tail (below direct-P2P wire bandwidth).
+Holdout MAPE meets our $\le 5\%$ latency and $\le 6\%$ energy gates: \MapeTtftRange\% TTFT, \MapeTpotRange\% TPOT, \MapeEnergyRange\% overall, \MapeMixEnergyRange\% Mixed, \MapePdEnergyRange\% PD energy.
+Isolated KV probes show higher MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) from two effects, while end-to-end PD energy ($\le \ProfLlamaPdEnergyMape\%$) and PD TTFT ($0.69$--$3.57\%$) stay low.
+Under \texttt{PUT\_\allowbreak ASYNC} pipelined DMA, Qwen3-30B Stage-2 timing probes see only the exposed post-prefill tail (shorter than direct-P2P wire time), plus short-$L$ handshake jitter on Qwen2.5-14B TP=2.
 Sub-$10\,\mathrm{ms}$ MLA transfers (DeepSeek-V2-Lite) incur $20\,\mathrm{ms}$ NVML prefill-power bleed-over in energy probes (DES final-chunk snapping removes sub-step lag).
 
 For TP=1, host CPU+DRAM power fits RAPL via $\RaplBaseW\,\mathrm{W}\cdot(N / G_{\mathrm{node}}) + \RaplSlope\,P_{\mathrm{gpu}}$ ($\DesRaplCalMape\%$ MAPE, $\DesRaplCalRows$ clean runs $\le \RaplCleanMaxW\,\mathrm{W}$, excl.\ $\DesRaplContamRows$ CPU-contaminated).
