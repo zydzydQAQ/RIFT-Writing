@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
 
-ROOT = "/root/RIFT-Writing"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 fm.fontManager.addfont(os.path.join(ROOT, "arial.ttf"))
 fm.fontManager.addfont(os.path.join(ROOT, "arialbd.ttf"))

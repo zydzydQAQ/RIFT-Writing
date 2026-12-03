@@ -39,19 +39,27 @@ import numpy as np
 import pandas as pd
 
 # ---------------------------------------------------------------------------
-# Paths (strict read-only inputs; writes strictly under /root/RIFT-Writing)
+# Paths (strict read-only inputs; portable across lab host & remote clones)
 # ---------------------------------------------------------------------------
-V3_DIR = Path("/data/rift-results/osdi27_v3")
-V3_PROFILES_DIR = V3_DIR / "profiles_pre_3abaea5_backup"
-V3_PREV = V3_DIR / "des_preview"
-OLD_DIR = Path("/data/rift-results/osdi27")
-B4_DIR = OLD_DIR
-MAIN_CODE_DIR = Path("/root/RIFT")
+ROOT_DIR = Path(__file__).resolve().parents[1]
+
+
+def _resolve_main_code_dir() -> Path:
+    env_dir = os.environ.get("RIFT_CODE_DIR")
+    if env_dir:
+        return Path(env_dir)
+    for cand in (ROOT_DIR.parent / "RIFT", ROOT_DIR.parent / "rift", Path("/root/RIFT")):
+        if cand.is_dir():
+            return cand
+    return ROOT_DIR.parent / "RIFT"
+
+
+MAIN_CODE_DIR = _resolve_main_code_dir()
 M1B_WORKTREE_DIR = MAIN_CODE_DIR / ".worktrees/osdi27-route-b-fixes"
 
 
 def resolve_code_dir() -> Path:
-    """Resolve active codebase: RIFT_CODE_DIR env override, else unmerged M1b worktree, else /root/RIFT."""
+    """Resolve active codebase: RIFT_CODE_DIR env override, else unmerged M1b worktree, else MAIN_CODE_DIR."""
     env_dir = os.environ.get("RIFT_CODE_DIR")
     if env_dir:
         return Path(env_dir)
@@ -74,7 +82,25 @@ def resolve_code_dir() -> Path:
 
 CODE_DIR = resolve_code_dir()
 
-ROOT_DIR = Path("/root/RIFT-Writing")
+
+def _resolve_results_root() -> Path:
+    """Resolve results root: RIFT_RESULTS_DIR env, else lab /data/rift-results, else <RIFT>/artifacts."""
+    env_res = os.environ.get("RIFT_RESULTS_DIR")
+    if env_res:
+        return Path(env_res)
+    for cand in (Path("/data/rift-results"), CODE_DIR / "artifacts", MAIN_CODE_DIR / "artifacts"):
+        if (cand / "osdi27_v3").is_dir():
+            return cand
+    return CODE_DIR / "artifacts"
+
+
+RESULTS_ROOT = _resolve_results_root()
+V3_DIR = RESULTS_ROOT / "osdi27_v3"
+V3_PROFILES_DIR = V3_DIR / "profiles_pre_3abaea5_backup"
+V3_PREV = V3_DIR / "des_preview"
+OLD_DIR = RESULTS_ROOT / "osdi27"
+B4_DIR = OLD_DIR
+
 GEN_DIR = ROOT_DIR / "generated"
 FIG_MOT = ROOT_DIR / "figure/03-motivation"
 FIG_EVAL = ROOT_DIR / "figure/06-evaluation"

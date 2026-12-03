@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-ROOT = Path("/root/RIFT-Writing")
+ROOT = Path(__file__).resolve().parents[1]
 MAIN_PDF = ROOT / "main.pdf"
 MAIN_LOG = ROOT / "main.log"
 MAIN_BLG = ROOT / "main.blg"
