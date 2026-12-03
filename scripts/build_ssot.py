@@ -5,8 +5,7 @@ Reads strictly read-only from:
   - /data/rift-results/osdi27_v3/ (primary v3 profiles, exp0, exp1*, exp2c, exp6_scaleout*,
     gate_live_3pt, live Stage 1 exp2_aligned_rate_scale, and live Stages 2-7 with transparent
     des_preview fallback when live stages are pending)
-  - /data/rift-results/osdi27/exp7_live_l2_tp_bench_{14b,30b_fp8}.json (Sec. 7 L2 negative finding)
-  - /root/RIFT/outputs/batch4_regression_final/{E_temporal_window,F_l2_tp_scale,G_mismatch_25pct}.csv
+  - /data/rift-results/osdi27/{exp7_live_l2_tp_bench_{14b,30b_fp8}.json,E_temporal_window.csv,F_l2_tp_scale.csv,G_mismatch_25pct.csv} (Sec. 7 negative findings)
   - /root/RIFT (git SHA and exact core LOC counts)
 
 Emits:
@@ -46,7 +45,7 @@ V3_DIR = Path("/data/rift-results/osdi27_v3")
 V3_PROFILES_DIR = V3_DIR / "profiles_pre_3abaea5_backup"
 V3_PREV = V3_DIR / "des_preview"
 OLD_DIR = Path("/data/rift-results/osdi27")
-B4_DIR = Path("/root/RIFT/outputs/batch4_regression_final")
+B4_DIR = OLD_DIR
 MAIN_CODE_DIR = Path("/root/RIFT")
 M1B_WORKTREE_DIR = MAIN_CODE_DIR / ".worktrees/osdi27-route-b-fixes"
 
