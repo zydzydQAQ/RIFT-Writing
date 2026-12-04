@@ -84,10 +84,13 @@ CODE_DIR = resolve_code_dir()
 
 
 def _resolve_results_root() -> Path:
-    """Resolve results root: RIFT_RESULTS_DIR env, else lab /data/rift-results, else <RIFT>/artifacts."""
+    """Resolve results root: RIFT_RESULTS_DIR env, else structured <RIFT>/artifacts, else /data/rift-results."""
     env_res = os.environ.get("RIFT_RESULTS_DIR")
     if env_res:
         return Path(env_res)
+    for cand in (CODE_DIR / "artifacts", MAIN_CODE_DIR / "artifacts"):
+        if (cand / "l20" / "profiles").is_dir():
+            return cand
     for cand in (Path("/data/rift-results"), CODE_DIR / "artifacts", MAIN_CODE_DIR / "artifacts"):
         if (cand / "osdi27_v3").is_dir():
             return cand
@@ -95,11 +98,81 @@ def _resolve_results_root() -> Path:
 
 
 RESULTS_ROOT = _resolve_results_root()
-V3_DIR = RESULTS_ROOT / "osdi27_v3"
-V3_PROFILES_DIR = V3_DIR / "profiles_pre_3abaea5_backup"
-V3_PREV = V3_DIR / "des_preview"
-OLD_DIR = RESULTS_ROOT / "osdi27"
-B4_DIR = OLD_DIR
+IS_STRUCTURED_ARTIFACTS = (RESULTS_ROOT / "l20" / "profiles").is_dir()
+
+if IS_STRUCTURED_ARTIFACTS:
+    L20_ROOT = RESULTS_ROOT / "l20"
+    A800_ROOT = RESULTS_ROOT / "a800"
+    V3_DIR = L20_ROOT
+    V3_PROFILES_DIR = L20_ROOT / "profiles"
+    V3_CROSSOVER_DIR = L20_ROOT / "crossover"
+    V3_RATE_DIR = L20_ROOT / "rate_scale"
+    V3_CORE_DIR = L20_ROOT / "core_matrix"
+    V3_SLO_DIR = L20_ROOT / "slo_scale"
+    V3_BURST_DIR = L20_ROOT / "burst_cv"
+    V3_DIURNAL_DIR = L20_ROOT / "diurnal"
+    V3_ABLATION_DIR = L20_ROOT / "ablation"
+    V3_VARIANCE_DIR = L20_ROOT / "variance"
+    V3_SIM2REAL_DIR = L20_ROOT / "sim2real"
+    V3_SCALEOUT_DIR = L20_ROOT / "scaleout"
+    V3_PREV = L20_ROOT
+    OLD_DIR = L20_ROOT / "discussion_legacy"
+    B4_DIR = OLD_DIR
+else:
+    L20_ROOT = RESULTS_ROOT / "osdi27_v3"
+    A800_ROOT = RESULTS_ROOT / "a800_nvlink"
+    V3_DIR = RESULTS_ROOT / "osdi27_v3"
+    V3_PROFILES_DIR = (
+        V3_DIR / "profiles_pre_3abaea5_backup"
+        if (V3_DIR / "profiles_pre_3abaea5_backup").is_dir()
+        else V3_DIR / "profiles"
+    )
+    V3_CROSSOVER_DIR = V3_DIR
+    V3_RATE_DIR = V3_DIR
+    V3_CORE_DIR = V3_DIR
+    V3_SLO_DIR = V3_DIR
+    V3_BURST_DIR = V3_DIR
+    V3_DIURNAL_DIR = V3_DIR
+    V3_ABLATION_DIR = V3_DIR
+    V3_VARIANCE_DIR = V3_DIR
+    V3_SIM2REAL_DIR = V3_DIR
+    V3_SCALEOUT_DIR = V3_DIR
+    V3_PREV = V3_DIR / "des_preview"
+    OLD_DIR = RESULTS_ROOT / "osdi27"
+    B4_DIR = OLD_DIR
+
+
+def _stage_paths(filename: str) -> Tuple[Path, Path, Path, Path]:
+    """Return (live_csv, fallback_des_csv, live_ts_dir, fallback_ts_dir) across structured or flat layouts."""
+    if not IS_STRUCTURED_ARTIFACTS:
+        return (
+            V3_DIR / filename,
+            V3_PREV / filename,
+            V3_DIR / "exp4_aligned_timeseries",
+            V3_PREV / "exp4_aligned_timeseries",
+        )
+    cat_map = {
+        "exp3_aligned_slo_scale.csv": V3_SLO_DIR,
+        "exp3b_aligned_burst_cv.csv": V3_BURST_DIR,
+        "exp4_aligned_diurnal_30min.csv": V3_DIURNAL_DIR,
+        "exp5a_aligned_incremental_ablation.csv": V3_ABLATION_DIR,
+        "exp6a_aligned_sim2real_live.csv": V3_SIM2REAL_DIR,
+        "exp6a_aligned_sim2real_des.csv": V3_SIM2REAL_DIR,
+        "exp2_aligned_rate_scale.csv": V3_RATE_DIR,
+        "exp2b_aligned_mooncake_anchor.csv": V3_RATE_DIR,
+    }
+    base_dir = cat_map.get(filename, V3_DIR)
+    live_p = base_dir / filename
+    stem, ext = os.path.splitext(filename)
+    prev_p = base_dir / f"{stem}_des_preview{ext}"
+    if not prev_p.exists():
+        prev_p = live_p
+    return (
+        live_p,
+        prev_p,
+        V3_DIURNAL_DIR / "exp4_aligned_timeseries",
+        V3_DIURNAL_DIR / "exp4_des_preview_timeseries",
+    )
 
 GEN_DIR = ROOT_DIR / "generated"
 FIG_MOT = ROOT_DIR / "figure/03-motivation"
@@ -224,7 +297,7 @@ def resolve_stage_csv(
     co-occur on at least `min_complete_cells` identical cells (preventing partial/misaligned
     writes from producing 0/0 baselines) and any auxiliary timeseries exist; else falls back
     to des_preview."""
-    live_p = V3_DIR / filename
+    live_p, prev_p, live_ts_dir, _ = _stage_paths(filename)
     if live_p.exists() and live_p.stat().st_size > 100:
         try:
             df_chk = pd.read_csv(live_p)
@@ -251,17 +324,15 @@ def resolve_stage_csv(
                     paired_ok = req_set.issubset(sys_set)
                 ts_ok = True
                 if require_diurnal_ts:
-                    ts_dir = V3_DIR / "exp4_aligned_timeseries"
                     ts_ok = (
-                        ts_dir.is_dir()
-                        and bool(list(ts_dir.glob("*_rift_timeseries.csv")))
-                        and bool(list(ts_dir.glob("*_vllm_timeseries.csv")))
+                        live_ts_dir.is_dir()
+                        and bool(list(live_ts_dir.glob("*_rift_timeseries.csv")))
+                        and bool(list(live_ts_dir.glob("*_vllm_timeseries.csv")))
                     )
                 if paired_ok and ts_ok:
                     return live_p, True
         except Exception:
             pass
-    prev_p = V3_PREV / filename
     return prev_p, False
 
 
@@ -462,7 +533,9 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     M["MlaVsGqaRatio"] = f"{prof_rows['Llama-3.1-8B-Instruct'][0]['kv_bytes_per_token'] / prof_rows['DeepSeek-V2-Lite-Chat'][0]['kv_bytes_per_token']:.1f}"
 
     # Direct CUDA P2P benchmark measurements on 8xL20 (transparent tier inversion disclosure)
-    p2p_path = V3_DIR / "profiles/p2p_direct_l20.json"
+    p2p_path = V3_PROFILES_DIR / "p2p_direct_l20.json"
+    if not p2p_path.exists():
+        p2p_path = V3_DIR / "profiles/p2p_direct_l20.json"
     if p2p_path.exists():
         p2p_j = json.loads(p2p_path.read_text())
         tier_max = {}
@@ -609,7 +682,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
         # Aligned with Fig. 3(a) & Sec. 3.1: power drop from 2,520 -> 1,200 MHz
         dp_dec_drop_pct = (1.0 - float(d16.loc[1200, "power_w"]) / float(d16.loc[2520, "power_w"])) * 100.0
 
-        df1 = pd.read_csv(V3_DIR / f"exp1_crossover_{mod}_apc0.0.csv")
+        df1 = pd.read_csv(V3_CROSSOVER_DIR / f"exp1_crossover_{mod}_apc0.0.csv")
         # CRITICAL C2 CHECK: guard BOTH legacy -1.0 and post-4a66b7b NaN sentinels via isfinite & > 0!
         me_s = pd.to_numeric(df1["mixed_energy_j"], errors="coerce")
         pe_s = pd.to_numeric(df1["pd_energy_j"], errors="coerce")
@@ -654,14 +727,14 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     M["MotDcPowDropMax"] = f"{float(df3b['decode_drop_pct'].max()):.1f}"
 
     # Emit exact decomposed co-location & clock-coupling tax macros (APC=0 vs APC=60 at L=4096/8192, K=128)
-    ds0 = pd.read_csv(V3_DIR / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.0.csv")
-    ds6 = pd.read_csv(V3_DIR / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.60.csv")
-    q30 = pd.read_csv(V3_DIR / "exp1_crossover_Qwen3-30B-A3B-FP8_apc0.0.csv")
-    q36 = pd.read_csv(V3_DIR / "exp1_crossover_Qwen3-30B-A3B-FP8_apc0.60.csv")
-    ll0 = pd.read_csv(V3_DIR / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv")
-    ll6 = pd.read_csv(V3_DIR / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.60.csv")
-    q140 = pd.read_csv(V3_DIR / "exp1_crossover_Qwen2.5-14B-Instruct_apc0.0.csv")
-    q146 = pd.read_csv(V3_DIR / "exp1_crossover_Qwen2.5-14B-Instruct_apc0.60.csv")
+    ds0 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.0.csv")
+    ds6 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.60.csv")
+    q30 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_Qwen3-30B-A3B-FP8_apc0.0.csv")
+    q36 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_Qwen3-30B-A3B-FP8_apc0.60.csv")
+    ll0 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv")
+    ll6 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.60.csv")
+    q140 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_Qwen2.5-14B-Instruct_apc0.0.csv")
+    q146 = pd.read_csv(V3_CROSSOVER_DIR / "exp1_crossover_Qwen2.5-14B-Instruct_apc0.60.csv")
 
     def cell_val(df, L, K, col):
         s = df[(df["dvfs_enabled"] == True) & (df["input_tokens"] == L) & (df["output_tokens"] == K)]
@@ -963,7 +1036,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     models_4b = ["Llama-3.1-8B-Instruct", "Qwen2.5-14B-Instruct", "Qwen3-30B-A3B-FP8", "DeepSeek-V2-Lite-Chat"]
     rows_4b = []
     for m in models_4b:
-        df = pd.read_csv(V3_DIR / f"exp1b_interconnect_{m}_apc0.50.csv")
+        df = pd.read_csv(V3_CROSSOVER_DIR / f"exp1b_interconnect_{m}_apc0.50.csv")
         dfd = df[df["dvfs_enabled"] == True]
         for bw in [12.0, 900.0]:
             sub = dfd[np.isclose(dfd["kv_bw_gbps"], bw)]
@@ -1045,12 +1118,423 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     fig.savefig(FIG_MOT / "fig4_crossover_apc.pdf", format="pdf", bbox_inches=None)
     plt.close(fig)
 
+    # Upgrade §3 Motivation figures & macros to the clean 2-Figure, 4-Panel OSDI layout
+    _build_osdi_motivation_figures_and_macros(M)
+
+
+def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
+    """Emit OSDI-style problem-only §3 Motivation figures (2 Figures, 4 Panels) and SSOT macros:
+      - Fig. 3 (fig3_clock_coupling_power.pdf, 7.000 x 2.38 in):
+          (a) Live L20 V-f normalized J/token curves: Dense (Llama-8B) vs. MoE (Qwen3-30B) [MHz]
+          (b) Live cross-generation V-f shift on Llama-3.1-8B: L20 PCIe vs. A800 SXM4 [% of f_max]
+      - Fig. 4 (fig4_crossover_apc.pdf, 7.000 x 2.75 in):
+          (a) 2D (L, K) + Prefix Hit Rate (0% vs 50% aligned across L20 & A800) crossover heatmaps
+          (b) 5-regime cluster-level static-paradigm crossover (Static Mixed+DVFS vs Static PD+DVFS; NO RIFT)
+    """
+    import csv as _csv
+    import math as _math
+    import matplotlib.gridspec as _gridspec
+
+    c_blue = "#0072B2"
+    c_orange = "#D55E00"
+    c_green = "#009E73"
+    c_gray = "#555555"
+    c_red = "#C0392B"
+
+    art_l20 = L20_ROOT
+    art_a800 = A800_ROOT
+    art_mot = RESULTS_ROOT / "motivation"
+
+    # -----------------------------------------------------------------------
+    # Fig. 3: Live Silicon V-f Energy Asymmetry (2 clean panels)
+    # -----------------------------------------------------------------------
+    def _extract_vf(raw_path: Path, target_L: int = 3072, target_B: int = 16, target_C: int = 2048):
+        d = json.loads(raw_path.read_text(encoding="utf-8"))
+        p_by_f: Dict[int, List[float]] = {}
+        for s in d["prefill_samples"]:
+            if int(s.get("cached_tokens", 0) or 0) > 0:
+                continue
+            if int(s["input_tokens"]) == target_L:
+                p_by_f.setdefault(int(s["freq_mhz"]), []).append(
+                    float(s["ttft_s"]) * float(s["power_w"]) / float(target_L)
+                )
+        d_by_f: Dict[int, List[float]] = {}
+        for s in d["decode_samples"]:
+            if int(s["batch_size"]) == target_B and int(s["context_tokens"]) == target_C:
+                d_by_f.setdefault(int(s["freq_mhz"]), []).append(
+                    float(s["step_s"]) * float(s["power_w"]) / float(target_B)
+                )
+        freqs = sorted(set(p_by_f.keys()) & set(d_by_f.keys()))
+        p_vals = [float(np.median(p_by_f[f])) for f in freqs]
+        d_vals = [float(np.median(d_by_f[f])) for f in freqs]
+        return freqs, [v / p_vals[-1] for v in p_vals], [v / d_vals[-1] for v in d_vals]
+
+    p_l20_l = art_l20 / "profiles" / "Llama-3.1-8B-Instruct_tp1_raw_samples.json"
+    p_l20_q = art_l20 / "profiles" / "Qwen3-30B-A3B-FP8_tp1_raw_samples.json"
+    p_a800_l = art_a800 / "profiles" / "Llama-3.1-8B-Instruct_tp1_raw_samples.json"
+
+    f_l20_l, pn_l20_l, dn_l20_l = _extract_vf(p_l20_l)
+    f_l20_q, pn_l20_q, dn_l20_q = _extract_vf(p_l20_q)
+    f_a800_l, pn_a800_l, dn_a800_l = _extract_vf(p_a800_l)
+
+    def _emit_vf_macros(prefix: str, fs: List[int], pn: List[float], dn: List[float]):
+        pb, db = int(np.argmin(pn)), int(np.argmin(dn))
+        M[f"{prefix}FMax"] = fmt_int(fs[-1])
+        M[f"{prefix}FMin"] = fmt_int(fs[0])
+        M[f"{prefix}PfOptFreq"] = fmt_int(fs[pb])
+        M[f"{prefix}PfOptPct"] = f"{100.0 * fs[pb] / fs[-1]:.1f}"
+        M[f"{prefix}PfSave"] = f"{100.0 * (1.0 - pn[pb]):.1f}"
+        M[f"{prefix}PfBlowup"] = f"{100.0 * (pn[0] - 1.0):.1f}"
+        M[f"{prefix}DcOptFreq"] = fmt_int(fs[db])
+        M[f"{prefix}DcOptPct"] = f"{100.0 * fs[db] / fs[-1]:.1f}"
+        M[f"{prefix}DcSave"] = f"{100.0 * (1.0 - dn[db]):.1f}"
+        M[f"{prefix}DcBlowup"] = f"{100.0 * (dn[0] - 1.0):.1f}"
+
+    _emit_vf_macros("MotVFLlama", f_l20_l, pn_l20_l, dn_l20_l)
+    _emit_vf_macros("MotVFQwen", f_l20_q, pn_l20_q, dn_l20_q)
+    _emit_vf_macros("MotVFAEight", f_a800_l, pn_a800_l, dn_a800_l)
+    M["MotVFLTwentySaveMin"] = f"{min(float(M['MotVFLlamaPfSave']), float(M['MotVFLlamaDcSave']), float(M['MotVFQwenPfSave']), float(M['MotVFQwenDcSave'])):.1f}"
+    M["MotVFLTwentySaveMax"] = f"{max(float(M['MotVFLlamaPfSave']), float(M['MotVFLlamaDcSave']), float(M['MotVFQwenPfSave']), float(M['MotVFQwenDcSave'])):.1f}"
+    M["MotVFLlamaSplitMhz"] = fmt_int(abs(f_l20_l[int(np.argmin(pn_l20_l))] - f_l20_l[int(np.argmin(dn_l20_l))]))
+
+    vf_rows = []
+    for tag, fs, pn, dn in (
+        ("L20_Llama8B", f_l20_l, pn_l20_l, dn_l20_l),
+        ("L20_Qwen30B", f_l20_q, pn_l20_q, dn_l20_q),
+        ("A800_Llama8B", f_a800_l, pn_a800_l, dn_a800_l),
+    ):
+        for fi, p_v, d_v in zip(fs, pn, dn):
+            vf_rows.append({"series": tag, "freq_mhz": fi, "pct_fmax": round(100.0 * fi / fs[-1], 2),
+                            "prefill_norm_j": round(p_v, 4), "decode_norm_j": round(d_v, 4)})
+    pd.DataFrame(vf_rows).to_csv(CSV_MOT / "fig3_vf_curves.csv", index=False)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.000, 1.94), gridspec_kw={"wspace": 0.22})
+    ax1.axhline(1.0, color=c_gray, linestyle=":", linewidth=0.85)
+    ax1.plot(f_l20_l, pn_l20_l, color=c_blue, ls="-", marker="o", ms=2.8, lw=1.35, label="Llama-8B (Dense) Prefill")
+    ax1.plot(f_l20_l, dn_l20_l, color=c_blue, ls="--", marker="s", ms=2.6, lw=1.35, label="Llama-8B (Dense) Decode")
+    ax1.plot(f_l20_q, pn_l20_q, color=c_orange, ls="-", marker="^", ms=3.0, lw=1.35, label="Qwen3-30B (MoE) Prefill")
+    ax1.plot(f_l20_q, dn_l20_q, color=c_orange, ls="--", marker="D", ms=2.5, lw=1.35, label="Qwen3-30B (MoE) Decode")
+    for fs, ys, col in ((f_l20_l, pn_l20_l, c_blue), (f_l20_l, dn_l20_l, c_blue),
+                        (f_l20_q, pn_l20_q, c_orange), (f_l20_q, dn_l20_q, c_orange)):
+        bi = int(np.argmin(ys))
+        ax1.scatter([fs[bi]], [ys[bi]], marker="*", s=62, color=col, edgecolor="black", linewidth=0.50, zorder=6)
+
+    ax1.annotate(
+        f"Dense D: 1.5k (-{M['MotVFLlamaDcSave']}%)",
+        xy=(1500, dn_l20_l[f_l20_l.index(1500)]), xytext=(1050, 0.65),
+        arrowprops=dict(arrowstyle="->", color=c_blue, lw=0.80),
+        fontsize=5.6, color=c_blue, fontweight="bold", ha="center",
+    )
+    ax1.annotate(
+        "P & MoE: 2.1k",
+        xy=(2100, pn_l20_q[f_l20_q.index(2100)]), xytext=(2135, 0.65),
+        arrowprops=dict(arrowstyle="->", color=c_orange, lw=0.80),
+        fontsize=5.6, color=c_orange, fontweight="bold", ha="center",
+    )
+    style_axes(ax1, grid_axis="both")
+    ax1.set_xlabel("L20 SM Clock Frequency (MHz; $\\star$ = Optimum)", fontsize=6.8, labelpad=1.8)
+    ax1.set_ylabel("Norm. J / Token (vs. $f_{\\max}$)", fontsize=6.8, labelpad=2.2)
+    ax1.set_xlim(520, 2620)
+    ax1.set_xticks([600, 900, 1200, 1500, 1800, 2100, 2520])
+    ax1.set_xticklabels(["600", "900", "1.2k", "1.5k", "1.8k", "2.1k", "2.52k"], fontsize=6.2)
+    ax1.set_ylim(0.58, 1.48)
+    ax1.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=5.5, handlelength=1.6, borderpad=0.28, labelspacing=0.22)
+
+    ax2.axhline(1.0, color=c_gray, linestyle=":", linewidth=0.85)
+    x_l20 = [100.0 * f / f_l20_l[-1] for f in f_l20_l]
+    x_a800 = [100.0 * f / f_a800_l[-1] for f in f_a800_l]
+    ax2.plot(x_l20, pn_l20_l, color=c_blue, ls="-", marker="o", ms=2.8, lw=1.35, label="L20 PCIe (2.52 GHz) Prefill")
+    ax2.plot(x_l20, dn_l20_l, color=c_blue, ls="--", marker="s", ms=2.6, lw=1.35, label="L20 PCIe (2.52 GHz) Decode")
+    ax2.plot(x_a800, pn_a800_l, color=c_green, ls="-", marker="^", ms=3.0, lw=1.35, label="A800 SXM4 (1.41 GHz) Prefill")
+    ax2.plot(x_a800, dn_a800_l, color=c_green, ls="--", marker="D", ms=2.5, lw=1.35, label="A800 SXM4 (1.41 GHz) Decode")
+    for xs, ys, col in ((x_l20, pn_l20_l, c_blue), (x_l20, dn_l20_l, c_blue),
+                        (x_a800, pn_a800_l, c_green), (x_a800, dn_a800_l, c_green)):
+        bi = int(np.argmin(ys))
+        ax2.scatter([xs[bi]], [ys[bi]], marker="*", s=62, color=col, edgecolor="black", linewidth=0.50, zorder=6)
+
+    a_db, a_pb = int(np.argmin(dn_a800_l)), int(np.argmin(pn_a800_l))
+    ax2.annotate(
+        f"A800 D: {f_a800_l[a_db]} MHz (-{M['MotVFAEightDcSave']}%)",
+        xy=(x_a800[a_db], dn_a800_l[a_db]), xytext=(38.0, 0.635),
+        arrowprops=dict(arrowstyle="->", color=c_green, lw=0.80),
+        fontsize=5.5, color=c_green, fontweight="bold", ha="center",
+    )
+    ax2.annotate(
+        f"A800 P: {f_a800_l[a_pb]:,} MHz (-{M['MotVFAEightPfSave']}%)",
+        xy=(x_a800[a_pb], pn_a800_l[a_pb]), xytext=(83.5, 0.635),
+        arrowprops=dict(arrowstyle="->", color=c_green, lw=0.80),
+        fontsize=5.5, color=c_green, fontweight="bold", ha="center",
+    )
+    style_axes(ax2, grid_axis="both")
+    ax2.set_xlabel("SM Clock (% of $f_{\\max}$; $\\star$ = Optimum)", fontsize=6.8, labelpad=1.8)
+    ax2.set_ylabel("Norm. J / Token (vs. $f_{\\max}$)", fontsize=6.8, labelpad=2.2)
+    ax2.set_xlim(12, 104)
+    ax2.set_xticks([20, 40, 60, 80, 100])
+    ax2.set_ylim(0.58, 1.48)
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=5.5, handlelength=1.6, borderpad=0.28, labelspacing=0.22)
+
+    fig.subplots_adjust(left=0.072, right=0.988, top=0.945, bottom=0.305)
+    p1, p2 = ax1.get_position(), ax2.get_position()
+    fig.text(0.5 * (p1.x0 + p1.x1), 0.02, "(a) Phase & Architecture Split on Live L20 (Dense vs. MoE)",
+             ha="center", va="bottom", fontsize=7.0, fontweight="bold", color="#111111")
+    fig.text(0.5 * (p2.x0 + p2.x1), 0.02, "(b) Cross-Generation Shift on Llama-3.1-8B (L20 vs. A800)",
+             ha="center", va="bottom", fontsize=7.0, fontweight="bold", color="#111111")
+    fig.savefig(FIG_MOT / "fig3_clock_coupling_power.pdf", format="pdf", bbox_inches=None)
+    plt.close(fig)
+
+    # -----------------------------------------------------------------------
+    # Fig. 4: 2D Request & Prefix-Hit Crossover + 5-Regime Static Crossover
+    # -----------------------------------------------------------------------
+    def _load_xover_grid(csv_path: Path):
+        rows = [
+            r for r in _csv.DictReader(csv_path.open("r", encoding="utf-8", newline=""))
+            if str(r["dvfs_enabled"]).strip().lower() == "true"
+        ]
+        ls = sorted(set(int(r["input_tokens"]) for r in rows))
+        ks = sorted(set(int(r["output_tokens"]) for r in rows))
+        l_idx = {v: i for i, v in enumerate(ls)}
+        k_idx = {v: i for i, v in enumerate(ks)}
+        sav = np.full((len(ks), len(ls)), np.nan)
+        inf_m = np.zeros((len(ks), len(ls)), dtype=bool)
+        pd_cnt = pd_e_cnt = m_cnt = both_inf = 0
+        max_m_win = 0.0
+        for r in rows:
+            ii = k_idx[int(r["output_tokens"])]
+            jj = l_idx[int(r["input_tokens"])]
+            me = float(r["mixed_energy_j"])
+            pe = float(r["pd_energy_j"])
+            m_ok = _math.isfinite(me) and me > 0.0
+            p_ok = _math.isfinite(pe) and pe > 0.0
+            if (not m_ok) and (not p_ok):
+                both_inf += 1
+            elif (not m_ok) and p_ok:
+                inf_m[ii, jj] = True
+                sav[ii, jj] = 25.0
+                pd_cnt += 1
+            elif m_ok and (not p_ok):
+                m_cnt += 1
+            else:
+                sav[ii, jj] = 100.0 * (me - pe) / me
+                if pe < me:
+                    pd_cnt += 1
+                    pd_e_cnt += 1
+                else:
+                    m_cnt += 1
+                    max_m_win = max(max_m_win, 100.0 * (pe - me) / pe)
+        stats = {
+            "pd": pd_cnt, "pd_e": pd_e_cnt, "m_inf": int(np.sum(inf_m)),
+            "m": m_cnt, "both_inf": both_inf, "tot": len(rows),
+            "pd_pct": 100.0 * pd_cnt / max(1, len(rows)),
+            "m_pct": 100.0 * m_cnt / max(1, len(rows)),
+            "max_m_win": max_m_win,
+        }
+        return ls, ks, sav, inf_m, stats, rows
+
+    fig = plt.figure(figsize=(7.000, 1.98))
+    outer = _gridspec.GridSpec(1, 2, width_ratios=[1.22, 1.0], wspace=0.25)
+    sub_a = _gridspec.GridSpecFromSubplotSpec(1, 3, subplot_spec=outer[0], wspace=0.11)
+
+    hm_specs = [
+        ("L20 PCIe\nHit = 0%", "LTwentyLlamaZero", art_l20 / "crossover" / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv"),
+        ("L20 PCIe\nHit = 50%", "LTwentyLlamaFifty", art_l20 / "crossover" / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.50.csv"),
+        ("A800 NV8\nHit = 50%", "AEightLlamaFifty", art_a800 / "crossover" / "a800_exp1_crossover_Llama-3.1-8B-Instruct_apc0.50.csv"),
+    ]
+    im_last = None
+    ax_a_list = []
+    aligned_rows = []
+    for idx, (title, mtag, path) in enumerate(hm_specs):
+        ax = fig.add_subplot(sub_a[0, idx])
+        ax_a_list.append(ax)
+        ls, ks, sav, inf_m, st, _ = _load_xover_grid(path)
+        M[f"MotX{mtag}Pd"] = str(st["pd"])
+        M[f"MotX{mtag}PdE"] = str(st["pd_e"])
+        M[f"MotX{mtag}MInf"] = str(st["m_inf"])
+        M[f"MotX{mtag}M"] = str(st["m"])
+        M[f"MotX{mtag}PdPct"] = f"{st['pd_pct']:.1f}"
+        M[f"MotX{mtag}MPct"] = f"{st['m_pct']:.1f}"
+        M[f"MotX{mtag}MaxMWin"] = f"{st['max_m_win']:.1f}"
+        aligned_rows.append({"tag": mtag, **st})
+
+        im_last = ax.imshow(sav, origin="lower", aspect="auto", cmap="RdBu", vmin=-20.0, vmax=20.0)
+        for ii in range(len(ks)):
+            for jj in range(len(ls)):
+                if inf_m[ii, jj]:
+                    ax.text(jj, ii, "\u00d7", ha="center", va="center", color="white", fontsize=6.8, fontweight="bold")
+        ax.set_title(f"{title}\n(PD: {st['pd']}/{st['tot']})", fontsize=6.7, pad=3.0)
+        ax.set_xticks(range(0, len(ls), 2))
+        ax.set_xticklabels(
+            [str(ls[i]) if ls[i] < 1024 else f"{ls[i] // 1024}k" for i in range(0, len(ls), 2)],
+            rotation=40, fontsize=6.0,
+        )
+        if idx == 0:
+            ax.set_yticks(range(len(ks)))
+            ax.set_yticklabels([str(k) for k in ks], fontsize=6.2)
+            ax.set_ylabel("Output Tokens (K)", fontsize=7.0, labelpad=2.0)
+        else:
+            ax.set_yticks([])
+        ax.set_xlabel("Input (L)", fontsize=6.5, labelpad=1.8)
+        ax.grid(False)
+
+    # Companion aligned macros for prose (L20 60%, DeepSeek 0%/50%/60%, A800 DeepSeek/Qwen14B 50%)
+    for mtag, path in (
+        ("LTwentyLlamaSixty", art_l20 / "crossover" / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.60.csv"),
+        ("LTwentyDsZero", art_l20 / "crossover" / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.0.csv"),
+        ("LTwentyDsFifty", art_l20 / "crossover" / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.50.csv"),
+        ("LTwentyDsSixty", art_l20 / "crossover" / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.60.csv"),
+        ("AEightDsFifty", art_a800 / "crossover" / "a800_exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.50.csv"),
+        ("AEightQwenFifty", art_a800 / "crossover" / "a800_exp1_crossover_Qwen2.5-14B-Instruct_apc0.50.csv"),
+    ):
+        if path.is_file():
+            _, _, _, _, st, _ = _load_xover_grid(path)
+            M[f"MotX{mtag}Pd"] = str(st["pd"])
+            M[f"MotX{mtag}M"] = str(st["m"])
+            M[f"MotX{mtag}PdPct"] = f"{st['pd_pct']:.1f}"
+            M[f"MotX{mtag}MPct"] = f"{st['m_pct']:.1f}"
+            M[f"MotX{mtag}MaxMWin"] = f"{st['max_m_win']:.1f}"
+            aligned_rows.append({"tag": mtag, **st})
+    pd.DataFrame(aligned_rows).to_csv(CSV_MOT / "fig4a_crossover_aligned.csv", index=False)
+
+    # Plain-English physical mechanism macros at (L=4,096, K=1,536)
+    def _mech(path: Path, pref: str):
+        rows = list(_csv.DictReader(path.open("r", encoding="utf-8", newline="")))
+        r = next(x for x in rows if str(x["dvfs_enabled"]).lower() == "true"
+                 and int(x["input_tokens"]) == 4096 and int(x["output_tokens"]) == 1536)
+        M[f"{pref}ColocJ"] = f"{float(r['colocation_interference_tax_j']):.1f}"
+        M[f"{pref}ClkJ"] = f"{float(r['true_clock_coupling_tax_j']):.1f}"
+        M[f"{pref}KvJ"] = f"{float(r['kv_transfer_tax_j']):.1f}"
+        return float(r["kv_transfer_tax_j"])
+
+    kv_js = [
+        _mech(art_l20 / "crossover" / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv", "MotMechLTwentyLlama"),
+        _mech(art_l20 / "crossover" / "exp1_crossover_Qwen3-30B-A3B-FP8_apc0.0.csv", "MotMechLTwentyQwen"),
+        _mech(art_a800 / "crossover" / "a800_exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv", "MotMechAEightLlama"),
+    ]
+    M["MotMechKvMinJ"] = f"{min(kv_js):.1f}"
+    M["MotMechKvMaxJ"] = f"{max(kv_js):.1f}"
+
+    # Panel (b): 5-Regime Static-Paradigm Cluster Crossover (NO RIFT)
+    ax_b = fig.add_subplot(outer[1])
+    live_csv = art_mot / "crossover_6regime" / "exp1_live_crossover_8xl20.csv"
+    des_csv = art_mot / "crossover_6regime" / "exp1_des_preview_crossover_8xl20.csv"
+    src_csv = live_csv if live_csv.is_file() else des_csv
+    is_live_5 = live_csv.is_file()
+    xrows = list(_csv.DictReader(src_csv.open("r", encoding="utf-8", newline="")))
+    by_cell: Dict[str, Dict[str, dict]] = {}
+    for r in xrows:
+        by_cell.setdefault(r["cell_id"], {})[r["system"]] = r
+
+    order = [
+        ("low_valley", "Low\nValley", "LowVal"),
+        ("med_cold", "Med\nCold", "MedCold"),
+        ("long_cold_cot", "Long\nCoT", "LongCot"),
+        ("multi_tenant_burst", "MT\nBurst", "MtBurst"),
+        ("small_2gpu_mt", "2-GPU\nMT", "TwoGpu"),
+    ]
+    nd_norm, fd_norm, nd_slo, fd_slo, c_labels, clus_rows = [], [], [], [], [], []
+    for cid, lbl, mtag in order:
+        sm = by_cell[cid]
+        v_j = float(sm["vllm"]["j_per_good_token"])
+        nd_j, fd_j = float(sm["nodg_dvfs"]["j_per_good_token"]), float(sm["fudg_dvfs"]["j_per_good_token"])
+        nd_s, fd_s = float(sm["nodg_dvfs"]["slo_attainment_pct"]), float(sm["fudg_dvfs"]["slo_attainment_pct"])
+        nd_p, fd_p = float(sm["nodg_dvfs"]["mean_power_w"]), float(sm["fudg_dvfs"]["mean_power_w"])
+        c_labels.append(lbl)
+        nd_norm.append(nd_j / v_j)
+        fd_norm.append(fd_j / v_j)
+        nd_slo.append(nd_s)
+        fd_slo.append(fd_s)
+        M[f"MotClus{mtag}MJ"] = f"{nd_j:.3f}" if nd_j < 2.0 else f"{nd_j:.2f}"
+        M[f"MotClus{mtag}PdJ"] = f"{fd_j:.3f}" if fd_j < 2.0 else f"{fd_j:.2f}"
+        M[f"MotClus{mtag}MP"] = f"{nd_p:.0f}"
+        M[f"MotClus{mtag}PdP"] = f"{fd_p:.0f}"
+        M[f"MotClus{mtag}MSlo"] = f"{nd_s:.1f}"
+        M[f"MotClus{mtag}PdSlo"] = f"{fd_s:.1f}"
+        M[f"MotClus{mtag}PdSav"] = f"{100.0 * (nd_j - fd_j) / max(1e-9, nd_j):.1f}"
+        M[f"MotClus{mtag}MSav"] = f"{100.0 * (fd_j - nd_j) / max(1e-9, fd_j):.1f}"
+        clus_rows.append({"cell_id": cid, "source": "live" if is_live_5 else "des_preview",
+                          "vllm_jgt": round(v_j, 4), "mixed_jgt": round(nd_j, 4), "mixed_slo": round(nd_s, 2),
+                          "pd_jgt": round(fd_j, 4), "pd_slo": round(fd_s, 2)})
+    pd.DataFrame(clus_rows).to_csv(CSV_MOT / "fig4b_static_5regime.csv", index=False)
+
+    xc = np.arange(len(c_labels))
+    bw = 0.34
+    bars_nd = ax_b.bar(xc - bw / 2, nd_norm, bw, color=c_orange, label="Static Mixed (+DVFS)")
+    bars_fd = ax_b.bar(xc + bw / 2, fd_norm, bw, color=c_blue, label="Static PD (+DVFS)")
+    for idx_c, (b_m, b_p, sm_m, sm_p) in enumerate(zip(bars_nd, bars_fd, nd_slo, fd_slo)):
+        if sm_m < 90.0:
+            b_m.set_hatch("///"); b_m.set_edgecolor(c_red); b_m.set_linewidth(1.0)
+            ax_b.text(b_m.get_x() + b_m.get_width() / 2, b_m.get_height() + 0.025, f"\u00d7{sm_m:.0f}%",
+                      ha="center", va="bottom", color=c_red, fontsize=5.6, fontweight="bold")
+        if sm_p < 90.0:
+            b_p.set_hatch("///"); b_p.set_edgecolor(c_red); b_p.set_linewidth(1.0)
+            ax_b.text(b_p.get_x() + b_p.get_width() / 2 + 0.03, b_p.get_height() + 0.025, f"\u00d7{sm_p:.0f}%",
+                      ha="center", va="bottom", color=c_red, fontsize=5.6, fontweight="bold")
+        elif sm_m >= 90.0 and sm_p >= 90.0:
+            if nd_norm[idx_c] < fd_norm[idx_c]:
+                gain = 100.0 * (fd_norm[idx_c] - nd_norm[idx_c]) / fd_norm[idx_c]
+                ax_b.text(b_m.get_x() + b_m.get_width() / 2, b_m.get_height() + 0.022, f"-{gain:.0f}%",
+                          ha="center", va="bottom", color=c_orange, fontsize=5.7, fontweight="bold")
+            else:
+                gain = 100.0 * (nd_norm[idx_c] - fd_norm[idx_c]) / nd_norm[idx_c]
+                ax_b.text(b_p.get_x() + b_p.get_width() / 2 + 0.02, b_p.get_height() + 0.022, f"-{gain:.0f}%",
+                          ha="center", va="bottom", color=c_blue, fontsize=5.7, fontweight="bold")
+
+    ax_b.axhline(1.0, color=c_gray, linestyle=":", linewidth=1.0, label="vLLM (1.0\u00d7)")
+    style_axes(ax_b, grid_axis="y")
+    ax_b.set_xticks(xc)
+    ax_b.set_xticklabels(c_labels, fontsize=6.3)
+    ax_b.set_ylabel("Norm. J / Good Tok. (\u2193)", fontsize=6.8, labelpad=2.2)
+    ax_b.set_ylim(0.0, 1.16)
+    ax_b.set_yticks([0.0, 0.5, 1.0])
+    ax_b.legend(loc="lower center", bbox_to_anchor=(0.48, 1.02), ncol=3, frameon=False,
+                fontsize=5.4, columnspacing=0.45, handlelength=1.1, handletextpad=0.25)
+
+    fig.subplots_adjust(left=0.065, right=0.988, top=0.825, bottom=0.425)
+    pos_a0, pos_a2 = ax_a_list[0].get_position(), ax_a_list[-1].get_position()
+    cax = fig.add_axes([pos_a0.x0, 0.195, pos_a2.x1 - pos_a0.x0, 0.042])
+    cax.grid(False)
+    cbar = fig.colorbar(im_last, cax=cax, orientation="horizontal")
+    cbar.set_label("PD Saving vs. Mixed (%) [Red: Mixed | Blue: PD | \u00d7: Mixed Fail]", fontsize=5.3, labelpad=1.0)
+    cbar.ax.tick_params(labelsize=5.4, pad=0.5)
+
+    pos_b = ax_b.get_position()
+    tag = "Live 8\u00d7L20" if is_live_5 else "8\u00d7L20 DES Preview"
+    fig.text(0.5 * (pos_a0.x0 + pos_a2.x1), 0.015, "(a) 2D Request & Prefix-Hit Crossover (Llama-3.1-8B, B=16)",
+             ha="center", va="bottom", fontsize=6.8, fontweight="bold", color="#111111")
+    fig.text(0.5 * (pos_b.x0 + pos_b.x1), 0.015, f"(b) 5-Regime Static Crossover ({tag})",
+             ha="center", va="bottom", fontsize=6.8, fontweight="bold", color="#111111")
+    fig.savefig(FIG_MOT / "fig4_crossover_apc.pdf", format="pdf", bbox_inches=None)
+    plt.close(fig)
+
+    # -----------------------------------------------------------------------
+    # Live 8xL20 Dynamic Baseline Failure Macros for §3.3 Prose (NO Fig. 3)
+    # -----------------------------------------------------------------------
+    diur_p = art_l20 / "diurnal" / "exp4_aligned_diurnal_30min.csv"
+    if diur_p.is_file():
+        d_map = {r["system"]: r for r in _csv.DictReader(diur_p.open("r", encoding="utf-8", newline=""))}
+        for sys_k, tag_k in (("vllm", "Vllm"), ("distserve", "Dist"), ("dynamollm", "Dyn"), ("ecoserve", "Eco")):
+            if sys_k in d_map:
+                r = d_map[sys_k]
+                M[f"MotDiur{tag_k}Slo"] = f"{float(r['slo_attainment_pct']):.1f}"
+                M[f"MotDiur{tag_k}Wt"] = f"{float(r['worst_tenant_slo_pct']):.1f}"
+                M[f"MotDiur{tag_k}J"] = f"{float(r['j_per_good_token']):.2f}"
+                M[f"MotDiur{tag_k}W"] = fmt_int(round(float(r["mean_power_w"])))
+
+    burst_p = art_l20 / "burst_cv" / "exp3b_aligned_burst_cv.csv"
+    if burst_p.is_file():
+        for r in _csv.DictReader(burst_p.open("r", encoding="utf-8", newline="")):
+            if r["model"] == "Llama-3.1-8B-Instruct" and abs(float(r["burst_cv"]) - 2.0) < 1e-6:
+                tag_map_b = {"vllm": "Vllm", "distserve": "Dist", "dynamollm": "Dyn", "greenllm": "Grn"}
+                if r["system"] in tag_map_b:
+                    tk = tag_map_b[r["system"]]
+                    M[f"MotBurst{tk}Slo"] = f"{float(r['slo_attainment_pct']):.1f}"
+                    M[f"MotBurst{tk}Wt"] = f"{float(r['worst_tenant_slo_pct']):.1f}"
+
 
 # ===========================================================================
 # 2. Evaluation: Exp0, Live Stage 1 + 3-Pt Gate (Fig. 7)
 # ===========================================================================
 def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
-    exp0 = json.loads((V3_DIR / "exp0_env_and_planner_overhead.json").read_text())
+    exp0 = json.loads((V3_PROFILES_DIR / "exp0_env_and_planner_overhead.json").read_text()) if (V3_PROFILES_DIR / "exp0_env_and_planner_overhead.json").exists() else json.loads((V3_DIR / "exp0_env_and_planner_overhead.json").read_text())
     p8 = exp0["planner_overhead_8gpu"]
     p64 = exp0["planner_overhead_64gpu"]
     M["PlannerEightPFiftyUs"] = f"{p8['p50_us']:.1f}"
@@ -1063,7 +1547,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     M["PlannerSixtyFourIters"] = str(int(p64["iterations"]))
 
     # --- Live 3-Point Gate (STRICT C1: GPU-ONLY NVML; NEVER cite gate RAPL!) ---
-    dfg = pd.read_csv(V3_DIR / "gate_live_3pt.csv")
+    dfg = pd.read_csv(V3_CORE_DIR / "gate_live_3pt.csv")
     vg = dfg[dfg["system"] == "vllm"].set_index(["model", "workload"])
     dfg["v_gpu"] = [vg.loc[(r.model, r.workload), "j_per_good_token"] for r in dfg.itertuples()]
     dfg["v_slo"] = [vg.loc[(r.model, r.workload), "slo_attainment_pct"] for r in dfg.itertuples()]
@@ -1142,8 +1626,8 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         except Exception:
             return 0, 0
 
-    p_s1_active = V3_DIR / "exp2_aligned_rate_scale.csv"
-    p_s1_bak = V3_DIR / "exp2_aligned_rate_scale.csv.bak_pre_3abaea5_unified"
+    p_s1_active = V3_RATE_DIR / "exp2_aligned_rate_scale.csv"
+    p_s1_bak = V3_RATE_DIR / "exp2_aligned_rate_scale.csv.bak_pre_3abaea5_unified"
     n_active_s1, n_active_s1_base = _count_stage1_curves(p_s1_active)
     n_bak_s1, n_bak_s1_base = _count_stage1_curves(p_s1_bak)
     using_s1_snapshot = bool(
@@ -1197,7 +1681,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         M["DesRaplCalRows"] = "0"
 
     # Transparent TP=2 diurnal host RAPL residual (Ray/NCCL TP polling overhead on exp4 live rows)
-    p_tp2_di = V3_DIR / "exp4_aligned_diurnal_30min.csv"
+    p_tp2_di = V3_DIURNAL_DIR / "exp4_aligned_diurnal_30min.csv"
     if p_tp2_di.exists() and p_tp2_di.stat().st_size > 100:
         d4_live = pd.read_csv(p_tp2_di)
         d4_ok = d4_live[(d4_live["host_cpu_dram_kj"] > 0) & (d4_live["duration_s"] > 0)].copy()
@@ -1387,7 +1871,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
 
     # --- Fig. 7: Live 8xL20 Hardware Main Results ---
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.02))
-    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.355, wspace=0.23)
+    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.405, wspace=0.23)
 
     # Panel (a): Per-system GPU-only vs Whole-Server RAPL saving + pass fraction
     plot_sys = [r for r in agg_rows if r["system"] != "vllm"]
@@ -1430,7 +1914,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     ax_a.set_xticks(xa)
     ax_a.set_xticklabels([SYS_STYLE[r["system"]]["label"] for r in plot_sys], fontsize=6.6)
     ax_a.set_ylabel("Iso-SLO Saving vs. vLLM (%)", fontsize=7.0, labelpad=2.5)
-    ax_a.set_xlabel(f"System (Live Stage 1: {n_curves}/15 Curves; vLLM Pass {agg_rows[0]['pass']}/{agg_rows[0]['total']})", labelpad=14.0)
+    ax_a.set_xlabel(f"System (Live Stage 1: {n_curves}/15 Curves; vLLM Pass {agg_rows[0]['pass']}/{agg_rows[0]['total']})", labelpad=20.0)
     ax_a.set_ylim(-6.0, 40.5)
     ax_a.set_yticks([0, 10, 20, 30, 40])
 
@@ -1461,9 +1945,9 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
 
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xb)
-    ax_b.set_xticklabels(list(df_cur["label"]) + ["3-Pt Gate*"], fontsize=tick_fs, rotation=22 if n_c <= 8 else 36, ha="right")
+    ax_b.set_xticklabels(list(df_cur["label"]) + ["3-Pt Gate*"], fontsize=tick_fs, rotation=22 if n_c <= 8 else 32, ha="right")
     ax_b.set_ylabel("RiftServe Saving (%)", fontsize=7.0, labelpad=2.5)
-    ax_b.set_xlabel("Completed Live 8\u00d7L20 Curves & Gate (*GPU-Only)", labelpad=3.0)
+    ax_b.set_xlabel("Completed Live 8\u00d7L20 Curves & Gate (*GPU-Only)", labelpad=1.5)
     ax_b.set_ylim(0, 52.0)
     ax_b.set_yticks([0, 10, 20, 30, 40, 50])
 
@@ -1505,7 +1989,7 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
 # 3. Evaluation: 5-Seed 5,600-Run DES Sweep (Fig. 8)
 # ===========================================================================
 def process_exp2c(M: Dict[str, str]):
-    df2c = pd.read_csv(V3_DIR / "exp2c_des_full_rate_sweep.csv")
+    df2c = pd.read_csv(V3_RATE_DIR / "exp2c_des_full_rate_sweep.csv")
     v2c = df2c[df2c["system"] == "vllm"].set_index(["model", "workload", "load_fraction", "seed"])
     df2c["v_j"] = [float(v2c.loc[(r.model, r.workload, r.load_fraction, r.seed), "j_per_good_token"]) for r in df2c.itertuples()]
     df2c["v_slo"] = [float(v2c.loc[(r.model, r.workload, r.load_fraction, r.seed), "slo_attainment_pct"]) for r in df2c.itertuples()]
@@ -1610,7 +2094,7 @@ def process_exp2c(M: Dict[str, str]):
     M["DesMoonPdLowTpotMinMs"] = f"{float(mc_q30_pd_means['tpot_p95_ms'].min()):.1f}"
     M["DesMoonPdLowTpotMaxMs"] = f"{float(mc_q30_pd_means['tpot_p95_ms'].max()):.1f}"
     # Live Stage-7 Mooncake anchor (exp2b_aligned_mooncake_anchor.csv) baselines
-    p_mc_live = V3_DIR / "exp2b_aligned_mooncake_anchor.csv"
+    p_mc_live = V3_RATE_DIR / "exp2b_aligned_mooncake_anchor.csv"
     if p_mc_live.exists() and p_mc_live.stat().st_size > 100:
         d_mc_l = pd.read_csv(p_mc_live).drop_duplicates(subset=["system"], keep="last").set_index("system")
         v_mc_j = float(d_mc_l.loc["vllm", "j_per_good_token"])
@@ -1782,7 +2266,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     pass_mat = {s: [] for s in sys_scale}
 
     for lbl, fn, key in scale_cfgs:
-        df = pd.read_csv(V3_DIR / fn)
+        df = pd.read_csv(V3_SCALEOUT_DIR / fn)
         v = df[df["system"] == "vllm"].set_index(["model", "workload", "seed"])
         df["v_j"] = [float(v.loc[(r.model, r.workload, r.seed), "j_per_good_token"]) for r in df.itertuples()]
         df["v_slo"] = [float(v.loc[(r.model, r.workload, r.seed), "slo_attainment_pct"]) for r in df.itertuples()]
@@ -2162,7 +2646,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     M["DiurnalGrnSlo"]  = f"{gd['slo_attainment_pct']:.1f}"
 
     # Live Stage-5 baseline metrics (exp4_aligned_diurnal_30min.csv) for honest comparison vs DES Preview
-    p_di_live = V3_DIR / "exp4_aligned_diurnal_30min.csv"
+    p_di_live = V3_DIURNAL_DIR / "exp4_aligned_diurnal_30min.csv"
     if p_di_live.exists() and p_di_live.stat().st_size > 100:
         d4l = pd.read_csv(p_di_live).drop_duplicates(subset=["system"], keep="last").set_index("system")
         if "vllm" in d4l.index and "greenllm" in d4l.index:
@@ -2177,7 +2661,8 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
         M["LiveDiurnalGrnSav"] = "0.00"
         M["LiveDiurnalGrnSlo"] = "0.00"
 
-    ts_dir = (V3_DIR if live_di else V3_PREV) / "exp4_aligned_timeseries"
+    _, _, live_ts_dir, prev_ts_dir = _stage_paths("exp4_aligned_diurnal_30min.csv")
+    ts_dir = live_ts_dir if live_di else prev_ts_dir
     ts_r_path = ts_dir / "qwen25-14b_diurnal_phase_shift_rift_timeseries.csv"
     ts_v_path = ts_dir / "qwen25-14b_diurnal_phase_shift_vllm_timeseries.csv"
     if not ts_r_path.exists():
@@ -2186,11 +2671,13 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     ts_r = pd.read_csv(ts_r_path)
     ts_v = pd.read_csv(ts_v_path)
     M["DiurnalMaxParkedSlots"] = str(int(ts_r["n_parked_l1"].max()))
-    # 30s rolling mean for crisp visual legibility
-    t_min = ts_r["elapsed_s"].values / 60.0
-    p_r = ts_r["instant_cluster_power_w"].rolling(30, min_periods=1).mean().values
-    p_v = ts_v["instant_cluster_power_w"].rolling(30, min_periods=1).mean().values
-    l1_slots = ts_r["n_parked_l1"].rolling(30, min_periods=1).mean().values
+    # 30s rolling mean on a common 1s grid (live timeseries have asynchronous lengths)
+    t_end_s = min(1800.0, float(ts_r["elapsed_s"].max()), float(ts_v["elapsed_s"].max()))
+    t_grid_s = np.arange(0.0, t_end_s + 1.0, 1.0)
+    t_min = t_grid_s / 60.0
+    p_r = pd.Series(np.interp(t_grid_s, ts_r["elapsed_s"].values, ts_r["instant_cluster_power_w"].values)).rolling(30, min_periods=1).mean().values
+    p_v = pd.Series(np.interp(t_grid_s, ts_v["elapsed_s"].values, ts_v["instant_cluster_power_w"].values)).rolling(30, min_periods=1).mean().values
+    l1_slots = pd.Series(np.interp(t_grid_s, ts_r["elapsed_s"].values, ts_r["n_parked_l1"].values)).rolling(30, min_periods=1).mean().values
 
     # --- Fig. 10 ---
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 1.90))
@@ -2408,7 +2895,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     def inspect_stage_table_row(filename: str, is_live_flag: bool, preview_rows_note: str) -> Tuple[str, str, str]:
-        live_p = V3_DIR / filename
+        live_p, _, _, _ = _stage_paths(filename)
         if is_live_flag and live_p.exists():
             n_rows = len(pd.read_csv(live_p))
             sha_live = resolve_git_sha_at_path(live_p, M["CodeGitSha"])
@@ -2441,7 +2928,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     )
 
     # Inspect top-level live Stage 5 (diurnal) even while plotting DES Preview fallback pending unified RIFT
-    p_s5_live = V3_DIR / "exp4_aligned_diurnal_30min.csv"
+    p_s5_live = V3_DIURNAL_DIR / "exp4_aligned_diurnal_30min.csv"
     if ab_live["live_di"]:
         sha_s5 = resolve_git_sha_at_path(p_s5_live, M["CodeGitSha"])
         s5_prov = f"live (`{sha_s5}`)"
@@ -2488,9 +2975,9 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     )
 
     # Stage 6 (sim2real: live + matched DES) & Stage 7 (mooncake_anchor) live status
-    p_s6_live = V3_DIR / "exp6a_aligned_sim2real_live.csv"
-    p_s6_des_live = V3_DIR / "exp6a_aligned_sim2real_des.csv"
-    p_s6_prev = V3_PREV / "exp6a_aligned_sim2real_des.csv"
+    p_s6_live = V3_SIM2REAL_DIR / "exp6a_aligned_sim2real_live.csv"
+    p_s6_des_live = V3_SIM2REAL_DIR / "exp6a_aligned_sim2real_des.csv"
+    p_s6_prev = (V3_SIM2REAL_DIR / "exp6a_aligned_sim2real_des.csv") if IS_STRUCTURED_ARTIFACTS else (V3_PREV / "exp6a_aligned_sim2real_des.csv")
     if p_s6_live.exists() and p_s6_live.stat().st_size > 200:
         s6_live_rows = len(pd.read_csv(p_s6_live))
         s6_des_rows = len(pd.read_csv(p_s6_des_live)) if (p_s6_des_live.exists() and p_s6_des_live.stat().st_size > 200) else 0
@@ -2506,7 +2993,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     else:
         s6_prov, s6_scope, st_s6 = "queued", "0 rows", "PENDING_LIVE"
 
-    p_s7_live = V3_DIR / "exp2b_aligned_mooncake_anchor.csv"
+    p_s7_live = V3_RATE_DIR / "exp2b_aligned_mooncake_anchor.csv"
     if p_s7_live.exists() and p_s7_live.stat().st_size > 100:
         df_s7 = pd.read_csv(p_s7_live).drop_duplicates(subset=["system"], keep="last")
         s7_sys = sorted(df_s7["system"].dropna().astype(str).unique()) if "system" in df_s7.columns else []
@@ -2527,7 +3014,7 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
 
 - **Last SSOT Sync**: `{now_utc}`
 - **Tracked Codebase**: {code_note} (`{M['LocTotalFiles']}` core runtime files, `{M['LocTotalRaw']}` raw / `{M['LocTotalNonBlank']}` non-blank LOC)
-- **Primary Result Directory**: `/data/rift-results/osdi27_v3/` (read-only)
+- **Primary Result Directory**: `{L20_ROOT}` (read-only)
 - **Milestone-1b/1c Data Provenance Note**: Design, algorithm, and implementation text is aligned to merged `{M['CodeGitSha']}`; existing 5-seed DES (`4e96f0e`), 3-point gate (`4e96f0e`), and interim Stage-1 paired RIFT rows (`4ee51d9..ee1c97f`) pre-date the latest Milestone-1b/1c fixes and await the unified rerun after Wave E locks all non-RIFT baselines.
 - **Scientific Integrity Guards Active**:
   - `C1`: `gate_live_3pt.csv` whole-server RAPL excluded (concurrent CPU DES contamination); clean TP=1 RAPL (`{M['LiveHostPowerMin']}--{M['LiveHostPowerMax']} W`, calibrated DES host model MAPE `{M['DesRaplCalMape']}%` across `{M['DesRaplCalRows']}` clean TP=1 live rows, excluding `{M['DesRaplContamRows']}` contaminated `>395 W` rows; TP=2 diurnal Ray/NCCL polling adds `+{M['DesRaplTpTwoExtraMinW']}--{M['DesRaplTpTwoExtraMaxW']} W`, `{M['DesRaplTpTwoMape']}%` residual under TP=1 fit).
