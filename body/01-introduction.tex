@@ -23,34 +23,34 @@ Fully disaggregated (FuDG) prefill-decode engines such as DistServe~\cite{zhong2
 Profiling four dense and Mixture-of-Experts (MoE) models across nine L20 clock tiers ($600$--$2{,}520\,\mathrm{MHz}$) exposes two blind spots in unconditional disaggregation (\S\ref{sec:mot_crossover}).
 Short prompts fail to amortize cross-GPU KV transfers: on Llama-3.1-8B-Instruct at $(L = 64, K = 32)$, pure PD burns $\MotLlamaShortPd\,\mathrm{J}$ versus $\MotLlamaShortM\,\mathrm{J}$ for Mixed ($+\MotLlamaShortPenaltyPct\%$).
 Automatic Prefix Caching (APC)~\cite{zheng2024sglang,qin2025mooncake} widens this gap because prefix hits shrink prefill compute to $L_u \ll L$, while stateless \texttt{P}$\to$\texttt{D} handoffs still ship all $L$ KV blocks.
-Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverQwenThirtyColdPd/32$ to $\XoverQwenThirtyWarmPd/32$ cells on Qwen3-30B-A3B-FP8 and $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ on Llama-3.1-8B-Instruct.
-Even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNvlNineMQwenThirty/32$--$\ExpOneBNvlNineMLlama/32$ cells.
-Unconditional PD also suffers handoff-tail collapse on warm-prefix Mooncake traces ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM in 5-seed sweeps).
+Raising APC hit rate from $0\%$ to $60\%$ shrinks the PD-preferred region from $\XoverLlamaColdPd/32$ to $\XoverLlamaWarmPd/32$ cells on Llama-3.1-8B-Instruct and DeepSeek-V2-Lite-Chat.
+Even over $900\,\mathrm{GB/s}$ NVLink~4 at $50\%$ APC, Mixed retains $\ExpOneBNvlNineMLlama/32$ cells on Llama-3.1-8B, Qwen2.5-14B, and DeepSeek-V2-Lite (and $\MotXAEightLlamaFiftyM/32$--$\MotXAEightDsFiftyM/32$ on $\AEightPtwoPeerGb\,\mathrm{GB/s}$ A800 NVLink~3.0).
+Unconditional PD also suffers SLO collapse on live warm-prefix Mooncake traces ($\LiveMoonGrnSlo\%$ GreenLLM, $\LiveMoonDistSloTwo\%$ DistServe vs.\ $\LiveMoonRiftSlo\%$ for \sysname{}) and multi-step Agentic sweeps ($\DesAgenticGrnPass$ GreenLLM, $\DesAgenticFuDgPass$ FuDG+DVFS vs.\ $\DesAgenticRiftPass$ for \sysname{}).
 
 Production traffic introduces two additional hazards (\S\ref{sec:mot_tenant}).
-Unparked active-idle L20 GPUs draw $\IdleStrictMin$--$\IdleStrictMax\,\mathrm{W}$ at $2{,}520\,\mathrm{MHz}$ ($\IdleCapMin$--$\IdleCapMax\,\mathrm{W}$ under $[210, f]$ caps).
-VRAM-resident L1 parking cuts draw $\ParkedLOneDropMin\%$--$\ParkedLOneDropMax\%$ to $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$ with $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max wake ($35.9\,\mathrm{ms}$ calibrated L20 budget; $150\,\mathrm{ms}$ uncalibrated C++ fallback).
+Unparked active-idle GPUs draw $\WakeLTwentyIdleW\,\mathrm{W}$ on L20 ($\WakeAEightIdleW\,\mathrm{W}$ on A800).
+VRAM-resident L1 parking cuts draw $\WakeLTwentyDropPct\%$ to $\WakeLTwentyParkW\,\mathrm{W}$ on L20 ($\WakeLTwentyPFiftyMs/\WakeLTwentyPNinetyFiveMs\,\mathrm{ms}$ P50/P95 wake) and $\WakeAEightDropPct\%$ to $\WakeAEightParkW\,\mathrm{W}$ on A800 ($\WakeAEightPFiftyMs\,\mathrm{ms}$ P50 wake, SM-only under HBM2e clock limits).
 Separately, dynamic topology switches and reactive DVFS sharing one latency threshold oscillate between down-clocking, boosts, and premature paradigm flips.
 
 We present \textbf{\sysname{}}, an energy-efficient LLM serving system based on frequency-decoupled selective disaggregation (Figure~\ref{fig:intro_paradigm}(c)).
 Homogeneous vLLM~V1 workers perform sub-second transitions across Prefill (\texttt{P}), Decode (\texttt{D}), Mixed (\texttt{M}), and VRAM-resident parked (\texttt{L1}) states.
-A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clocks, and an \emph{arrival-realizable} APC-aware selective disaggregation (SeDG) gate ($\tau$ with warm-APC guard)---requiring no output-length oracle.
+A C++17 branch-and-bound \texttt{PoolPlanner} jointly optimizes pool allocations, clocks, cluster power caps, and an \emph{arrival-realizable} APC-aware selective disaggregation (SeDG) gate ($\tau$ with warm-APC guard)---requiring no output-length oracle.
 A C++ \texttt{PlanSupervisor} enforces three stability gates (fabric ceiling, fast KV/batch/ITL escape with non-trapping vetoes, and $3\%$ hysteresis with cooldown and streaks) across Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
 
-Below the slow loop, a microsecond \texttt{OnlineScheduler} tracks 16-token prefix blocks, scores live-batch delta energy with quadratic KV anti-herding, and isolates tight-TTFT short requests onto \texttt{M} in Hybrid mode.
-At 1\,Hz, per-instance slack DVFS trims calm clocks via NVML upper caps, while a margin-separated \texttt{BudgetAwareShield} ($\sigma = 0.80 < \theta = 0.90$) triggers pool-targeted boosts, urgent L1 wakes, and symmetric rescues.
+Below the slow loop, a microsecond \texttt{OnlineScheduler} tracks 16-token prefix blocks, applies externality-priced voltage-cliff routing (\texttt{EP-DCE}) with quadratic KV anti-herding, and isolates tight-TTFT short requests onto \texttt{M} in Hybrid mode.
+At 1\,Hz, optimal-stopping slack DVFS (\texttt{SMDP-DVFS}) trims calm clocks via NVML upper caps, while a conformal-calibrated, margin-separated \texttt{ACI-Shield} ($\sigma = 0.80 < \theta = 0.90$) triggers pool-targeted boosts, urgent L1 wakes, and symmetric rescues.
 Our vLLM~0.10.1.1~(V1) co-design adds single-writer owner-thread control RPCs, boot NCCL warmup, true-async KV loading, and Decode-APC skipping.
 
-We evaluate \sysname{} on an $8\times$ NVIDIA L20 server and calibrated 2--128~GPU simulations across dense GQA, MLA MoE, and FP8 MoE models (\S\ref{sec:eval}).
-On the 3-point hardware gate, \sysname{} passes $\GateRiftPass$ regimes and cuts GPU energy by $\GateRiftGpuGeo\%$ GeoMean (up to $\GateAzureGpuSav\%$, zero live NCCL inits).
-Across $\LiveStageOneCurves/15$ completed live Stage-1 curves ($\LiveStageOneCells$ cells), it attains $\LiveRiftPass$ SLO coverage (vs.\ vLLM's $\LiveVllmPass$) while cutting GPU energy by $\LiveRiftGpuSav\%$ and clean whole-server RAPL by $\LiveRiftWsSav\%$ (GreenLLM: $\LiveGrnPass$).
-Across $\DesSweepTotalRuns$ 5-seed runs, \sysname{} attains $\DesRiftPassPct\%$ coverage and $\DesRiftIsoSav\%$ Iso-SLO saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ over NoDG+DVFS; $+\DesRiftOverFuDgPassPp\,\mathrm{pp}$ coverage over FuDG+DVFS).
-It sustains $\ScaleRiftPcieMinSav\%$--$\ScaleRiftPcieMaxSav\%$ savings across 16--128~GPU PCIe and $\ScaleRiftNvlMinSav\%$--$\ScaleRiftNvlMaxSav\%$ on 64-GPU NVLink/RoCE fabrics, solving 8/64-GPU plans in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$/$\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$, and reports three negative findings (\S\ref{sec:disc}).
+We evaluate \sysname{} on live $8\times$L20 and $8\times$A800 servers plus 2--128~GPU sweeps (\S\ref{sec:eval}).
+Across $\LiveStageOneCurves/15$ live L20 Stage-1 curves ($\LiveStageOneCells$ cells), \sysname{} passes $\LiveRiftVllmFeasPass$ vLLM-feasible cells ($\LiveRiftVllmFeasMeanSlo\%$ SLO), cutting GPU energy by $\LiveRiftGpuSav\%$ and clean RAPL by $\LiveRiftWsSav\%$ (GreenLLM: $\LiveGrnPass$, $\LiveGrnCollapsedCells$ collapses) with $\TokEquivPct\%$ greedy token match.
+On live $8\times$A800, it saves $\AEightRateRiftIsoSav\%$ GPU on rate sweeps ($\AEightRateRiftVfeasPass$ vLLM-feasible) and $\AEightDiurnalRiftGpuSavTwo\%$ GPU / $\AEightDiurnalRiftWsSavTwo\%$ RAPL on a 30-min diurnal trace ($\AEightDiurnalRiftSlo\%$ SLO; $-\AEightDiurnalRiftOverGrnGpuSavTwo\%$/$-\AEightDiurnalRiftOverGrnWsSavTwo\%$ vs.\ GreenLLM).
+Across $\DesSweepTotalRuns$ 5-seed runs, it hits $\DesRiftPassPct\%$ coverage and $\DesRiftIsoSav\%$ saving ($+\DesRiftOverNoDgPp\,\mathrm{pp}$ vs.\ NoDG+DVFS), sustaining $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ on 16--128~GPU L20 ($\AEightScaleRiftMinSav\%$--$\AEightScaleRiftMaxSav\%$ A800).
+It solves 8/64/128-GPU plans in $\PlannerEightMaxPNNUs\,\mu\mathrm{s}$/$\PlannerSixtyFourMaxPNNMs$/$\PlannerOneTwentyEightMaxPNNMs\,\mathrm{ms}$ P99 ($N{=}\PlannerNSamples$) and reports three negative findings (\S\ref{sec:disc}).
 
 We make four contributions:
 \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
-  \item \textbf{Co-Location, Clock-Coupling, and Crossover Study (\S\ref{sec:mot}):} Nine-tier L20 profiling across four models decomposes mixed interference vs.\ SM clock mismatch, quantifies APC full-$L$ handoff cost, and shows crossover persistence up to $900\,\mathrm{GB/s}$ NVLink~4.
-  \item \textbf{Adaptive Planning and 3-Gate Supervision (\S\ref{sec:design}):} A discrete branch-and-bound C++17 \texttt{PoolPlanner} with arrival-realizable APC-aware SeDG gating and a 3-gate \texttt{PlanSupervisor} spanning Pure-Mixed, Pure-PD, and 3-Pool Hybrid topologies.
-  \item \textbf{Fast Routing, Slack DVFS, and Deadband Shield (\S\ref{sec:design}):} Microsecond \texttt{OnlineScheduler}, 4-multiplier calibrator, stratified KM estimator, per-instance slack DVFS, L1 parking, and 1\,Hz \texttt{BudgetAwareShield}.
-  \item \textbf{vLLM~V1 Co-Design and Evaluation (\S\ref{sec:impl}--\S\ref{sec:disc}):} True-async P2P loading and boot-time mesh warmup evaluated across live $8\times$L20 hardware, 5-seed sweeps, 16--128~GPU scale-out, and three negative findings.
+  \item \textbf{Crossover Study (\S\ref{sec:mot}):} 9-tier L20/A800 profiling decomposes interference vs.\ clock mismatch, APC handoff cost, and live 5-regime crossover up to $900\,\mathrm{GB/s}$ NVLink~4.
+  \item \textbf{Planning \& Supervision (\S\ref{sec:design}):} C++17 B\&B \texttt{Pool\allowbreak Planner} with APC SeDG gating, power caps, and 3-gate \texttt{Plan\allowbreak Supervisor} across Mixed/PD/Hybrid topologies.
+  \item \textbf{Routing, DVFS \& Shield (\S\ref{sec:design}):} Microsecond \texttt{EP-DCE} routing, 4-multiplier calibration, KM estimation, \texttt{SMDP-DVFS}, L1 parking, and 1\,Hz \texttt{ACI-Shield}.
+  \item \textbf{vLLM~V1 Co-Design \& Evaluation (\S\ref{sec:impl}--\S\ref{sec:disc}):} Async P2P loading and boot warmup evaluated on live $8\times$L20/$8\times$A800 clusters, 8--128~GPU sweeps, and negative findings.
 \end{itemize}

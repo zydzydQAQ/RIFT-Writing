@@ -16,25 +16,55 @@
   \end{tabular}
 \end{table*}
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figure/06-evaluation/fig7_eval_live_main.pdf}
+  \caption{Live dual-hardware results ($8\times$L20 and $8\times$A800). (a)~Per-system Iso-SLO energy saving (NVML vs.\ RAPL) and pass coverage across $\LiveStageOneCurves/15$ live L20 Stage-1 curves ($\LiveStageOneCells$ cells; vLLM $\LiveVllmPass$). (b)~\sysname{} L20 per-curve saving (\texttt{L8B}/\texttt{DS2}/\texttt{Q30B}) plus live $8\times$A800 30-min diurnal (real RAPL, $\AEightDiurnalRiftGpuSav\%$ GPU / $\AEightDiurnalRiftWsSav\%$ server).}
+  \label{fig:eval_live_main}
+\end{figure*}
+
 \section{Evaluation}
 \label{sec:eval}
 
-We evaluate \sysname{} on live $8\times$L20 hardware and 2--128~GPU DES across calibration (\S\ref{sec:eval_setup}), live energy (\S\ref{sec:eval_live}), 5-seed sweeps (\S\ref{sec:eval_des}), scale-out (\S\ref{sec:eval_scale}), and ablation (\S\ref{sec:eval_ablation}).
+We evaluate \sysname{} on live $8\times$L20 and $8\times$A800 servers plus 2--128~GPU DES across setup (\S\ref{sec:eval_setup}), live dual-hardware energy (\S\ref{sec:eval_live}), 5-seed sweeps (\S\ref{sec:eval_des}), scale-out (\S\ref{sec:eval_scale}), and ablation/overhead (\S\ref{sec:eval_ablation}).
 
 \subsection{Methodology, Models, and Calibration}
 \label{sec:eval_setup}
 
-\paragraph{Hardware Testbed and Models.}
-Live runs use $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe~Gen4~$\times 16$, dual-socket RAPL) on vLLM~0.10.1.1~(V1).
-Table~\ref{tab:eval_profiles} profiles Llama-3.1-8B, DeepSeek-V2-Lite, Qwen3-30B-A3B-FP8 (TP=1), and Qwen2.5-14B (TP=2, $1.75\times$ TTFT).
-Holdout MAPE meets our $\le 5\%$ latency and $\le 6\%$ energy gates: \MapeTtftRange\% TTFT, \MapeTpotRange\% TPOT, \MapeEnergyRange\% overall, \MapeMixEnergyRange\% Mixed, \MapePdEnergyRange\% PD energy.
-Isolated KV probes show higher MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) from two effects, while end-to-end PD energy ($\le \ProfLlamaPdEnergyMape\%$) and PD TTFT ($0.69$--$3.57\%$) stay low.
-Under \texttt{PUT\_\allowbreak ASYNC} pipelined DMA, Qwen3-30B Stage-2 timing probes see only the exposed post-prefill tail (shorter than direct-P2P wire time), plus short-$L$ handshake jitter on Qwen2.5-14B TP=2.
-Sub-$10\,\mathrm{ms}$ MLA transfers (DeepSeek-V2-Lite) incur $20\,\mathrm{ms}$ NVML prefill-power bleed-over in energy probes (DES final-chunk snapping removes sub-step lag).
+\paragraph{Dual-Hardware Testbeds and Models.}
+Live runs use two servers on vLLM~0.10.1.1~(V1) with dual-socket Intel RAPL: $8\times$ NVIDIA L20 ($48\,\mathrm{GB}$ GDDR6, $350\,\mathrm{W}$ TDP, PCIe~Gen4~$\times 16$) and $8\times$ NVIDIA A800-SXM4 ($80\,\mathrm{GB}$ HBM2e, $400\,\mathrm{W}$ TDP, NVLink~3.0 NV8: $\AEightPtwoPeerGb$/$\AEightPtwoAggGb\,\mathrm{GB/s}$ peer/agg.).
+Table~\ref{tab:eval_profiles} profiles Llama-3.1-8B, DeepSeek-V2-Lite, Qwen3-30B-A3B-FP8 (TP=1), and Qwen2.5-14B (TP=2 on L20, $1.75\times$ TTFT; TP=1 on A800).
+L20 holdout MAPE meets our $\le 5\%$ latency and $\le 6\%$ energy gates (\MapeTtftRange\% TTFT, \MapeTpotRange\% TPOT, \MapeEnergyRange\% overall, \MapeMixEnergyRange\% Mixed, \MapePdEnergyRange\% PD); A800 profiles hit $\AEightProfTtftMin$--$\AEightProfTtftMax\%$ TTFT, $\AEightProfTpotMin$--$\AEightProfTpotMax\%$ TPOT, and $\AEightProfEngMin$--$\AEightProfEngMax\%$ energy MAPE (all $\le \AEightProfMaxMape\%$).
+Isolated L20 KV probes show higher MAPE (\MapeKvTimeRange\% time, \MapeKvEnergyRange\% energy) from pipelined \texttt{PUT\_\allowbreak ASYNC} tail exposure and $20\,\mathrm{ms}$ NVML bleed-over on sub-$10\,\mathrm{ms}$ MLA transfers, while end-to-end PD energy ($\le \ProfLlamaPdEnergyMape\%$) and TTFT (\MapePdTtftRange\%) stay low.
+On L20 TP=1, host CPU+DRAM power fits RAPL via $\RaplBaseW\,\mathrm{W}\cdot(N / G_{\mathrm{node}}) + \RaplSlope\,P_{\mathrm{gpu}}$ ($\DesRaplCalMape\%$ MAPE, $\DesRaplCalRows$ clean runs $\le \RaplCleanMaxW\,\mathrm{W}$, excl.\ $\DesRaplContamRows$ runs $>\RaplCleanMaxW\,\mathrm{W}$); TP=2 polling adds $+\DesRaplTpTwoExtraMinW$--$\DesRaplTpTwoExtraMaxW\,\mathrm{W}$.
+All live and DES artifacts across both clusters run one unified frozen codebase.
 
-For TP=1, host CPU+DRAM power fits RAPL via $\RaplBaseW\,\mathrm{W}\cdot(N / G_{\mathrm{node}}) + \RaplSlope\,P_{\mathrm{gpu}}$ ($\DesRaplCalMape\%$ MAPE, $\DesRaplCalRows$ clean runs $\le \RaplCleanMaxW\,\mathrm{W}$, excl.\ $\DesRaplContamRows$ CPU-contaminated).
-TP=2 diurnal runs add $+\DesRaplTpTwoExtraMinW$--$\DesRaplTpTwoExtraMaxW\,\mathrm{W}$ Ray/NCCL polling ($\DesRaplTpTwoMape\%$ under TP=1 fit; $\DesRaplTpTwoAwareMape\%$ with $+\RaplTpTwoExtraW\,\mathrm{W}$).
-Sections~\ref{sec:design}--\ref{sec:impl} reflect merged code; the 3-point gate, 5-seed sweeps, and interim Stage-1 \sysname{} runs pre-date the latest stability/DVFS fixes pending unified reruns.
+\paragraph{Workloads, Baselines, and Iso-SLO Discipline.}
+Table~\ref{tab:eval_workloads} lists seven traces: four raw datasets (ShareGPT-V3~\cite{zheng2023judging}, AzureCode~\cite{patel2024splitwise}, LongBench~\cite{bai2024longbench}, Mooncake~\cite{qin2025mooncake}) and three strata suites (AIME/LiveCodeBench~\cite{jain2025livecodebench} ReasonCoT, RepoBench+CoT Agentic, Multi-Tenant Mix).
+All baselines share vLLM~V1, identical profiles, boot NCCL warmup, and uniform P2P flags (\texttt{RIFT\_\allowbreak LOAD\_\allowbreak KV\_\allowbreak ASYNC=1} live; \texttt{RIFT\_\allowbreak P2P\_\allowbreak APC\_\allowbreak SKIP=1} live/DES).
+We compare \textbf{vLLM}~\cite{kwon2023vllm} (Mixed, peak clock, $=1.0$), \textbf{NoDG+DVFS} (Mixed + \sysname{} DVFS/L1), \textbf{DistServe}~\cite{zhong2024distserve} (PD, peak clock), and \textbf{FuDG+DVFS} (PD + \sysname{} DVFS/L1).
+Dynamic baselines include \textbf{DynamoLLM}~\cite{stojkovic2025dynamollm} (Mixed pool DVFS), \textbf{EcoServe}~\cite{du2025ecoserve} (temporal disaggregation + consolidation, no DVFS), and \textbf{GreenLLM}~\cite{greenllm2026} (pure-PD SLO DFS, idle $f_{\min}$).
+Consolidating dynamic baselines (NoDG+DVFS, FuDG+DVFS, DynamoLLM, EcoServe) also use our L1 idle parking for conservative fairness; optional overload shedding (\texttt{N2}, \S\ref{sec:disc}) stays OFF in all main tables.
+Energy reports $\mathrm{J/gT}$ on Iso-SLO cells ($\ge 90.0\%$ SLO for both system and vLLM) alongside pass fractions.
+
+\subsection{Live \texorpdfstring{$8\times$L20}{8xL20} and \texorpdfstring{$8\times$A800}{8xA800} Hardware Evaluation}
+\label{sec:eval_live}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figure/06-evaluation/fig8_eval_des_ratesweep.pdf}
+  \caption{Unified 5-seed DES sweep ($\DesSweepTotalRuns$ runs: 4 models $\times$ 7 workloads $\times$ 5 loads $\times$ 8 systems $\times$ 5 seeds). (a)~Iso-SLO saving vs.\ load ($0.25$--$1.00$; $\pm 1\sigma$ on \sysname{}). (b)~Per-workload saving across all 7 non-vLLM systems; callout marks Agentic pure-PD collapse ($\DesAgenticGrnPass$ GreenLLM, $\DesAgenticFuDgPass$ FuDG+DVFS vs.\ $\DesAgenticRiftPass$ \sysname{}).}
+  \label{fig:eval_des_sweep}
+\end{figure*}
+
+\paragraph{Live $8\times$L20 Rate-Scale, TP=2, and Mooncake.}
+Figure~\ref{fig:eval_live_main} sweeps rates past vLLM's knee across $\LiveStageOneCurves/15$ curves ($\LiveStageOneCells$ cells, $\LiveStageOneRows$ runs) on Llama-3.1-8B, DeepSeek-V2-Lite, and Qwen3-30B-A3B-FP8 under clean RAPL ($\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$).
+\sysname{} passes $\LiveRiftVllmFeasPass$ vLLM-feasible cells ($\LiveRiftVllmFeasMeanSlo\%$ SLO; $\LiveRiftPass$ total vs.\ vLLM $\LiveVllmPass$), saving $\LiveRiftGpuSav\%$ GeoMean ($\LiveRiftMeanGpuSavTwo\%$ mean) GPU and $\LiveRiftWsSav\%$ ($\LiveRiftMeanWsSavTwo\%$ mean) RAPL.
+GreenLLM passes $\LiveGrnPass$ ($\LiveGrnCollapsedCells$ collapses, $\LiveGrnGpuSav\%$ GPU); on $\LiveGrnCommonCells$ common cells, \sysname{} beats GreenLLM by $+\LiveRiftDirectVsGrnGpuMean\%$ mean GPU ($+\LiveRiftDirectVsGrnGpuGeo\%$ GeoMean) and $+\LiveRiftDirectVsGrnWsMean\%$ server ($\LiveRiftVsGrnCommonGpuSav\%$ vs.\ $\LiveGrnCommonGpuSav\%$ vs.\ vLLM).
+DistServe ($\LiveDistPass$, $\LiveDistGpuSav\%$), DynamoLLM ($\LiveDynPass$, $\LiveDynGpuSav\%$), and EcoServe ($\LiveEcoPass$, $\LiveEcoGpuSav\%$) trail further.
+On all-6-passing cells ($\LiveAllSixMatchedCells$), \sysname{} saves $\LiveAllSixMatchedRiftGpu\%$ GPU ($\LiveAllSixMatchedRiftWs\%$ server) vs.\ GreenLLM $\LiveAllSixMatchedGrnGpu\%$; against a per-cell oracle union of all four external baselines ($\LiveOracleComparedCells$ cells), \sysname{} still leads $+\LiveOracleRiftLeadGpu\%$ GPU ($+\LiveOracleRiftLeadWs\%$ server) and wins $\LiveOracleRiftWins$.
+Per curve (Figure~\ref{fig:eval_live_main}(b)), \sysname{} saves $\LiveRiftMinCurveGpu\%$--$\LiveRiftBestCurveGpu\%$ GPU ($\LiveRiftMinCurveWs\%$--$\LiveRiftBestCurveWs\%$ server); on Qwen2.5-14B TP=2 ($5/8\,\mathrm{rps}$), it hits $\LiveTpTwoFiveRiftSlo\%$/$\LiveTpTwoEightRiftSlo\%$ SLO ($+\LiveTpTwoFiveRiftGpuSav\%$/$+\LiveTpTwoEightRiftGpuSav\%$ GPU).
+On live Qwen3-30B Mooncake ($\LiveMoonAnchorRate\,\mathrm{rps}$), \sysname{} passes at $\LiveMoonRiftSlo\%$ ($\LiveMoonRiftWsJ\,\mathrm{J/gT}$ \#1 server, $-\LiveMoonRiftGpuSav\%$ GPU/$-\LiveMoonRiftWsSav\%$ server), while GreenLLM ($\LiveMoonGrnSlo\%$) and DistServe ($\LiveMoonDistSloTwo\%$) fail.
 
 \begin{table}[t]
   \centering
@@ -57,45 +87,17 @@ Sections~\ref{sec:design}--\ref{sec:impl} reflect merged code; the 3-point gate,
   \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figure/06-evaluation/fig7_eval_live_main.pdf}
-  \caption{Live $8\times$ NVIDIA L20 hardware results. (a)~Per-system Iso-SLO energy saving (GPU-only NVML and uncontaminated whole-server RAPL) and SLO pass coverage across $\LiveStageOneCurves/15$ completed Stage-1 curves ($\LiveStageOneCells$ cells; vLLM passes $\LiveVllmPass$). (b)~\sysname{} per-curve GPU vs.\ whole-server saving (\texttt{L8B}: Llama-3.1-8B; \texttt{DS2}: DeepSeek-V2-Lite; \texttt{Q30B}: Qwen3-30B-A3B-FP8) plus 3-point gate (*NVML only; gate RAPL excluded for CPU load).}
-  \label{fig:eval_live_main}
-\end{figure*}
+\paragraph{Live $8\times$A800 SXM4 NVLink Suite.}
+Across $8\times$A800 rate-scale sweeps ($\AEightRateCells$ cells, 3 TP=1 models), \sysname{} passes $\AEightRateRiftPass$ ($\AEightRateRiftVfeasPass$ vLLM-feasible) and saves $\AEightRateRiftIsoSav\%$ GPU vs.\ GreenLLM $\AEightRateGrnIsoSav\%$ ($\AEightRateGrnPass$) and DynamoLLM $\AEightRateDynIsoSav\%$ ($\AEightRateDynPass$).
+On the steady 8-system core matrix ($9$ cells), \sysname{} passes $\AEightCoreRiftPass$ (vLLM $\AEightCoreVllmPass$), saving $\AEightCoreRiftIsoSav\%$ vs.\ NoDG+DVFS $\AEightCoreNoDgIsoSav\%$ and matching GreenLLM ($\AEightCoreGrnIsoSav\%$, $\AEightCoreGrnPass$) on fast NVLink.
+On live 30-min Qwen2.5-14B diurnal traffic with real RAPL ($\AEightDiurnalRaplMinKJ$--$\AEightDiurnalRaplMaxKJ\,\mathrm{kJ}$, Figure~\ref{fig:eval_live_main}(b)), \sysname{} parks $\le \AEightDiurnalMaxParked$ GPUs and hits $\AEightDiurnalRiftSlo\%$ SLO ($\AEightDiurnalRiftWt\%$ WT vs.\ GreenLLM $\AEightDiurnalGrnWt\%$).
+It achieves $\AEightDiurnalRiftGpuJ\,\mathrm{J/gT}$ GPU ($-\AEightDiurnalRiftGpuSav\%$ vs.\ vLLM, $-\AEightDiurnalRiftOverGrnGpuSav\%$ vs.\ GreenLLM) and $\AEightDiurnalRiftWsJ\,\mathrm{J/gT}$ server ($-\AEightDiurnalRiftWsSav\%$ vs.\ vLLM, $-\AEightDiurnalRiftOverGrnWsSav\%$ vs.\ GreenLLM).
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figure/06-evaluation/fig8_eval_des_ratesweep.pdf}
-  \caption{Pre-fix 5-seed calibrated DES sweep ($\DesSweepTotalRuns$ runs: 4 models $\times$ 7 workloads $\times$ 5 loads $\times$ 8 systems $\times$ 5 seeds; legend pairs Panel~(a) lines with Panel~(b) hatches). (a)~Iso-SLO saving vs.\ load ($0.25$--$1.00$; $\pm 1\sigma$ bars on \sysname{}). (b)~Per-workload saving across all 7 non-vLLM systems; callout marks Mooncake pure-PD collapse ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM vs.\ $\DesMoonRiftPass$ \sysname{}).}
-  \label{fig:eval_des_sweep}
-\end{figure*}
-
-\paragraph{Workloads, Baselines, and Iso-SLO Discipline.}
-Table~\ref{tab:eval_workloads} lists seven traces: four raw datasets (ShareGPT-V3~\cite{zheng2023judging}, AzureCode~\cite{patel2024splitwise}, LongBench~\cite{bai2024longbench}, Mooncake~\cite{qin2025mooncake}) and three strata suites (AIME-2024/LiveCodeBench~\cite{jain2025livecodebench} ReasonCoT, RepoBench+CoT Agentic, Multi-Tenant Mix).
-All baselines share vLLM~V1, identical profiles, boot NCCL warmup, and uniform P2P flags on PD systems (\texttt{RIFT\_\allowbreak LOAD\_\allowbreak KV\_\allowbreak ASYNC=1} live; \texttt{RIFT\_\allowbreak P2P\_\allowbreak APC\_\allowbreak SKIP=1} live/DES).
-Core baselines are \textbf{vLLM}~\cite{kwon2023vllm} (Mixed, $2{,}520\,\mathrm{MHz}$, $=1.0$), \textbf{NoDG+DVFS} (Mixed + \sysname{} DVFS/L1), \textbf{DistServe}~\cite{zhong2024distserve} (PD, $2{,}520\,\mathrm{MHz}$), and \textbf{FuDG+DVFS} (PD + \sysname{} DVFS/L1).
-Cluster policies add \textbf{DynamoLLM}~\cite{stojkovic2025dynamollm} (Mixed pool DVFS), \textbf{EcoServe}~\cite{du2025ecoserve} (temporal disaggregation + dynamic consolidation, no DVFS), and \textbf{GreenLLM}~\cite{greenllm2026} (pure-PD SLO DFS, idle at $f_{\min}$).
-For conservative fairness, consolidating dynamic baselines (NoDG+DVFS, FuDG+DVFS, DynamoLLM, EcoServe) use our L1 idle-GPU parking when slots consolidate, avoiding inflated \sysname{} savings.
-Energy reports $\mathrm{J/gT}$ on Iso-SLO cells ($\ge 90.0\%$ SLO for both system and vLLM) alongside pass fractions.
-
-\subsection{Live \texorpdfstring{$8\times$L20}{8xL20} Hardware Evaluation}
-\label{sec:eval_live}
-
-\paragraph{Pre-Fix 3-Point Hardware Gate.}
-This gate tests Llama-3.1-8B (AzureCode, Agentic) and Qwen3-30B (Multi-Tenant Mix) at $65\%$ load; concurrent 64-worker CPU load shifted host draw ($\GateContamHostVllmW$ vs.\ $\GateContamHostRiftW\,\mathrm{W}$), so we report GPU-only NVML.
-\sysname{} passes $\GateRiftPass$ at $\GateRiftGpuGeo\%$ GeoMean (zero live NCCL inits), vs.\ $\GateNoDgPass$ NoDG+DVFS ($\GateNoDgGpuGeo\%$) and $\GateEcoPass$ EcoServe ($\GateEcoGpuGeo\%$).
-FuDG+DVFS passes $\GateFudgPass$ ($\GateFudgGpuGeo\%$, $\GateFudgQwenMixSlo\%$ SLO on Qwen3-30B Mix), where \sysname{} saves $\GateRiftCommonGpuGeo\%$ ($\GateAzureGpuSav\%$ AzureCode, $\GateAgenticGpuSav\%$ Agentic; Figure~\ref{fig:eval_live_main}(b)).
-On Qwen3-30B Mix, NoDG+DVFS edged \sysname{} ($+\GateNoDgQwenMixGpuSav\%$ vs.\ $+\GateRiftQwenMixGpuSavTwo\%$; $\GateNoDgQwenMixSlo\%$ vs.\ $\GateRiftQwenMixSlo\%$ SLO).
-
-\paragraph{Live Stage-1 Aligned Rate-Scale Sweep.}
-Figure~\ref{fig:eval_live_main} sweeps rates past vLLM's knee under clean RAPL ($\LiveHostPowerMin$--$\LiveHostPowerMax\,\mathrm{W}$, idle host), locking 5 baselines on $\LiveStageOneBaselineCurves/15$ curves ($\LiveStageOneBaselineRows$ runs).
-Paired \sysname{} covers all $\LiveStageOneCurves/15$ curves across Llama-3.1-8B, DeepSeek-V2-Lite, and Qwen3-30B-A3B-FP8 ($\LiveStageOnePairedRiftRows$ runs, $\LiveStageOneRows$ paired across $\LiveStageOneCells$ cells).
-NoDG+DVFS and FuDG+DVFS appear in the gate, DES (\S\ref{sec:eval_des}), and ablation (\S\ref{sec:eval_ablation}).
-Across $\LiveStageOneCells$ cells, \sysname{} attains $\LiveRiftPass$ ($\LiveRiftPassPct\%$) vs.\ vLLM's $\LiveVllmPass$ (overload misses only), saving $\LiveRiftGpuSav\%$ GPU and $\LiveRiftWsSav\%$ whole-server GeoMean.
-GreenLLM saves $\LiveGrnGpuSav\%$ GPU ($\LiveGrnWsSav\%$ whole-server) at $\LiveGrnPass$ ($\LiveGrnMeanSlo\%$ SLO, $\LiveGrnCollapsedCells$ collapsed); on its $\LiveGrnCommonCells$ Iso-SLO cells, \sysname{} saves $\LiveRiftVsGrnCommonGpuSav\%$ vs.\ $\LiveGrnCommonGpuSav\%$.
-DistServe passes $\LiveDistPass$ ($\LiveDistGpuSav\%$), DynamoLLM $\LiveDynPass$ ($\LiveDynGpuSav\%$), and EcoServe $\LiveEcoPass$ ($\LiveEcoGpuSav\%$).
-Per curve (Figure~\ref{fig:eval_live_main}(b)), \sysname{} saves $\LiveRiftMinCurveGpu\%$--$\LiveRiftBestCurveGpu\%$ GPU ($\LiveRiftMinCurveWs\%$--$\LiveRiftBestCurveWs\%$ whole-server), peaking on Llama-3.1-8B ShareGPT via Pure-PD and L1 parking.
+\paragraph{Sim-to-Real, Hybrid Proof, and Variance.}
+Across 2/4/8-GPU Multi-Tenant live vs.\ DES pairs, all-6 J/gT MAPE is $\SimRealLTwentyAllJMape\%$ on L20 ($\SimRealLTwentyPairs$ pairs; $\SimRealLTwentyAllPowMape\%$ power, $\SimRealLTwentyAllSloMae\,\mathrm{pp}$ SLO MAE) and $\SimRealAEightAllJMape\%$ on A800 ($\SimRealAEightPairs$ pairs; $\SimRealAEightAllPowMape\%$ power, $\SimRealAEightAllSloMae\,\mathrm{pp}$ MAE).
+Live 3-Pool Hybrid fires organically on Qwen3-30B 4~GPUs ($\SimRealLTwentyQwenFourHybridPct\%$, $\SimRealLTwentyQwenFourRiftSlo\%$ vs.\ GreenLLM $\SimRealLTwentyQwenFourGrnSlo\%$ fail), A800 Llama 4~GPUs ($\SimRealAEightLlamaFourHybridPct\%$, $\SimRealAEightLlamaFourRiftSlo\%$), and overloaded A800 DeepSeek Mooncake ($\AEightMoonRiftHybridPct\%$, $\AEightMoonRiftSlo\%$ vs.\ GreenLLM $\AEightMoonGrnSlo\%$).
+On 2~GPUs, \sysname{} is the sole non-vLLM pass on Qwen3 L20 ($\SimRealLTwentyQwenTwoRiftSlo\%$), \#1 SLO on Llama L20 ($\SimRealLTwentyLlamaTwoRiftSlo\% > \SimRealLTwentyLlamaTwoVllmSlo\%$), and passes A800 Llama ($\SimRealAEightLlamaTwoRiftSlo\%$ vs.\ GreenLLM $\SimRealAEightLlamaTwoGrnSlo\%$).
+Across 3-rep runs ($27$/cluster), \sysname{} SLO std stays $\VarLTwentyRiftMinStd$--$\VarLTwentyRiftMaxStd\,\mathrm{pp}$ on L20 (GreenLLM Qwen3: $\VarLTwentyGrnQwenMeanTwo \pm \VarLTwentyGrnQwenStd\%$) and $\VarAEightRiftMtMinStd$--$\VarAEightRiftMtMaxStd\,\mathrm{pp}$ on A800 Mix (Agentic $\VarAEightRiftAgMean \pm \VarAEightRiftAgStd\%$, $3/3$, vs.\ GreenLLM $\VarAEightGrnAgMean\%$, min $\VarAEightGrnAgMin\%$).
 
 \subsection{Full 5-Seed Calibrated Rate Sweep}
 \label{sec:eval_des}
@@ -103,67 +105,68 @@ Per curve (Figure~\ref{fig:eval_live_main}(b)), \sysname{} saves $\LiveRiftMinCu
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figure/06-evaluation/fig9_eval_scaleout.pdf}
-  \caption{Scale-out and stress (shared 7-system legend; Panel~(a) plots all 7 non-vLLM systems; Panel~(b) plots 5 live-aligned systems). (a)~Pre-fix 5-seed scale-out on 16--128~GPU PCIe/RDMA and 64-GPU NVLink300/RoCE50 vs.\ NVLink900/RoCE100 (40 cells/config; $\pm 1\sigma$ bars; blue $\%$ is \sysname{}, $*$ is $\ScaleRiftNvlThreePass$; red numbers mark $<40/40$ pass, incl.\ GreenLLM $\ScaleGrnSixteenPass$, EcoServe $\ScaleEcoOneTwentyEightPass$). (b)~Live $8\times$L20 Multi-Tenant Mix SLO ($\StressSloMin\times$--$\StressSloMax\times$) and burst ($\mathrm{CV}{=}\StressCvMin$--$\StressCvMax$) stress (Stages~2--3).}
+  \caption{Scale-out and stress (shared 7-system legend). (a)~Unified 5-seed L20 scale-out on 16--128~GPU PCIe/RDMA and 64-GPU NVLink300/RoCE50 vs.\ NVLink900/RoCE100 (40 cells/config; $\pm 1\sigma$; blue $\%$ is \sysname{} passing $40/40$ everywhere; red numbers mark $<40/40$ pass). (b)~Live $8\times$L20 Multi-Tenant Mix SLO ($\StressSloMin\times$--$\StressSloMax\times$) and burst ($\mathrm{CV}{=}\StressCvMin$--$\StressCvMax$) stress.}
   \label{fig:eval_scaleout}
 \end{figure*}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figure/06-evaluation/fig10_eval_ablation_diurnal.pdf}
-  \caption{Ablation and diurnal adaptation. (a)~DES Preview (Stage~4 pending): ablation from Mixed (\texttt{A1}) through static SeDG (\texttt{A2}), slack DVFS (\texttt{A3}), unshielded (\texttt{A4}), to full \sysname{} vs.\ FuDG+DVFS; diamond marks \texttt{A4} ($\AbLFourCommonSav\%$) on \sysname{}'s $\AbCommonCells$ passing cells. (b)~Live $8\times$L20 Stage-5 30-min Qwen2.5-14B TP=2 diurnal GPU power and L1-parked slots.}
-  \label{fig:eval_ablation}
-\end{figure*}
+Across 4 models, 7 workloads, 5 loads ($0.25$--$1.00$), and 5 seeds ($\DesSweepTotalRuns$ runs, $\DesSweepPerSysCells$ cells/system, Figure~\ref{fig:eval_des_sweep}), \sysname{} passes $\DesRiftPassCount/\DesSweepPerSysCells$ ($\DesRiftPassPct\%$, $\DesRiftMeanSlo\%$ mean SLO).
+It hits $\DesRiftIsoSav \pm \DesRiftIsoStd\%$ Iso-SLO saving, \#1 unfiltered GeoMean ($\DesRiftAllSav\%$), and $\DesRiftCommonAllEightSav\%$ across $\DesAllEightCommonCells$ all-8-passing cells (GreenLLM $\DesGrnCommonAllEightSav\%$, NoDG+DVFS $\DesNoDgCommonAllEightSav\%$).
+NoDG+DVFS passes $\DesNoDgPassPct\%$ at $\DesNoDgIsoSav \pm \DesNoDgIsoStd\%$ ($-\DesRiftOverNoDgPp\,\mathrm{pp}$), while FuDG+DVFS ($\DesFuDgIsoSav\%$, $\DesFuDgPassPct\%$), GreenLLM ($\DesGrnPassPct\%$, $\DesGrnIsoSav\%$), DistServe ($\DesDistPassPct\%$, $\DesDistIsoSav\%$), and DynamoLLM ($\DesDynPassPct\%$, $\DesDynIsoSav\%$) lose coverage.
+On common passing cells, \sysname{} beats GreenLLM ($\DesRiftVsGrnCommonSav\%$ vs.\ $\DesGrnCommonSav\%$, $\DesGrnCommonCells$ cells) and matches FuDG+DVFS ($\DesRiftVsFuDgCommonSav\%$ vs.\ $\DesFuDgCommonSav\%$, $\DesFuDgCommonCells$ cells) with $+\DesRiftOverFuDgExtraPass$ passes; its $\DesRiftFailCount$ misses sit at overload ($\DesRiftFailFullLoad$ at $1.00$).
+Savings span $\DesRiftLfQuarter\%$ ($0.25$ load) to $\DesRiftLfFull\%$ ($1.00$, Figure~\ref{fig:eval_des_sweep}(a)); on Agentic (Figure~\ref{fig:eval_des_sweep}(b)), \sysname{} hits $\DesAgenticRiftPass$ pass while pure PD collapses ($\DesAgenticGrnPass$ GreenLLM, $\DesAgenticFuDgPass$ FuDG+DVFS).
 
-Across 4 models, 7 workloads, 5 loads ($0.25$--$1.00$), and 5 seeds ($\DesSweepTotalRuns$ runs, $\DesSweepPerSysCells$ cells/system via \texttt{DesQueueAdapter}, Figure~\ref{fig:eval_des_sweep}), \sysname{} passes $\DesRiftPassCount/\DesSweepPerSysCells$ ($\DesRiftPassPct\%$).
-It achieves $\DesRiftIsoSav \pm \DesRiftIsoStd\%$ Iso-SLO saving ($\pm 1\sigma$, 5 seeds) and \#1 unfiltered GeoMean ($\DesRiftAllSav\%$).
-NoDG+DVFS passes $\DesNoDgPassPct\%$ at $\DesNoDgIsoSav \pm \DesNoDgIsoStd\%$ ($-\DesRiftOverNoDgPp\,\mathrm{pp}$), quantifying co-location and clock-coupling tax.
-FuDG+DVFS hits $\DesFuDgIsoSav \pm \DesFuDgIsoStd\%$ yet loses $\DesRiftOverFuDgPassPp\,\mathrm{pp}$ coverage ($\DesFuDgPassPct\%$); GreenLLM ($\DesGrnPassPct\%$, $\DesGrnIsoSav \pm \DesGrnIsoStd\%$), DistServe ($\DesDistPassPct\%$, $\DesDistIsoSav\%$), and DynamoLLM ($\DesDynPassPct\%$, $\DesDynIsoSav\%$) drop further.
-On common passing cells, \sysname{} beats GreenLLM ($\DesRiftVsGrnCommonSav\%$ vs.\ $\DesGrnCommonSav\%$, $\DesGrnCommonCells$ cells) and stays within $\DesFuDgOverRiftCommonPp\,\mathrm{pp}$ of FuDG+DVFS ($\DesRiftVsFuDgCommonSav\%$ vs.\ $\DesFuDgCommonSav\%$, $\DesFuDgCommonCells$ cells) with $+\DesRiftOverFuDgExtraPass$ passes.
-Its $\DesRiftFailCount/\DesSweepPerSysCells$ misses occur at overload ($\DesRiftFailFullLoad$ at $1.00$; $\DesRiftFailHighLoad$ at $0.85$--$1.00$) and low-load Qwen2.5-14B Mooncake TPOT ($\DesRiftFailQwenFourteenMoonLow$ at $\le 0.65$).
-
-\sysname{} saves $\DesRiftLfQuarter\%$ at $0.25$ load via L1 parking and slack DVFS, tapering to $\DesRiftLfFull\%$ at $1.00$ (Figure~\ref{fig:eval_des_sweep}(a)).
-On Mooncake (Figure~\ref{fig:eval_des_sweep}(b)), pure PD fails at $0.25$ load ($\DesMoonFuDgPass$ FuDG+DVFS, $\DesMoonGrnPass$ GreenLLM).
-Despite $\DesMoonQwenLowTtftMin\%$ TTFT and $\DesMoonPdLowSteadyMinMs$--$\DesMoonPdLowSteadyMaxMs\,\mathrm{ms}$ steady TPOT on Qwen3-30B ($\DesMoonQwenLowRps\,\mathrm{rps}$), Token $1\to 2$ handoffs over short-$K$ tool calls lift TPOT p95 to $\DesMoonPdLowTpotMinMs$--$\DesMoonPdLowTpotMaxMs\,\mathrm{ms} > 80\,\mathrm{ms}$.
-\sysname{} runs Hybrid $\DesMoonRiftHybridPct\%$ ($\DesMoonRiftMixedPct\%$ Mixed) to reach $\DesMoonRiftPass$ ($\DesMoonRiftIsoSav\%$); live anchors at $\LiveMoonAnchorRate\,\mathrm{rps}$ pass ($\LiveMoonDistSlo\%$ DistServe; GreenLLM $\LiveMoonGrnSlo\%$ SLO, $\LiveMoonGrnSav\%$ saving), motivating post-\texttt{p2p\_bench} reconciliation.
+\paragraph{Baseline-Fairness Audit.}
+Strengthening baselines across 81 L20 cells keeps \sysname{} ahead ($\QSevenRiftPass$, $\QSevenRiftSav\%$): GreenLLM+L1 ($\QSevenGrnParkPass$, $\QSevenGrnParkSav\%$), EcoServe ($c_M{=}2{,}048$, $\QSevenEcoChunkPass$, $\QSevenEcoChunkSav\%$), DynamoLLM (fast $10\,\mathrm{s}$, $\QSevenDynFastPass$, $\QSevenDynFastSav\%$), and NoDG+DVFS ($\QSevenNoDgPass$, $\QSevenNoDgSav\%$).
 
 \subsection{Cluster Scale-Out and Stress Regimes}
 \label{sec:eval_scale}
 
-Figure~\ref{fig:eval_scaleout}(a) scales 5-seed sweeps across 16--128~GPUs (PCIe/RDMA) and 64-GPU NVLink $300$/RoCE $50$ vs.\ NVLink $900$/RoCE $100\,\mathrm{GB/s}$ (40 cells/config, Agentic and Multi-Tenant Mix).
-It passes $\ScaleRiftSixteenPass$ on PCIe ($\ScaleRiftPcieMinSav\%$--$\ScaleRiftPcieMaxSav\%$, $\pm \ScaleRiftPcieStdMin$--$\ScaleRiftPcieStdMax\%$) and NVLink~900 ($\ScaleRiftNvlNineSav \pm \ScaleRiftNvlNineStd\%$), and $\ScaleRiftNvlThreePass$ on NVLink~300 ($\ScaleRiftNvlThreeSav \pm \ScaleRiftNvlThreeStd\%$).
-On NVLink~300, it beats GreenLLM on all four Multi-Tenant models while trailing Qwen2.5-14B Agentic ($+\ScaleNvlThreeQwenFourteenAgRiftSav\%$ vs.\ $+\ScaleNvlThreeQwenFourteenAgGrnSav\%$).
-FuDG+DVFS drops to $\ScaleFuDgMinPass$--$\ScaleFuDgMaxPass/40$ on Agentic; DistServe ($\ScaleDistMinPass$--$\ScaleDistMaxPass/40$) and DynamoLLM ($\ScaleDynMinPass$--$\ScaleDynMaxPass/40$) fail $\ScaleDistDynFailMinPct\%$--$\ScaleDistDynFailMaxPct\%$.
+Figure~\ref{fig:eval_scaleout}(a) scales 5-seed L20 sweeps across 16--128~GPUs (PCIe/RDMA) and 64-GPU NVLink $300$/RoCE $50$ vs.\ NVLink $900$/RoCE $100\,\mathrm{GB/s}$ (40 cells/config, Agentic + Multi-Tenant).
+\sysname{} passes $\ScaleRiftSixteenPass$ on all six configs, saving $\ScaleRiftPcieMinSav\%$--$\ScaleRiftPcieMaxSav\%$ PCIe ($\pm \ScaleRiftPcieStdMin$--$\ScaleRiftPcieStdMax\%$) and $\ScaleRiftNvlMinSav\%$--$\ScaleRiftNvlMaxSav\%$ NVLink/RoCE, beating GreenLLM ($\ScaleGrnMinSav\%$--$\ScaleGrnMaxSav\%$, down to $\ScaleGrnMinPass/40$) by $+\ScaleRiftOverGrnMinPp$--$+\ScaleRiftOverGrnMaxPp\,\mathrm{pp}$ everywhere ($+\ScaleRiftOverGrnSixteenPp$, $+\ScaleRiftOverGrnThirtyTwoPp$, $+\ScaleRiftOverGrnSixtyFourPp$, $+\ScaleRiftOverGrnOneTwentyEightPp\,\mathrm{pp}$ on 16--128~GPUs).
+DynamoLLM drops to $\ScaleDynMinPass$--$\ScaleDynMaxPass/40$, EcoServe drops to $\ScaleEcoOneTwentyEightPass$ on 128~GPUs, and FuDG+DVFS hits $\ScaleFuDgSixteenPass$ on 16~GPUs.
+On 3-seed $16$, $32$, and $64$-GPU A800 NVLink+RoCE50 scale-out, \sysname{} ranks \#1 with $\AEightScaleRiftSixteenPass$ pass everywhere ($\AEightScaleRiftSixteenSav\%$, $\AEightScaleRiftThirtyTwoSav\%$, $\AEightScaleRiftSixtyFourSav\%$ vs.\ GreenLLM $\AEightScaleGrnSixteenSav\%$, $\AEightScaleGrnThirtyTwoSav\%$, $\AEightScaleGrnSixtyFourSav\%$).
 
-Figure~\ref{fig:eval_scaleout}(a) shows a safety-vs.-energy trade-off: GreenLLM passes $\ScaleGrnThirtyTwoPass$ and beats \sysname{} on 32~GPUs ($+\ScaleGrnGapThirtyTwoPp\,\mathrm{pp}$), 64~GPUs ($+\ScaleGrnGapSixtyFourPp\,\mathrm{pp}$), 128~GPUs ($+\ScaleGrnGapOneTwentyEightPp\,\mathrm{pp}$), and NVLink~900 ($+\ScaleGrnGapNvlNinePp\,\mathrm{pp}$).
-It edges NVLink~300 ($\ScaleGrnNvlThreeSav\%$ at $\ScaleGrnNvlThreePass$ vs.\ $\ScaleRiftNvlThreeSav\%$ at $\ScaleRiftNvlThreePass$) while falling to $\ScaleGrnSixteenPass$ on 16~GPUs.
-On bursty Agentic and 128-GPU Qwen3-30B Mix, Gate-2 PD$\to$M escapes (\S\ref{sec:design:supervisor}) hold Mixed for $25$--$35\,\mathrm{s}$, trading those margins for zero collapse across all seven traces (GreenLLM: $\DesGrnPassPct\%$ overall, $\DesMoonGrnPass$ Mooncake, $\LiveGrnPass$ live Stage~1).
-Figure~\ref{fig:eval_scaleout}(b) tests live $8\times$L20 Multi-Tenant Mix (Llama-3.1-8B, Qwen3-30B) SLO ($\StressSloMin\times$--$\StressSloMax\times$) and burst ($\mathrm{CV}{=}\StressCvMin$--$\StressCvMax$): \sysname{} passes $\StressSloRiftPass$ ($\StressSloRiftSav\%$) and $\StressCvRiftPass$ ($\StressCvRiftSav\%$) vs.\ EcoServe ($\StressSloEcoPass$, $\StressCvEcoPass$).
-GreenLLM passes $\StressSloGrnPass$ ($\StressSloGrnSav\%$) and $\StressCvGrnPass$ ($\StressCvGrnSav\%$), collapsing at $\mathrm{CV}{=}4.0$ ($\StressCvFourGrnMinSlo\%$ min SLO, $\StressCvFourGrnGeo\%$ saving vs.\ \sysname{} $\StressCvFourRiftMinSlo\%$, $+\StressCvFourRiftGeo\%$).
+Figure~\ref{fig:eval_scaleout}(b) tests live $8\times$L20 Multi-Tenant Mix SLO ($\StressSloMin\times$--$\StressSloMax\times$) and burst ($\mathrm{CV}{=}\StressCvMin$--$\StressCvMax$): on SLO scaling (vLLM $\StressSloVllmPass$), \sysname{} passes $\StressSloRiftPass$ ($\StressSloRiftSav\%$) vs.\ EcoServe $\StressSloEcoPass$ and GreenLLM $\StressSloGrnPass$.
+On bursts, \sysname{} passes $\StressCvRiftPass$ ($\StressCvRiftSav\%$), beating vLLM SLO on Llama $\mathrm{CV}{=}2,3,4$ by $+\LiveBurstLlamaCvTwoDiffPp$/$+\LiveBurstLlamaCvThreeDiffPp$/$+\LiveBurstLlamaCvFourDiffPp\,\mathrm{pp}$ and passing Qwen3 $\mathrm{CV}{=}2$ ($\LiveBurstQwenCvTwoRiftSlo\%$), whereas GreenLLM collapses at $\mathrm{CV}{=}4.0$ (min $\StressCvFourGrnMinSlo\%$ vs.\ \sysname{} $\StressCvFourRiftMinSlo\%$).
+On live A800 Llama stress, \sysname{} passes $\AEightStressSloRiftPass$ SLO scales ($\AEightStressSloRiftMinSav\%$--$\AEightStressSloRiftMaxSav\%$ GPU saving) and leads burst $\mathrm{CV}{=}3.0$ ($\AEightStressCvThreeRiftSlo\%$ vs.\ GreenLLM $\AEightStressCvThreeGrnSlo\%$).
 
-\subsection{Ablation, Diurnal Dynamics, and System Overhead}
+\subsection{Ablation, Diurnal, and Overhead}
 \label{sec:eval_ablation}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figure/06-evaluation/fig10_eval_ablation_diurnal.pdf}
+  \caption{Live $8\times$L20 ablation and diurnal adaptation. (a)~Live Stage-4 ablation (24/24 rows) across Steady ($\mathrm{CV}{=}1.0$, Llama-3.1-8B) and Burst ($\mathrm{CV}{=}2.0$, Llama \& Qwen3) from Mixed (\texttt{A1}) through static SeDG (\texttt{A2}), DVFS (\texttt{A3}), and unshielded (\texttt{A4}) to full \sysname{} vs.\ FuDG+DVFS; hatched red bars mark $<90\%$ SLO. (b)~Live Stage-5 30-min Qwen2.5-14B TP=2 diurnal power and L1 slots.}
+  \label{fig:eval_ablation}
+\end{figure*}
+
+\paragraph{Live Ablation and 5-Seed LOO.}
+In Figure~\ref{fig:eval_ablation}(a) (live $8\times$L20 Stage~4, 24/24 rows), steady Llama-3.1-8B ($\mathrm{CV}{=}1.0$) climbs from \texttt{A1} ($\AbLOneSteadySav\%$) to static SeDG \texttt{A2} ($+\AbLTwoSteadySav\%$), slack DVFS \texttt{A3} ($+\AbLThreeSteadySav\%$), and full \sysname{} ($+\AbFullSteadySav\%$, $\AbSteadyFullSlo\%$ SLO, $\AbSteadyFullWt\%$ WT).
+At $\mathrm{CV}{=}2.0$, removing the shield (\texttt{A4}) drops Qwen3-30B to $\AbBurstQwenLFourSlo\%$ vs.\ full $\AbBurstQwenFullSlo\%$ ($+\AbBurstQwenShieldGainPp\,\mathrm{pp}$), and on Llama \sysname{} hits $\AbBurstLlamaFullSlo\%$ (matching an output-length oracle at $\AbBurstLlamaOracleSlo\%$) vs.\ FuDG+DVFS $\AbBurstLlamaFuDgSlo\%$.
+Live A800 ablation replicates this: steady saves $\AEightAbSteadyRiftSav\%$ ($\AEightAbSteadyRiftSlo\%$), while $\mathrm{CV}{=}2.0$ \texttt{A4} drops to $\AEightAbBurstLFourSlo\%$ vs.\ full $\AEightAbBurstRiftSlo\%$ ($+\AEightAbBurstShieldGainPp\,\mathrm{pp}$, $\AEightAbBurstRiftSav\%$ saving).
+In 5-seed LOO DES ($\DesLooTotalRows$ rows), \sysname{} achieves $\DesLooFullPass$ ($\DesLooFullSav\%$): removing DVFS loses $\DesLooNoDvfsDropPp\,\mathrm{pp}$ ($\DesLooNoDvfsSav\%$), removing Shield cuts passes to $\DesLooNoShieldPass$, and removing tenant SLOs ($\DesLooNoTenantSav\%$), L1 ($\DesLooNoParkSav\%$), or APC ($\DesLooNoApcSav\%$) each erode savings.
 
 \begin{table}[t]
   \centering
-  \caption{Control-plane and live $8\times$L20 actuation overhead.}
+  \caption{Dual-hardware control-plane ($N{=}\PlannerNSamples$) and actuation overhead.}
   \label{tab:eval_microbench}
   \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
   \begin{tabular}{@{}lr@{}}
     \toprule
     \textbf{Microbenchmark / Subsystem} & \textbf{Measured Cost} \\
     \midrule
-    \texttt{PoolPlanner} 8~GPUs ($\PlannerEightCand$, $N{=}\PlannerEightIters$), P50/Max & $\PlannerEightPFiftyUs$ / $\PlannerEightPNinetyFiveUs\,\mu\mathrm{s}$ \\
-    \texttt{PoolPlanner} 64~GPUs ($\PlannerSixtyFourCand$, $N{=}\PlannerSixtyFourIters$), P50/Max & $\PlannerSixtyFourPFiftyMs$ / $\PlannerSixtyFourPNinetyFiveMs\,\mathrm{ms}$ \\
+    Planner L20 8/64/128~GPUs (P99) & $\PlannerEightMaxPNNUs\,\mu\mathrm{s}$ / $\PlannerSixtyFourMaxPNNMs$ / $\PlannerOneTwentyEightMaxPNNMs\,\mathrm{ms}$ \\
+    Planner A800 8/64/128~GPUs (P99) & $\AEightPlannerEightMaxPNNUs\,\mu\mathrm{s}$ / $\AEightPlannerSixtyFourMaxPNNMs$ / $\AEightPlannerOneTwentyEightMaxPNNMs\,\mathrm{ms}$ \\
     NVML clock-cap lock (\texttt{[210, f]}) & $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ \\
-    L1 wake (L20, $N{=}50$; $35.9\,\mathrm{ms}$ cal.), P50/P95/Max & $33.8$/$35.9$/$36.4\,\mathrm{ms}$ \\
-    Live lazy \texttt{ncclCommInitRank} stalls & $0$ (boot warmup) \\
+    L1 wake L20 / A800 (P50 / P95) & $\WakeLTwentyPFiftyMs$/$\WakeLTwentyPNinetyFiveMs$; $\WakeAEightPFiftyMs$/$\WakeAEightPNinetyFiveMs\,\mathrm{ms}$ \\
+    Live lazy \texttt{ncclCommInitRank} & $0$ (boot warmup) \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-In Figure~\ref{fig:eval_ablation}(a) (\emph{DES Preview}; Stage~4 pending), Mixed (\texttt{A1}) matches vLLM within $\AbLOneDeltaAbs\%$ ($\AbLOnePass$), static SeDG (\texttt{A2}) saves $\AbLTwoSav\%$ ($\AbLTwoPass$), slack DVFS (\texttt{A3}) $\AbLThreeSav\%$ ($\AbLThreePass$), and \texttt{A4: No-Shield} (with \texttt{slo\_aware\_routing}) $\AbLFourSav\%$ ($\AbLFourPass$, $\AbLFourSlo\%$ SLO).
-Full \sysname{} saves $\AbFullSav\%$ ($\AbFullPass$, $\AbFullSlo\%$ SLO), avoiding FuDG+DVFS collapse ($\AbFuDgPass$, $\AbFuDgSlo\%$); on $\AbCommonCells$ common cells, \texttt{A4} saves $\AbLFourCommonSav\%$ vs.\ $\AbFullSav\%$ (Shield headroom), edging \sysname{} on one $\mathrm{CV}{=}2.0$ cell ($\AbFullMinSlo\%$; early bug fixed in \S\ref{sec:eval_des}).
-On the live $8\times$L20 Stage-5 30-min Qwen2.5-14B TP=2 diurnal trace (Figure~\ref{fig:eval_ablation}(b)), \sysname{} parks up to $\DiurnalMaxParkedSlots$ L1 slots, saving $\DiurnalRiftSav\%$ ($\DiurnalRiftSlo\%$ SLO) vs.\ GreenLLM's $\DiurnalGrnSav\%$ ($\DiurnalGrnSlo\%$ SLO, below $90\%$).
-
-Table~\ref{tab:eval_microbench} reports pre-fix costs ($N{=}\PlannerEightIters$/$\PlannerSixtyFourIters$ at 8/64~GPUs; $N{\ge}100$ queued): planning uses $<0.07\%$ of $6$--$10\,\mathrm{s}$ ($\PlannerEightPFiftyUs\,\mu\mathrm{s}$ / $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$) with $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks and zero live NCCL inits.
-L20 L1 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max over $50$ cycles ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess; $35.9\,\mathrm{ms}$ calibrated \texttt{l1\_\allowbreak wake\_s}${=}0.03593\,\mathrm{s}$, $150\,\mathrm{ms}$ uncalibrated C++ fallback).
+\paragraph{Diurnal, Token Equivalence, Power Cap, and Overhead.}
+On live L20 30-min Qwen2.5-14B TP=2 diurnal traffic (Figure~\ref{fig:eval_ablation}(b)), \sysname{} parks $\le \DiurnalMaxParkedSlots$ L1 slots, hitting $\DiurnalRiftSlo\%$ SLO ($\DiurnalRiftWt\%$ WT) and saving $\DiurnalRiftSav\%$ GPU / $\DiurnalRiftWsSav\%$ server while GreenLLM ($\DiurnalGrnSlo\%$) and DistServe ($\DiurnalDistSlo\%$) fail.
+At temperature~$0$ ($\TokEquivPrompts$ prompts), DVFS-$1{,}200\,\mathrm{MHz}$ and live \texttt{P}($2{,}100$)$\to$\texttt{D}($1{,}200\,\mathrm{MHz}$) handoffs match vLLM on $\TokEquivMatched/\TokEquivTotal$ ($\TokEquivPct\%$) tokens.
+Under L20's $\PcapCapW\,\mathrm{W}$ power cap ($r{=}20$, ShareGPT), \texttt{nvidia-smi -pl \PcapVllmPlW} collapses vLLM to $\PcapVllmSlo\%$ SLO ($\PcapVllmJ\,\mathrm{J/gT}$), whereas \sysname{} holds $\PcapRiftSlo\%$ at $\PcapRiftMeanW\,\mathrm{W}$ ($\PcapRiftJ\,\mathrm{J/gT}$, $\PcapRiftFactorX\times$ lower).
+Table~\ref{tab:eval_microbench} reports $N{=}\PlannerNSamples$ planner P99 ($\le \PlannerSixtyFourLTwentyPctSixS\%$ L20 / $\le \PlannerSixtyFourMaxPctSixS\%$ A800 of $6\,\mathrm{s}$ at $\le 64$~GPUs, $\le \AEightPlannerOneTwentyEightMaxPNNMs\,\mathrm{ms}$ at 128~GPUs), $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks, L1 wakes (C++ unpark P50 $\WakeLTwentyCppUnparkMs$/$\WakeAEightCppUnparkMs\,\mathrm{ms}$), and zero lazy NCCL inits.

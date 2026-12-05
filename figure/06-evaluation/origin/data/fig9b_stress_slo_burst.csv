@@ -7,5 +7,5 @@ SLO_Scale,distserve,1.94,3/6
 Burst_CV,distserve,-3.86,1/8
 SLO_Scale,greenllm,24.89,4/6
 Burst_CV,greenllm,27.27,1/8
-SLO_Scale,rift,24.37,6/6
-Burst_CV,rift,13.84,4/8
+SLO_Scale,rift,23.12,5/6
+Burst_CV,rift,11.43,4/8

@@ -1,6 +1,6 @@
 cell_id,source,vllm_jgt,mixed_jgt,mixed_slo,pd_jgt,pd_slo
-low_valley,des_preview,8.8548,3.9098,100.0,4.1254,100.0
-med_cold,des_preview,1.0042,0.8162,100.0,0.4687,100.0
-long_cold_cot,des_preview,1.6792,1.3088,100.0,0.9459,100.0
-multi_tenant_burst,des_preview,2.5579,2.3975,93.8,2.1962,82.48
-small_2gpu_mt,des_preview,2.5083,2.2667,96.23,2.3089,71.7
+low_valley,live,10.0024,4.3077,100.0,4.5192,100.0
+med_cold,live,1.0103,0.646,100.0,0.4736,100.0
+long_cold_cot,live,1.6735,1.141,100.0,0.9544,100.0
+multi_tenant_burst,live,2.5797,2.4779,89.38,2.305,80.95
+small_2gpu_mt,live,2.488,2.2968,94.23,2.3889,67.31

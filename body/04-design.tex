@@ -6,23 +6,23 @@
 \subsection{Architecture Overview}
 \label{sec:design:overview}
 
+Figure~\ref{fig:design_arch} shows \sysname{}'s architecture and Table~\ref{tab:design_notations} lists our notation.
+Every GPU slot in an $N$-GPU cluster ($S = N/g$ slots at TP degree $g$, node width $G_{\mathrm{node}}$) runs an identical vLLM~V1 worker with bidirectional KV transfer (\texttt{kv\_both}).
+This uniform worker enables sub-second re-assignment across Prefill ($n_P$), Decode ($n_D$), Mixed ($n_M$), and VRAM-resident L1 standby ($n_{L1}$) without restarts.
+One C++17 library (\texttt{rift.\_core}) drives live hardware and our discrete-event simulator (DES) across three seams: \texttt{S1} (Proxy$\leftrightarrow$Policy), \texttt{S2} (\texttt{pybind11} ABI), and \texttt{S3} (\texttt{LiveVllmAdapter} vs.\ \texttt{DesQueueAdapter}).
+On each arrival, \texttt{OnlineScheduler} scores prefix locality, KV pressure, and delta energy in microseconds.
+At 1\,Hz, optimal-stopping slack DVFS (\texttt{SMDP-DVFS}) trims calm clocks while conformal-calibrated \texttt{ACI-Shield} absorbs spikes; every $6$--$10\,\mathrm{s}$, \texttt{PoolPlanner} solves a discrete $60\,\mathrm{s}$-horizon B\&B DP gated by \texttt{PlanSupervisor}.
+These three timescales decouple cleanly: the slow loop updates pool roles and SeDG gate without blocking dispatch, while a $10\%$ SLO deadband separates planning from 1\,Hz boosts and L1 wakes.
+
+\subsection{Discrete B\&B Planning and SeDG Gating}
+\label{sec:design:planner}
+
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figure/04-design/fig5_rift_architecture.pdf}
   \caption{\sysname{} control and execution architecture. A compiled C++17 core (\texttt{rift.\_core}) drives microsecond routing, 1\,Hz protection and per-instance slack DVFS, and slow-loop topology planning with 3-gate supervision across three narrow seams (\texttt{S1}--\texttt{S3}).}
   \label{fig:design_arch}
 \end{figure*}
-
-Figure~\ref{fig:design_arch} shows \sysname{}'s architecture and Table~\ref{tab:design_notations} lists our notation.
-Every GPU slot in an $N$-GPU cluster ($S = N/g$ slots at TP degree $g$, node width $G_{\mathrm{node}}$) runs an identical vLLM~V1 worker with bidirectional KV transfer (\texttt{kv\_both}).
-This uniform worker enables sub-second re-assignment across Prefill ($n_P$), Decode ($n_D$), Mixed ($n_M$), and VRAM-resident L1 standby ($n_{L1}$) without restarts.
-One C++17 library (\texttt{rift.\_core}) drives live hardware and our discrete-event simulator (DES) across three seams: \texttt{S1} (Proxy$\leftrightarrow$Policy), \texttt{S2} (\texttt{pybind11} ABI), and \texttt{S3} (\texttt{LiveVllmAdapter} vs.\ \texttt{DesQueueAdapter}).
-On each arrival, \texttt{OnlineScheduler} scores prefix locality, KV pressure, and delta energy in microseconds.
-At 1\,Hz, slack DVFS trims calm clocks while \texttt{BudgetAwareShield} absorbs spikes; every $6$--$10\,\mathrm{s}$, \texttt{PoolPlanner} solves a discrete $60\,\mathrm{s}$-horizon B\&B DP gated by \texttt{PlanSupervisor}.
-These three timescales decouple cleanly: the slow loop updates pool roles and SeDG gate without blocking dispatch, while a $10\%$ SLO deadband separates planning from 1\,Hz boosts and L1 wakes.
-
-\subsection{Discrete B\&B Planning and SeDG Gating}
-\label{sec:design:planner}
 
 \paragraph{4-Mode 9-Tier Physical Model.}
 \texttt{PerfEnergyModel} models Prefill, Decode, Mixed steps, and KV transfer across nine SM tiers $\mathcal{F}$ ($600$--$2{,}520\,\mathrm{MHz}$), using regime-specific interpolants ($1/f$ prefill, $f^{-\gamma}$ decode with $\gamma \in [0.05, 1.0]$, linear static power, and $f^{2.2}$ dynamic power).
@@ -83,14 +83,14 @@ Over horizon $H{=}60\,\mathrm{s}$, \texttt{PoolPlanner} minimizes cluster energy
 Aggregate pool powers $\bar{P}_P, \bar{P}_D, \bar{P}_M$ price idle gaps at $P_{\mathrm{idle}}(f_M)$ on \texttt{M} and exponentially discount idle gaps toward $P_{\mathrm{idle}}^{\min}$ under per-instance DVFS on \texttt{P}/\texttt{D}.
 Here $r_d \le r$ is the disaggregated rate and $\Delta E_{\mathrm{kv}}^{\mathrm{dma}}(\bar{L}_{\mathrm{tx}}, x)$ is incremental DMA energy above GPU idle over mean transferred tokens $\bar{L}_{\mathrm{tx}}$ and cross-node fraction $x$.
 Term $E_{\mathrm{tr}}$ prices DVFS switches, L1 wakes, and drain-scaled transitions.
-Feasibility enforces per-tenant $\mathrm{TTFT} \le \sigma T_{\mathrm{ttft}}$ and $\mathrm{TPOT} \le \sigma T_{\mathrm{tpot}}$ ($\sigma = 0.80$), $M/G/c$ Erlang-C HoL queueing, and dynamic usable KV caps (p95 headroom up to $78\%$--$90\%$) with an $85\%$ KV-pressure clock floor.
+Feasibility enforces per-tenant $\mathrm{TTFT} \le \sigma T_{\mathrm{ttft}}$ and $\mathrm{TPOT} \le \sigma T_{\mathrm{tpot}}$ ($\sigma = 0.80$) plus $M/G/c$ Erlang-C HoL queueing.
+It also enforces dynamic usable KV caps (p95 headroom up to $78\%$--$90\%$), an $85\%$ KV-pressure clock floor, and optional cluster power caps $\sum\bar{P} \le P_{\mathrm{cap}}$ (\texttt{power\_\allowbreak cap\_w}) pruned inside B\&B.
 Demand uses 20-bin Hamilton-apportioned quadrature (256-request window) plus an unaveraged 21-point trapezoidal KV-handoff grid evaluated at weighted empirical-CDF $F^{-1}(0.95)$.
 Transfer latency adds PCIe Gen4 fan-in contention $1 + 0.35(1 - x)\min([n_P/n_D - 1]_+, 2)$ for cross-node fraction $x$ (omitted on full-bisection NVLink), and \texttt{PoolPlanner} rejects Pure-PD and Hybrid pairs when fabric load $\rho_{\mathrm{fab}} \ge 0.72$.
 
-Over the discrete topology, DVFS, and candidate gate grid (up to \texttt{kMaxAutoGates}${=}6$ deduplicated $(\tau, h_{\mathrm{keep}})$ gates), precomputed $M(n_M)$ energies $J_M$ and zero-cross-node lower bounds $J_P^{\mathrm{lb}}(n_P), J_D^{\mathrm{lb}}(n_D)$ prune $>99\%$ of combinations via monotonic $O(1)$ bounds.
-B\&B is exact over this discrete grid for $\le 16$ slots and bounds secondary Hybrid-escape search ($1.15\times$--$1.25\times$ of best above 16 slots) to stay $<5\,\mathrm{ms}$.
-It evaluates $\PlannerEightCand$ candidates on 8~GPUs in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ (P50) and $\PlannerSixtyFourCand$ on 64~GPUs in $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$ (Algorithm~\ref{alg:plan_sup}).
-When all plans fail under overload, \texttt{PoolPlanner} emits a capacity-maximizing fallback per paradigm for \texttt{PlanSupervisor} gating.
+Over the discrete topology, DVFS, and candidate gate grid (up to \texttt{kMaxAutoGates}${=}6$ gates), precomputed $M(n_M)$ energies $J_M$ and zero-cross-node bounds $J_P^{\mathrm{lb}}(n_P), J_D^{\mathrm{lb}}(n_D)$ prune $>99\%$ of combinations in $O(1)$.
+The search is exact for $\le 16$ slots and uses a $1.15\times$--$1.25\times$ Hybrid-escape bound above 16 slots.
+Over $N{=}\PlannerNSamples$ trials, B\&B solves 8~GPUs ($\PlannerEightCand$ candidates) in $\PlannerEightPFiftyUs\,\mu\mathrm{s}$ P50 ($\PlannerEightMaxPNNUs\,\mu\mathrm{s}$ P99 L20; $\AEightPlannerEightMaxPNNUs\,\mu\mathrm{s}$ A800), 64~GPUs ($\PlannerSixtyFourCand$) in $\PlannerSixtyFourPFiftyMs\,\mathrm{ms}$ ($\PlannerSixtyFourMaxPNNMs\,\mathrm{ms}$ P99), and 128~GPUs in $\PlannerOneTwentyEightMaxPNNMs\,\mathrm{ms}$ P99 (Algorithm~\ref{alg:plan_sup}), emitting a capacity fallback under overload.
 
 \begin{algorithm}[t]
   \caption{Slow-Loop Planning and 3-Gate Supervision}
@@ -124,31 +124,27 @@ When all plans fail under overload, \texttt{PoolPlanner} emits a capacity-maximi
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figure/04-design/fig6_supervisor_shield.pdf}
-  \caption{Runtime stability architecture. (a)~The C++ \texttt{PlanSupervisor} gates Pure-Mixed, Pure-PD, and 3-Pool Hybrid transitions against fabric collapse and ping-ponging. (b)~A $\theta - \sigma = 0.10$ deadband separates slow planning from the 1\,Hz \texttt{BudgetAwareShield}.}
+  \caption{Runtime stability architecture. (a)~The C++ \texttt{PlanSupervisor} gates Pure-Mixed, Pure-PD, and 3-Pool Hybrid transitions against fabric collapse and ping-ponging. (b)~A $\theta - \sigma = 0.10$ deadband separates slow planning from the 1\,Hz \texttt{ACI-Shield}.}
   \label{fig:design_safety}
 \end{figure}
 
 \paragraph{3-Gate C++ \texttt{PlanSupervisor}.}
-To prevent blind DP flips from draining decode KV capacity during bursts, our $\LocSupervisor$-line C++ \texttt{PlanSupervisor} (Figure~\ref{fig:design_safety}(a)) enforces three sequential gates.
-\emph{Gate~1 (Fabric Ceiling)} complements \texttt{PoolPlanner}'s $\rho_{\mathrm{fab}} \ge 0.72$ filter, estimating per-node PCIe KV load $\rho_{\mathrm{fab}}$ via $G_{\mathrm{node}}$ and escaping Pure-PD$\to$Pure-Mixed when $N = S \cdot g \le G_{\mathrm{node}}$ and $\rho_{\mathrm{fab}} \ge 0.88$.
+To prevent blind DP flips from draining Decode KV during bursts, our $\LocSupervisor$-line C++ \texttt{PlanSupervisor} (Figure~\ref{fig:design_safety}(a)) runs three sequential gates.
+\emph{Gate~1 (Fabric Ceiling)} complements \texttt{PoolPlanner}'s $\rho_{\mathrm{fab}} \ge 0.72$ filter, escaping Pure-PD$\to$Pure-Mixed when $N \le G_{\mathrm{node}}$ and per-node PCIe load $\rho_{\mathrm{fab}} \ge 0.88$.
 
-\emph{Gate~2 (Fast Escape \& Healthy Hold)} first expands Decode slots inside Pure-PD on KV saturation, gated by remaining Prefill load ($\rho_{P,\mathrm{after}} < 0.72$, or $< 0.50$ for $n_P = 1$).
-Separately, \texttt{RiftPolicy} sizes minimum Decode floors at residence time $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ ($6\times$ the $6\,\mathrm{s}$ replan period $T_{\mathrm{replan}}$).
-On severe Decode KV saturation ($\ge 88\%$ mean with waits or $\ge 96\%$ max) or TPOT/KV collapse, Gate~2b triggers emergency PD$\to$M/Hybrid escape without Mixed planner feasibility.
-Gates~2d--2f handle chronic SLO loss, batch saturation ($\ge 65\%$ of $B_{\max}$), and live ITL pressure while holding healthy Pure-PD ($<80\%$ mean, $<92\%$ max KV, zero waits).
-A non-trapping M$\to$PD/Hybrid veto blocks departure at $\ge 55\%$ projected Decode batch of $B_{\max}$ ($\ge 70\%$ if PD saves $\ge 6\%$, $\ge 85\%$ if Mixed degrades) or healthy Mixed KV $\ge 70\%/72\%$ mean on PD/Hybrid ($\ge 88\%$ max).
-Settling holds Mixed for $25$--$30\,\mathrm{s}$ ($35\,\mathrm{s}$ healthy, $120\,\mathrm{s}$ at $\ge 62\%/80\%$ KV).
+\emph{Gate~2 (Fast Escape \& Healthy Hold)} expands Decode inside Pure-PD on KV saturation (when remaining Prefill $\rho_{P,\mathrm{after}} < 0.72$, or $<0.50$ at $n_P{=}1$); \texttt{RiftPolicy} sizes Decode floors at residence time $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ ($6\times T_{\mathrm{replan}}$).
+On severe KV saturation ($\ge 88\%$ mean with waits or $\ge 96\%$ max) or TPOT collapse, Gate~2b triggers emergency PD$\to$M/Hybrid escape without Mixed planner feasibility.
+Gates~2d--2f handle chronic SLO loss, batch saturation ($\ge 65\%$ of $B_{\max}$), and ITL pressure while holding healthy PD ($<80\%$ mean, $<92\%$ max KV, zero waits).
+A non-trapping M$\to$PD/Hybrid veto blocks departure at $\ge 55\%$ projected Decode batch ($\ge 70\%$ if PD saves $\ge 6\%$, $\ge 85\%$ if Mixed degrades) or healthy Mixed KV $\ge 70\%/72\%$ mean ($\ge 88\%$ max), holding Mixed $25$--$35\,\mathrm{s}$ ($120\,\mathrm{s}$ at $\ge 62\%/80\%$ KV).
 
-\emph{Gate~3 (Hysteresis \& Streaks)} co-optimizes feasible paradigms (blocking feasible-PD$\to$infeasible-M flips) with a closed-loop Prefill starvation guard blocking $n_P$ shrinkage when TTFT $< 90\%$, TPOT $\ge 95\%$, and Decode KV $< 60\%$.
-During bursts ($\mathrm{CV} \ge 1.4$), Gate~3 retains healthy Prefill slots unless releasing them saves $\ge 6\%$ power on the current forecast.
-Switches require $\ge 3\%$ energy gain, 2--3 agreeing replans, and a $15\,\mathrm{s}$ cooldown ($6\,\mathrm{s}$ overload; $25$--$90\,\mathrm{s}$ drain-scaled for purely power-motivated Pure-PD exits).
+\emph{Gate~3 (Hysteresis \& Streaks)} blocks feasible-PD to infeasible-M flips and Prefill shrinkage under TTFT $< 90\%$, TPOT $\ge 95\%$, Decode KV $< 60\%$ (holding healthy Prefill during bursts $\mathrm{CV} \ge 1.4$ unless saving $\ge 6\%$ power).
+Switches require $\ge 3\%$ energy gain, 2--3 agreeing replans, and a $15\,\mathrm{s}$ cooldown ($6\,\mathrm{s}$ overload; $25$--$90\,\mathrm{s}$ drain-scaled for power-only Pure-PD exits).
 
 \paragraph{Calibrator and KM Estimator.}
-Four damped-EWMA multipliers ($\kappa_{P,\mathrm{ttft}}, \kappa_{D,\mathrm{tpot}}$ for PD and $\kappa_{M,\mathrm{ttft}}, \kappa_{M,\mathrm{tpot}}$ for Mixed, in $[0.80, 1.60]$) calibrate PD Decode on steady-state EWMA ITL and subtract wire DMA $t_{\mathrm{kv}}$ from predicted PD routing TTFT (floored at $0.25\times$).
-Inactive pools blend toward active siblings ($0.85\,\kappa_{\mathrm{prev}} + 0.15\,\kappa_{\mathrm{sib}}$ across $\kappa_{P,\mathrm{ttft}}\!\leftrightarrow\!\kappa_{M,\mathrm{ttft}}$ and $\kappa_{D,\mathrm{tpot}}\!\leftrightarrow\!\kappa_{M,\mathrm{tpot}}$), preserving plant mismatch across flips, with a Mixed batch-ramp guard.
+Four damped-EWMA multipliers ($\kappa_{P,\mathrm{ttft}}, \kappa_{D,\mathrm{tpot}}$ for PD; $\kappa_{M,\mathrm{ttft}}, \kappa_{M,\mathrm{tpot}}$ for Mixed, in $[0.80, 1.60]$) calibrate PD Decode on steady EWMA ITL and subtract wire DMA $t_{\mathrm{kv}}$ from PD TTFT (floored at $0.25\times$).
+Inactive pools blend toward active siblings ($0.85\,\kappa_{\mathrm{prev}} + 0.15\,\kappa_{\mathrm{sib}}$) with a Mixed batch-ramp guard.
 Without output oracles, \texttt{OutputLengthEstimator} tracks (\texttt{tenant}, \texttt{prompt}, \texttt{cap}) priors ($0.50\,\mathrm{median} + 0.50\,\mathrm{EWMA}$; $1.15\times$ floor at $\ge 2$ active).
-Inside \texttt{build\_forecast} ($131{,}072$-req ring), a tenant-stratified cohort-consistent Kaplan-Meier estimator imputes output $Y$ for right-censored decodes in stratum $k$ via $\mathbb{E}_{\mathrm{KM},k}[Y \mid Y \ge t_{\mathrm{obs}}]$.
-Strata with $<3$ completions use pooled curves with Efron tails and Winsorization ($4 \le n < 64$).
+For right-censored decodes, \texttt{build\_forecast} ($131{,}072$-req ring) runs tenant-stratified Kaplan-Meier $\mathbb{E}_{\mathrm{KM},k}[Y \mid Y \ge t_{\mathrm{obs}}]$ with pooled Efron tails and Winsorization at $n < 64$.
 
 \subsection{Fast Routing, Slack DVFS, and \texorpdfstring{1\,Hz}{1 Hz} Shield}
 \label{sec:design:fast}
@@ -168,12 +164,14 @@ On \texttt{M}, $h_M \in [0, 1]$ is cached prefix ratio ($0$ under waits, block s
 
 On PD, $\delta_{\mathrm{loc}}$ runs concurrency-aware ACS routing (\S\ref{sec:impl}): low per-node load prefers single-flow \texttt{NODE}, while high load ($\ge 3$ \texttt{P} and $\ge 3$ \texttt{D} slots, $\ge 2$ flows) prefers disjoint \texttt{PIX}.
 It adds cross-node NIC fan-in $(m_D{-}2)/m_D$ ($m_D \ge 3$, tapered $60\%$--$80\%$ KV) and Decode APC reward $\delta_{\mathrm{apc}} \ge 0$.
-Term $\delta_{\mathrm{aux}}$ sums \texttt{d\_\allowbreak seq\_\allowbreak bal\_\allowbreak pen}, \texttt{lane\_\allowbreak pen}, and \texttt{p\_\allowbreak cotenant\_\allowbreak pen}; on \texttt{M}, $\delta_{\mathrm{M}} = \delta_{\mathrm{pref}} + \delta_{\mathrm{aff}} + (1{-}0.65 h_M)\delta_{\mathrm{bal}}$ sums prefill contention, large-pool TPOT/chunk affinity, and APC-discounted batch balance.
-Hybrid routes short tight-TTFT prompts to \texttt{M} first; for $n_P n_D > 64$, node-local \texttt{(P, D)} shortlisting preserves locality.
+Term $\delta_{\mathrm{aux}}$ sums sequence-balance, lane, co-tenant, and \texttt{EP-DCE} voltage-cliff externality costs.
+Whenever admitting a request lifts a Decode replica's minimum feasible clock tier, \texttt{EP-DCE} adds normalized surcharge $0.25\,t_{\mathrm{rem}}(P_d(B{+}1, f_D^{\mathrm{post}}) - P_d(B, f_D^{\mathrm{cur}})) / \max(1, e)$ (clamped in $[0, 0.35]$, with $-0.04$ matched-TPOT reward).
+On \texttt{M}, $\delta_{\mathrm{M}} = \delta_{\mathrm{pref}} + \delta_{\mathrm{aff}} + (1{-}0.65 h_M)\delta_{\mathrm{bal}}$ sums prefill contention, TPOT/chunk affinity, and APC-discounted batch balance; Hybrid routes short tight-TTFT prompts to \texttt{M} first and shortlists node-local \texttt{(P, D)} pairs for $n_P n_D > 64$.
 Dimensionless prefill lanes on \texttt{P} isolate tight-TTFT ($T_{\mathrm{ttft}}^{(i)} \le 0.75\,\bar{T}_{\mathrm{ttft}}$, unloaded prefill $\le 0.30\,T_{\mathrm{ttft}}^{(i)}$) from loose prompts ($T_{\mathrm{ttft}}^{(i)} \ge 0.80\,\bar{T}_{\mathrm{ttft}}$).
 
-\paragraph{Per-Instance Slack DVFS and L1 Parking.}
-\sysname{} applies NVML caps \texttt{[210, f]} so memory holds $9{,}001\,\mathrm{MHz}$ while idle SMs drop to $210\,\mathrm{MHz}$ (on L20), enforcing one-tick confirm, $0.8$--$1.0\,\mathrm{s}$ cooldowns, $\ge 1.35\times$ amortization, and a decode elasticity guard.
+\paragraph{SMDP-DVFS Slack Control and L1 Parking.}
+\sysname{} applies NVML caps \texttt{[210, f]} so memory holds $9{,}001\,\mathrm{MHz}$ while idle SMs drop to $210\,\mathrm{MHz}$ (L20), enforcing one-tick confirm, $0.8$--$1.0\,\mathrm{s}$ cooldowns, $\ge 1.35\times$ amortization, and a decode elasticity guard.
+Before stepping an idle GPU down to $f_{\min}$, \texttt{SMDP-DVFS} estimates inspection-paradox dwell $t_{\mathrm{eff}} = \mathrm{IAT}_{\mathrm{EWMA}}\cdot\min(1.35, \frac{1+\mathrm{CV}^2}{2})$ and drops only when $t_{\mathrm{eff}} e^{-t_{\mathrm{sw}}/t_{\mathrm{eff}}}\Delta P_{\mathrm{idle}} \ge 1.15\,E_{\mathrm{rt}}$ ($E_{\mathrm{rt}}$: round-trip PLL/wake energy).
 Over feasible tiers $\mathcal{F}_{\mathrm{ok}} \subseteq \mathcal{F}$, Prefill GPUs minimize $4{,}096$-capped energy ($L_u' = \min(L_u, 4{,}096)$, $t_p \equiv t_p(L_u, f)$) plus boost PLL energy $E_{\mathrm{pll}}(f)$:
 \begin{equation}
   f_P^* = \arg\!\min_{f \in \mathcal{F}_{\mathrm{ok}}}\, t_p\max\!\bigl(1\,\mathrm{W},\, P_p(L_u', f)\!-\!P_0\bigr) + E_{\mathrm{pll}}(f),
@@ -183,15 +181,11 @@ where $E_{\mathrm{pll}}(f) = 0$ unless $f > f_{\mathrm{cur}} > f_{\min}$ and $P_
 Set $\mathcal{F}_{\mathrm{ok}}$ fits queued, active, KV, and switch time in $0.78\,T_{\mathrm{ttft}}^{(i)}/\kappa_{P,\mathrm{ttft}}$ unloaded ($0.70$ queued/co-decoding).
 For unloaded non-co-decoding $L_u \ge 2{,}048$, soft HoL tries $0.58\,T_{\mathrm{ttft}}^{(i)}/\kappa_{P,\mathrm{ttft}}$, then $0.85/1.0\times$ the $0.78$ budget at the prefill knee, then uncapped.
 
-Decode GPUs apply Little's-Law KV selection against $0.85\,T_{\mathrm{tpot}}/\kappa_{D,\mathrm{tpot}}$ ($0.78$ single-slot, $C \ge 2{,}048$) with a plan-clock floor at $u_{\mathrm{kv}} \ge 45\%$ (or $>18\%$ slowdown on $u_{\mathrm{kv}} \ge 30\%$ / $C \ge 4{,}096$).
-During handoffs, a knee-capped nominal floor engages at $u_{\mathrm{kv}} \ge 75\%$ (queued $\ge 65\%$).
-KV floors step up to knee-capped $q_{78} = \mathrm{nearest\_tier}(f_{\min} + 0.78(f_{\max} - f_{\min}))$ at $u_{\mathrm{kv}} \ge 85\%$ and to the knee at $\ge 94\%$ (queued $\ge 74\%/82\%$).
-On draining tails (silence $\ge \max(8\,\mathrm{s}, 5\times\mathrm{IAT}_{\mathrm{EWMA}})$, $\ge 4$ parked), Decode DVFS minimizes cluster step energy including parked draw below the voltage cliff.
-In valleys, \texttt{PoolPlanner} soft-drains Decode slots before \texttt{ParkedL1} (no HTTP~503): L20 locks $210\,\mathrm{MHz}$ SM and $405\,\mathrm{MHz}$ GDDR6 (vs.\ $9{,}001\,\mathrm{MHz}$; $\ParkedLOneMin$--$\ParkedLOneMax\,\mathrm{W}$), while HBM2e GPUs (A800) use SM-only park ($210\,\mathrm{MHz}$).
-Across $50$ NVML cycles, L20 wake takes $33.8/35.9/36.4\,\mathrm{ms}$ P50/P95/max ($3.02\,\mathrm{J}$ gross / $1.88\,\mathrm{J}$ excess); calibrated L20 profiles budget P95 (\texttt{l1\_\allowbreak wake\_s}${=}0.03593\,\mathrm{s}$), while the uncalibrated C++ fallback uses $150\,\mathrm{ms}$.
+Decode GPUs apply Little's-Law KV selection against $0.85\,T_{\mathrm{tpot}}/\kappa_{D,\mathrm{tpot}}$ ($0.78$ single-slot, $C \ge 2{,}048$) with plan-clock ($u_{\mathrm{kv}} \ge 45\%$), handoff ($\ge 75\%$), $q_{78}$ ($\ge 85\%$), and knee ($\ge 94\%$) floors; draining tails ($\ge 4$ parked) include parked draw below the voltage cliff.
+In valleys, \texttt{PoolPlanner} soft-drains Decode slots before \texttt{ParkedL1} (no HTTP~503): L20 locks $210/405\,\mathrm{MHz}$ SM/GDDR6 ($\WakeLTwentyParkW$ vs.\ $\WakeLTwentyIdleW\,\mathrm{W}$; wake $\WakeLTwentyPFiftyMs/\WakeLTwentyPNinetyFiveMs\,\mathrm{ms}$ P50/P95, $\WakeLTwentyGrossJ\,\mathrm{J}$, post-wake $\WakeLTwentyPostSmMhz/\WakeLTwentyPostMemMhz\,\mathrm{MHz}$), while HBM2e A800 uses SM-only park ($\WakeAEightParkW$ vs.\ $\WakeAEightIdleW\,\mathrm{W}$; $\WakeAEightPFiftyMs/\WakeAEightPNinetyFiveMs\,\mathrm{ms}$).
 
-\paragraph{Margin-Separated 1\,Hz Shield.}
-\texttt{BudgetAwareShield} enforces $\sigma = 0.80 < \theta = 0.90$ ($10\%$ deadband, Figure~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token $1\to 2$ handoffs.
-It monitors global/per-tenant ($\ge 4$ samples) trailing p90 TTFT/TPOT, 12-step EWMA ITL, stuck prefills, and fleet-scaled KV pressure ($\lceil n_D/8 \rceil$ GPUs at $u_{\mathrm{kv}} \ge 88\%$; immediate at $\ge 94\%$).
-It suppresses L1 wakes without extending escalation cooldowns, capping isolated $\ge 94\%$ KV spikes at Lv1 under peer slack ($<72\%$ mean, $<45\%$ min) and solo unqueued prefills beside idle peers at Lv2 boosts.
+\paragraph{Conformal 1\,Hz Shield.}
+Our \texttt{ACI-Shield} (conformal-calibrated \texttt{Budget\allowbreak Aware\allowbreak Shield}) enforces $\sigma = 0.80 < \theta = 0.90$ ($10\%$ deadband, Figure~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token $1\to 2$ handoffs.
+Per pool, Gibbs--Cand\`es Adaptive Conformal Inference updates miscoverage $\varepsilon_{t+1} = \mathrm{clip}(\varepsilon_t + \eta_{\mathrm{aci}}(\varepsilon_{\mathrm{tgt}} - \mathrm{err}_t))$ ($\varepsilon_{\mathrm{tgt}}{=}0.10, \eta_{\mathrm{aci}}{=}0.04$), keeping median $\hat{q}_{\mathrm{aci}}{=}0.50$ when healthy ($\ge 90\%$ SLO) and ramping to $0.85$ under strain ($\mathrm{IQR} \ge 0.08$ or median $\ge 1.05$).
+It tracks global/per-tenant ($\ge 4$ samples) trailing p90 TTFT/TPOT, 12-step EWMA ITL, stuck prefills, and fleet-scaled KV pressure ($\lceil n_D/8 \rceil$ GPUs at $u_{\mathrm{kv}} \ge 88\%$; immediate at $\ge 94\%$), suppressing needless L1 wakes under peer slack.
 On breach, Lv1 boosts target pools $+2$ tiers to the knee ($2{,}100$--$2{,}310\,\mathrm{MHz}$), escalating in one tick to Lv2 ($2{,}520\,\mathrm{MHz}$ + node-balanced L1 wakes), with symmetric rescue (\texttt{P}$\to$\texttt{D}, \texttt{D}$\to$\texttt{P}, \texttt{D}$\to$\texttt{M}) and four latches.

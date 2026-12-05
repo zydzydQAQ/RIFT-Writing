@@ -2,17 +2,13 @@
 \label{sec:disc}
 
 \paragraph{Empirical Negative Findings (Retired).}
-\emph{Mixed-Pool Temporal Windowing} paused decode for short prefills; across $\NegTwPairedRuns$ paired runs, $\NegTwPurePdRuns/\NegTwPairedRuns$ ran Pure-PD and $\NegTwMixedRuns$ Mixed/Hybrid runs had zero triggers (identical energy), so we retired it under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks.
-\emph{Tier-2 CuMem TP Scaling} (\texttt{L2}, retired) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D).
-Across five diurnal runs ($\NegLTwoTrigCount$ triggered), $\NegLTwoIsoTrigCount$ Iso-SLO runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ $\mathrm{J/gT}$ and the third ($+\NegLTwoOvlDeltaPct\%$) was overloaded ($\le \NegLTwoOvlMaxSlo\%$ SLO), pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM.
+\emph{Mixed-Pool Temporal Windowing} paused decode for short prefills; across $\NegTwPairedRuns$ paired runs ($\NegTwPurePdRuns$ Pure-PD, $\NegTwMixedRuns$ Mixed/Hybrid with zero triggers), energy was unchanged under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks.
+\emph{Tier-2 CuMem TP Scaling} (\texttt{L2}) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D), pinning $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM and $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM.
+Across five diurnal runs ($\NegLTwoTrigCount$ triggered), $\NegLTwoIsoTrigCount$ Iso-SLO runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ and one overloaded run $+\NegLTwoOvlDeltaPct\%$ ($\le \NegLTwoOvlMaxSlo\%$ SLO).
 \emph{Dynamic Mixed Chunk Co-Control} ($c_M{=}2{,}048$ pinned; Prefill $\le 4{,}096$) hurt tail latency via kernel overhead.
 
-\paragraph{Portability and Sensitivity.}
-\sysname{} uses dimensionless or profile-derived thresholds: SLO-relative prefill lanes, $G_{\mathrm{node}}$ placement, knee-capped $q_{78}$ floors, and Decode floors at $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$ ($6\times T_{\mathrm{replan}}$).
-A $\pm 20\%$ sweep over six parameters ($\sigma{=}0.80$, $\theta{=}0.90$, Gate-3 $3\%$/$15\,\mathrm{s}$, $H{=}60\,\mathrm{s}$, $\rho_{\mathrm{fab}}{=}0.88$) is queued.
-
-\paragraph{Plant Mismatch and Scope.}
-Under $+25\%$ latency mismatch in pre-fix sweeps, calibrated and uncalibrated \sysname{} both pass ShareGPT ($\NegMismatchShareSlo\%$/$\NegMismatchShareSav\%$ vs.\ $\NegMismatchNoCalShareSlo\%$/$\NegMismatchNoCalShareSav\%$).
-On bursty Agentic, uncalibrated led both seeds: $\NegMismatchNoCalAgenticMaxSlo\%$ ($\NegMismatchNoCalAgenticPassJ\,\mathrm{J/gT}$) vs.\ $\NegMismatchAgenticMaxSlo\%$ ($\NegMismatchAgenticPassJ\,\mathrm{J/gT}$) passing (vLLM $\NegMismatchAgenticVllmPassSlo\%$).
-Overloaded, it hit $\NegMismatchNoCalAgenticMinSlo\%$ ($\NegMismatchNoCalAgenticFailJ$) vs.\ $\NegMismatchAgenticMinSlo\%$ ($\NegMismatchAgenticFailJ\,\mathrm{J/gT}$; vLLM $\NegMismatchAgenticVllmFailSlo\%$), motivating our ITL/ramp guards (\S\ref{sec:design:supervisor}).
-Live runs use $8\times$L20 PCIe Gen4 (16--128~GPU NVLink/RoCE uses DES); post-\texttt{p2p\_\allowbreak bench} reruns and pending Stage~4/6 live sweeps continue on hardware.
+\paragraph{Profile Error, Drift, Shedding, and Scope.}
+\sysname{} uses dimensionless or profile-derived thresholds (SLO-relative lanes, $G_{\mathrm{node}}$ placement, $q_{78}$ floors, Decode floors at $\hat{K}\,T_{\mathrm{tpot}} \ge 36\,\mathrm{s}$).
+Across $-20\%$ to $+20\%$ profile error, closed-loop \sysname{} holds $\ProfErrRiftSloMin\%$--$\ProfErrRiftSloMax\%$ SLO ($\ProfErrPlusTwentyRiftWt\%$ WT at $+20\%$ vs.\ $\ProfErrPlusTwentyOpenWt\%$ open-loop); under $+25\%$ step drift, calibration tracks $(\kappa_{D,\mathrm{tpot}}{=}\DriftRiftKd, \kappa_{M,\mathrm{tpot}}{=}\DriftRiftKm)$ at $\DriftRiftSlo\%$ SLO with $\DriftToggleDropPct\%$ fewer shield toggles.
+Optional overload shedding (\texttt{N2}) stays OFF in main tables; enabling \texttt{N2} under overload adds $+\NTwoSloGainPp\,\mathrm{pp}$ SLO and cuts $\mathrm{J/gT}$ by $\NTwoEnergyDropPct\%$.
+Live runs span $8\times$L20 PCIe and $8\times$A800 NVLink; 16--128~GPU scale-out uses calibrated DES ($\SimRealLTwentyAllJMape\%$ L20 / $\SimRealAEightAllJMape\%$ A800 J/gT MAPE).
