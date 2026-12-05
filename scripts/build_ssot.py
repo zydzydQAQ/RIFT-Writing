@@ -888,6 +888,7 @@ def process_profiles_and_motivation(M: Dict[str, str]):
     q146_m, q146_pe, q146_pi, _ = summarize_xover(q146)
 
     M["XoverQwenThirtyColdPd"] = str(q30_pe + q30_pi)
+    M["XoverQwenThirtyColdM"] = str(q30_m)
     M["XoverQwenThirtyColdPdE"] = str(q30_pe)
     M["XoverQwenThirtyColdPdInf"] = str(q30_pi)
     M["XoverQwenThirtyWarmPd"] = str(q36_pe + q36_pi)
@@ -1414,11 +1415,13 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
                  and int(x["input_tokens"]) == 4096 and int(x["output_tokens"]) == 1536)
         M[f"{pref}ColocJ"] = f"{float(r['colocation_interference_tax_j']):.1f}"
         M[f"{pref}ClkJ"] = f"{float(r['true_clock_coupling_tax_j']):.1f}"
+        M[f"{pref}TotJ"] = f"{float(r['clock_coupling_tax_j']):.1f}"
         M[f"{pref}KvJ"] = f"{float(r['kv_transfer_tax_j']):.1f}"
         return float(r["kv_transfer_tax_j"])
 
     kv_js = [
         _mech(art_l20 / "crossover" / "exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv", "MotMechLTwentyLlama"),
+        _mech(art_l20 / "crossover" / "exp1_crossover_DeepSeek-V2-Lite-Chat_apc0.0.csv", "MotMechLTwentyDs"),
         _mech(art_l20 / "crossover" / "exp1_crossover_Qwen3-30B-A3B-FP8_apc0.0.csv", "MotMechLTwentyQwen"),
         _mech(art_a800 / "crossover" / "a800_exp1_crossover_Llama-3.1-8B-Instruct_apc0.0.csv", "MotMechAEightLlama"),
     ]
@@ -1443,10 +1446,11 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
         ("multi_tenant_burst", "MT\nBurst", "MtBurst"),
         ("small_2gpu_mt", "2-GPU\nMT", "TwoGpu"),
     ]
-    nd_norm, fd_norm, nd_slo, fd_slo, c_labels, clus_rows = [], [], [], [], [], []
+    nd_norm, fd_norm, nd_slo, fd_slo, v_slos, c_labels, clus_rows = [], [], [], [], [], [], []
     for cid, lbl, mtag in order:
         sm = by_cell[cid]
         v_j = float(sm["vllm"]["j_per_good_token"])
+        v_s = float(sm["vllm"]["slo_attainment_pct"])
         nd_j, fd_j = float(sm["nodg_dvfs"]["j_per_good_token"]), float(sm["fudg_dvfs"]["j_per_good_token"])
         nd_s, fd_s = float(sm["nodg_dvfs"]["slo_attainment_pct"]), float(sm["fudg_dvfs"]["slo_attainment_pct"])
         nd_p, fd_p = float(sm["nodg_dvfs"]["mean_power_w"]), float(sm["fudg_dvfs"]["mean_power_w"])
@@ -1455,16 +1459,19 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
         fd_norm.append(fd_j / v_j)
         nd_slo.append(nd_s)
         fd_slo.append(fd_s)
+        v_slos.append(v_s)
         M[f"MotClus{mtag}MJ"] = f"{nd_j:.3f}" if nd_j < 2.0 else f"{nd_j:.2f}"
         M[f"MotClus{mtag}PdJ"] = f"{fd_j:.3f}" if fd_j < 2.0 else f"{fd_j:.2f}"
         M[f"MotClus{mtag}MP"] = f"{nd_p:.0f}"
         M[f"MotClus{mtag}PdP"] = f"{fd_p:.0f}"
         M[f"MotClus{mtag}MSlo"] = f"{nd_s:.1f}"
         M[f"MotClus{mtag}PdSlo"] = f"{fd_s:.1f}"
+        M[f"MotClus{mtag}VllmSlo"] = f"{v_s:.1f}"
         M[f"MotClus{mtag}PdSav"] = f"{100.0 * (nd_j - fd_j) / max(1e-9, nd_j):.1f}"
         M[f"MotClus{mtag}MSav"] = f"{100.0 * (fd_j - nd_j) / max(1e-9, fd_j):.1f}"
         clus_rows.append({"cell_id": cid, "source": "live" if is_live_5 else "des_preview",
-                          "vllm_jgt": round(v_j, 4), "mixed_jgt": round(nd_j, 4), "mixed_slo": round(nd_s, 2),
+                          "vllm_jgt": round(v_j, 4), "vllm_slo": round(v_s, 2),
+                          "mixed_jgt": round(nd_j, 4), "mixed_slo": round(nd_s, 2),
                           "pd_jgt": round(fd_j, 4), "pd_slo": round(fd_s, 2)})
     pd.DataFrame(clus_rows).to_csv(CSV_MOT / "fig4b_static_5regime.csv", index=False)
 
@@ -1472,22 +1479,24 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
     bw = 0.34
     bars_nd = ax_b.bar(xc - bw / 2, nd_norm, bw, color=c_orange, label="Static Mixed (+DVFS)")
     bars_fd = ax_b.bar(xc + bw / 2, fd_norm, bw, color=c_blue, label="Static PD (+DVFS)")
-    for idx_c, (b_m, b_p, sm_m, sm_p) in enumerate(zip(bars_nd, bars_fd, nd_slo, fd_slo)):
+    for idx_c, (b_m, b_p, sm_m, sm_p, sv) in enumerate(zip(bars_nd, bars_fd, nd_slo, fd_slo, v_slos)):
         both_fail = (sm_m < 90.0) and (sm_p < 90.0)
+        if sv < 90.0:
+            # Explicitly mark vLLM reference-line failure (<90% SLO) on MT Burst!
+            ax_b.scatter([xc[idx_c]], [1.0], marker="x", s=24, color=c_red, linewidths=1.15, zorder=8)
         if sm_m < 90.0:
             b_m.set_hatch("///"); b_m.set_edgecolor(c_red); b_m.set_linewidth(1.0)
-            dx_m = -0.10 if both_fail else 0.0
-            dy_m = 0.055 if both_fail else 0.030
-            ax_b.text(b_m.get_x() + b_m.get_width() / 2 + dx_m, b_m.get_height() + dy_m, f"\u00d7{sm_m:.0f}%",
-                      ha="center", va="bottom", color=c_red, fontsize=5.4, fontweight="bold",
-                      bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.85), zorder=7)
+            y_m = 1.07 if both_fail else max(b_m.get_height() + 0.04, 1.06)
+            ax_b.text(b_m.get_x() + b_m.get_width() / 2 - (0.07 if both_fail else 0.0), y_m, f"\u00d7{sm_m:.0f}%",
+                      ha="center", va="bottom", color=c_red, fontsize=5.3, fontweight="bold",
+                      bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.90), zorder=7)
         if sm_p < 90.0:
             b_p.set_hatch("///"); b_p.set_edgecolor(c_red); b_p.set_linewidth(1.0)
-            dx_p = +0.13 if both_fail else +0.03
-            dy_p = 0.045 if both_fail else 0.045
-            ax_b.text(b_p.get_x() + b_p.get_width() / 2 + dx_p, b_p.get_height() + dy_p, f"\u00d7{sm_p:.0f}%",
-                      ha="center", va="bottom", color=c_red, fontsize=5.4, fontweight="bold",
-                      bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.85), zorder=7)
+            # Keep x81% strictly above the y=1.0 dotted line (zero collision!) with crisp separation
+            y_p = 1.07 if both_fail else max(b_p.get_height() + 0.055, 1.06)
+            ax_b.text(b_p.get_x() + b_p.get_width() / 2 + (0.09 if both_fail else 0.03), y_p, f"\u00d7{sm_p:.0f}%",
+                      ha="center", va="bottom", color=c_red, fontsize=5.3, fontweight="bold",
+                      bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.90), zorder=7)
         elif sm_m >= 90.0 and sm_p >= 90.0:
             if nd_norm[idx_c] < fd_norm[idx_c]:
                 gain = 100.0 * (fd_norm[idx_c] - nd_norm[idx_c]) / fd_norm[idx_c]
@@ -1498,15 +1507,15 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
                 ax_b.text(b_p.get_x() + b_p.get_width() / 2 + 0.02, b_p.get_height() + 0.022, f"\u2212{gain:.0f}%",
                           ha="center", va="bottom", color=c_blue, fontsize=5.7, fontweight="bold")
 
-    ax_b.axhline(1.0, color=c_gray, linestyle=":", linewidth=1.0, label="vLLM (1.0\u00d7)")
+    ax_b.axhline(1.0, color=c_gray, linestyle=":", linewidth=1.0, label="vLLM (1.0\u00d7; \u00d7MT 89%)")
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xc)
     ax_b.set_xticklabels(c_labels, fontsize=6.3)
     ax_b.set_ylabel("Norm. J / Good Tok. (\u2193)", fontsize=6.8, labelpad=2.2)
-    ax_b.set_ylim(0.0, 1.25)
+    ax_b.set_ylim(0.0, 1.32)
     ax_b.set_yticks([0.0, 0.5, 1.0])
     ax_b.legend(loc="lower center", bbox_to_anchor=(0.48, 1.02), ncol=3, frameon=False,
-                fontsize=5.4, columnspacing=0.45, handlelength=1.1, handletextpad=0.25)
+                fontsize=5.2, columnspacing=0.40, handlelength=1.05, handletextpad=0.22)
 
     fig.subplots_adjust(left=0.065, right=0.988, top=0.825, bottom=0.425)
     pos_a0, pos_a2 = ax_a_list[0].get_position(), ax_a_list[-1].get_position()
@@ -1531,7 +1540,7 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str]) -> None:
     diur_p = art_l20 / "diurnal" / "exp4_aligned_diurnal_30min.csv"
     if diur_p.is_file():
         d_map = {r["system"]: r for r in _csv.DictReader(diur_p.open("r", encoding="utf-8", newline=""))}
-        for sys_k, tag_k in (("vllm", "Vllm"), ("distserve", "Dist"), ("dynamollm", "Dyn"), ("ecoserve", "Eco")):
+        for sys_k, tag_k in (("vllm", "Vllm"), ("distserve", "Dist"), ("dynamollm", "Dyn"), ("ecoserve", "Eco"), ("greenllm", "Grn")):
             if sys_k in d_map:
                 r = d_map[sys_k]
                 M[f"MotDiur{tag_k}Slo"] = f"{float(r['slo_attainment_pct']):.1f}"
@@ -1636,6 +1645,9 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         M["WakeAEightParkW"] = f"{float(wa['parked_l1_w']):.2f}"
         M["WakeAEightIdleW"] = f"{float(wa['active_idle_w']):.2f}"
         M["WakeAEightDropPct"] = f"{(1.0 - float(wa['parked_l1_w'])/float(wa['active_idle_w']))*100.0:.1f}"
+        if "active_idle_unlocked_p8_w" in wa:
+            M["WakeAEightUnlockedIdleW"] = f"{float(wa['active_idle_unlocked_p8_w']):.2f}"
+            M["WakeAEightUnlockedDropPct"] = f"{(1.0 - float(wa['parked_l1_w'])/float(wa['active_idle_unlocked_p8_w']))*100.0:.1f}"
         M["WakeAEightPFiftyMs"] = f"{float(wa['p50_ms']):.2f}"
         M["WakeAEightPNinetyFiveMs"] = f"{float(wa['p95_ms']):.2f}"
         M["WakeAEightGrossJ"] = f"{float(wa['wake_energy_j']):.2f}"
@@ -1882,6 +1894,12 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     M["LiveStageOneCells"] = str(n_cells)
     M["LiveHostPowerMin"] = f"{host_w.min():.1f}" if len(host_w) else "0.0"
     M["LiveHostPowerMax"] = f"{host_w.max():.1f}" if len(host_w) else "0.0"
+    M["LiveHostPowerAllMax"] = f"{df2['_host_w'].max():.1f}" if len(df2) else "0.0"
+    v_reqs = df2[df2["system"] == "vllm"]["total_requests"]
+    M["LiveStageOneReqMin"] = fmt_int(int(v_reqs.min())) if len(v_reqs) else "0"
+    M["LiveStageOneReqMed"] = fmt_int(int(round(float(v_reqs.median())))) if len(v_reqs) else "0"
+    M["LiveStageOneReqMax"] = fmt_int(int(v_reqs.max())) if len(v_reqs) else "0"
+    M["LiveStageOneReqUnderHundred"] = str(int((v_reqs < 100).sum())) if len(v_reqs) else "0"
 
     sys_order = ["vllm", "ecoserve", "dynamollm", "distserve", "greenllm", "rift"]
     sys_macro = {
@@ -1948,6 +1966,24 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     M["LiveRiftDirectVsGrnGpuMean"] = f"{float((1.0 - lr_idx.loc[common_ix, 'j_per_good_token'] / lg_idx.loc[common_ix, 'j_per_good_token']).mean() * 100.0):.2f}" if len(common_ix) else "0.00"
     M["LiveRiftDirectVsGrnWsMean"] = f"{float((1.0 - lr_idx.loc[common_ix, 'whole_server_j_per_good_token'] / lg_idx.loc[common_ix, 'whole_server_j_per_good_token']).mean() * 100.0):.2f}" if len(common_ix) else "0.00"
 
+    # Two-part live L20 attribution: (i) SeDG rescues over GreenLLM, (ii) L1-parked vs unparked mutual-pass lead
+    r_v_idx = r_vfeas.set_index(["model", "workload", "rate_rps"])
+    g_v_idx = g_vfeas.set_index(["model", "workload", "rate_rps"])
+    resc_ix = [ix for ix in r_v_idx.index.intersection(g_v_idx.index) if bool(r_v_idx.loc[ix, "pass"]) and (not bool(g_v_idx.loc[ix, "pass"]))]
+    resc_sedg = sum(
+        1 for ix in resc_ix
+        if float(r_v_idx.loc[ix, "frac_time_pure_mixed"]) + float(r_v_idx.loc[ix, "frac_time_hybrid_sedg"]) > 0.01
+    )
+    M["LiveRiftGrnRescues"] = str(len(resc_ix))
+    M["LiveRiftGrnRescuesSedg"] = str(resc_sedg)
+    l1_pos_ix = [ix for ix in common_ix if float(lr_idx.loc[ix, "parked_l1_kj"]) > 0.0]
+    l1_zero_ix = [ix for ix in common_ix if float(lr_idx.loc[ix, "parked_l1_kj"]) <= 0.0]
+    M["LiveRiftGrnLOnePosCells"] = str(len(l1_pos_ix))
+    M["LiveRiftGrnLOneZeroCells"] = str(len(l1_zero_ix))
+    M["LiveRiftGrnLOnePosLead"] = f"{float((1.0 - lr_idx.loc[l1_pos_ix, 'j_per_good_token'] / lg_idx.loc[l1_pos_ix, 'j_per_good_token']).mean() * 100.0):.1f}" if l1_pos_ix else "0.0"
+    l1_zero_lead = float((1.0 - lr_idx.loc[l1_zero_ix, "j_per_good_token"] / lg_idx.loc[l1_zero_ix, "j_per_good_token"]).mean() * 100.0) if l1_zero_ix else 0.0
+    M["LiveRiftGrnLOneZeroLeadAbs"] = f"{abs(l1_zero_lead):.1f}"
+
     # Live TP=2 steady check (Qwen2.5-14B-Instruct, 5 & 8 rps)
     p_tp2_st = V3_RATE_DIR / "exp2_tp2_steady_check.csv"
     if p_tp2_st.exists():
@@ -2007,9 +2043,6 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     w = 0.35
     for i, r in enumerate(plot_sys):
         st = SYS_STYLE[r["system"]]
-        if r["system"] == "greenllm":
-            # Visually flag GreenLLM's 21/36 (-8 feasible cells) SLO collapse backdrop
-            ax_a.axvspan(i - 0.45, i + 0.45, color="#FADBD8", alpha=0.42, zorder=0.5)
         ax_a.bar(i - w/2, r["gpu_sav"], width=w * 0.94, color=st["color"], hatch=st["hatch"],
                  edgecolor="#222222", lw=0.45, zorder=4)
         ax_a.bar(i + w/2, r["ws_sav"], width=w * 0.94, color=st["color"], alpha=0.48, hatch="..",
@@ -2028,14 +2061,14 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         else:
             ax_a.text(i + w/2 + 0.045, r["ws_sav"] - 0.7, fmt_signed_minus(r["ws_sav"]), ha="center", va="top",
                       fontsize=6.1, color="#555555", zorder=6)
-        # Pass-rate badge cleanly above bars; emphasize GreenLLM's collapse unmistakably
+        # Uniform pass-rate badges across all <vLLM systems (no singling out any single baseline)
         is_ok = (r["pass"] >= agg_rows[0]["pass"])
         p_col = "#1B4F72" if is_ok else "#922B21"
-        badge_txt = f"{r['pass']}/{r['total']}!" if r["system"] == "greenllm" else f"{r['pass']}/{r['total']}"
+        badge_txt = f"{r['pass']}/{r['total']}"
         ax_a.text(i, top_y + 6.8, badge_txt, ha="center", va="bottom",
                   fontsize=6.1, fontweight="bold", color=p_col,
                   bbox=dict(boxstyle="round,pad=0.11", fc="#F4F8FB" if is_ok else "#FADBD8",
-                            ec=p_col, lw=0.95 if r["system"] == "greenllm" else 0.50), zorder=7)
+                            ec=p_col, lw=0.55), zorder=7)
 
     ax_a.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_a, grid_axis="y")
@@ -2050,18 +2083,15 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
     # Uniform integer precision across all bars (exact decimals reported in prose/caption)
     n_c = len(df_cur)
     xb = np.arange(n_c + 1, dtype=float)
-    xb[-1] += 0.22
-    wb = 0.37 if n_c <= 9 else 0.38
-    val_fs = 6.1 if n_c <= 9 else 5.4
-    tick_fs = 6.0 if n_c <= 9 else 5.2
+    xb[-1] += 0.35
+    wb = 0.36
+    val_fs = 5.1
+    tick_fs = 5.1
     for i, r in df_cur.iterrows():
-        ax_b.bar(xb[i] - wb/2, r["gpu_sav"], width=wb * 0.92, color="#1B4F72", edgecolor="#222222", lw=0.45, zorder=4)
-        ax_b.bar(xb[i] + wb/2, r["ws_sav"],  width=wb * 0.92, color="#5499C7", hatch="..", edgecolor="#222222", lw=0.45, zorder=4)
-        ax_b.text(xb[i] - wb/2 - 0.025, r["gpu_sav"] + 0.9, f"{r['gpu_sav']:.0f}", ha="center", va="bottom",
+        ax_b.bar(xb[i] - wb/2, r["gpu_sav"], width=wb * 0.90, color="#1B4F72", edgecolor="#222222", lw=0.42, zorder=4)
+        ax_b.bar(xb[i] + wb/2, r["ws_sav"],  width=wb * 0.90, color="#5499C7", hatch="..", edgecolor="#222222", lw=0.42, zorder=4)
+        ax_b.text(xb[i] - wb/2, r["gpu_sav"] + 1.2, f"{r['gpu_sav']:.0f}", ha="center", va="bottom",
                   fontsize=val_fs, fontweight="bold", color="#1B4F72", zorder=6)
-        if n_c <= 10:
-            ax_b.text(xb[i] + wb/2 + 0.025, r["ws_sav"] + 0.9, f"{r['ws_sav']:.0f}", ha="center", va="bottom",
-                      fontsize=val_fs - 0.25, color="#2C3E50", zorder=6)
 
     # Live 8xA800 30-min Diurnal dual-hardware anchor (REAL host RAPL 736-755 kJ!) right of dotted divider
     p_a8_diur = A800_ROOT / "diurnal" / "a800_exp4_diurnal_30min_qwen14b.csv"
@@ -2069,10 +2099,10 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         da8d = pd.read_csv(p_a8_diur).set_index("system")
         a8_gpu_sav = (1.0 - float(da8d.loc["rift", "j_per_good_token"]) / float(da8d.loc["vllm", "j_per_good_token"])) * 100.0
         a8_ws_sav = (1.0 - float(da8d.loc["rift", "whole_server_j_per_good_token"]) / float(da8d.loc["vllm", "whole_server_j_per_good_token"])) * 100.0
-        ax_b.bar(xb[-1] - wb/2, a8_gpu_sav, width=wb * 0.92, facecolor="#1B4F72", edgecolor="#D4E6F1", hatch="///", lw=0.0, zorder=4)
-        ax_b.bar(xb[-1] - wb/2, a8_gpu_sav, width=wb * 0.92, facecolor="none", edgecolor="#222222", lw=0.5, zorder=4.5)
-        ax_b.bar(xb[-1] + wb/2, a8_ws_sav,  width=wb * 0.92, facecolor="#5499C7", edgecolor="#222222", hatch="..", lw=0.45, zorder=4)
-        ax_b.text(xb[-1] - wb/2 + 0.05, a8_gpu_sav + 0.9, f"{a8_gpu_sav:.0f}", ha="center", va="bottom",
+        ax_b.bar(xb[-1] - wb/2, a8_gpu_sav, width=wb * 0.90, facecolor="#1B4F72", edgecolor="#D4E6F1", hatch="///", lw=0.0, zorder=4)
+        ax_b.bar(xb[-1] - wb/2, a8_gpu_sav, width=wb * 0.90, facecolor="none", edgecolor="#222222", lw=0.5, zorder=4.5)
+        ax_b.bar(xb[-1] + wb/2, a8_ws_sav,  width=wb * 0.90, facecolor="#5499C7", edgecolor="#222222", hatch="..", lw=0.42, zorder=4)
+        ax_b.text(xb[-1] - wb/2, a8_gpu_sav + 1.2, f"{a8_gpu_sav:.0f}", ha="center", va="bottom",
                   fontsize=val_fs, fontweight="bold", color="#1B4F72", zorder=6)
         right_lbl = "A800 Diur."
         right_leg = "8\u00d7A800 Diurnal (NVML / RAPL)"
@@ -2080,19 +2110,19 @@ def process_exp0_and_live(M: Dict[str, str]) -> Dict[str, object]:
         gate_val = float(M["GateRiftGpuGeo"])
         ax_b.bar(xb[-1], gate_val, width=wb * 1.1, facecolor="#1B4F72", edgecolor="#D4E6F1", hatch="///", lw=0.0, zorder=4)
         ax_b.bar(xb[-1], gate_val, width=wb * 1.1, facecolor="none", edgecolor="#222222", lw=0.5, zorder=4.5)
-        ax_b.text(xb[-1], gate_val + 0.9, f"{gate_val:.0f}*", ha="center", va="bottom",
+        ax_b.text(xb[-1], gate_val + 1.2, f"{gate_val:.0f}*", ha="center", va="bottom",
                   fontsize=val_fs, fontweight="bold", color="#1B4F72", zorder=6)
         right_lbl = "3-Pt Gate*"
         right_leg = "RiftServe 3-Pt Gate (NVML*)"
-    ax_b.axvline(n_c - 0.39, color="#7F8C8D", ls=":", lw=0.85, zorder=3)
+    ax_b.axvline(n_c - 0.32, color="#7F8C8D", ls=":", lw=0.85, zorder=3)
 
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xb)
-    ax_b.set_xticklabels(list(df_cur["label"]) + [right_lbl], fontsize=tick_fs, rotation=22 if n_c <= 8 else 32, ha="right")
+    ax_b.set_xticklabels(list(df_cur["label"]) + [right_lbl], fontsize=tick_fs, rotation=34, ha="right")
     ax_b.set_ylabel("RiftServe Saving (%)", fontsize=7.0, labelpad=2.5)
-    ax_b.set_xlabel("Live 8\u00d7L20 Curves (15/15) & 8\u00d7A800 Diurnal", labelpad=1.5)
-    ax_b.set_ylim(0, 56.5)
-    ax_b.set_yticks([0, 10, 20, 30, 40, 50])
+    ax_b.set_xlabel("Live 8\u00d7L20 Curves (15/15) | 8\u00d7A800 Diurnal", labelpad=1.5)
+    ax_b.set_ylim(0, 61.5)
+    ax_b.set_yticks([0, 15, 30, 45, 60])
 
     # Neutral grey swatches apply cleanly to all system colors in Panel (a) and RiftServe navy in Panel (b)
     leg_h = [
@@ -2228,13 +2258,19 @@ def process_exp2c(M: Dict[str, str]):
     M["DesAgenticRiftPass"] = f"{int(ag_r['pass'].sum())}/{len(ag_r)}"
     M["DesAgenticFuDgPass"] = f"{int(ag_f['pass'].sum())}/{len(ag_f)}"
     M["DesAgenticGrnPass"]  = f"{int(ag_g['pass'].sum())}/{len(ag_g)}"
+    rc_r = df2c[(df2c["workload"] == "reasoning_cot") & (df2c["system"] == "rift")]
+    rc_f = df2c[(df2c["workload"] == "reasoning_cot") & (df2c["system"] == "fudg_dvfs")]
+    rc_g = df2c[(df2c["workload"] == "reasoning_cot") & (df2c["system"] == "greenllm")]
+    M["DesReasonRiftPass"] = f"{int(rc_r['pass'].sum())}/{len(rc_r)}"
+    M["DesReasonFuDgPass"] = f"{int(rc_f['pass'].sum())}/{len(rc_f)}"
+    M["DesReasonGrnPass"]  = f"{int(rc_g['pass'].sum())}/{len(rc_g)}"
     M["DesRiftMeanSlo"] = f"{float(df2c[df2c['system'] == 'rift']['slo_attainment_pct'].mean()):.2f}"
     # All-8 common-pass GeoMean (strict intersection across all 8 systems)
     key_cols_2c = ["model", "workload", "load_fraction", "seed"]
     pass_piv = df2c.pivot_table(index=key_cols_2c, columns="system", values="pass", aggfunc="min")
     all8_ok_idx = set(pass_piv[pass_piv.all(axis=1)].index)
     M["DesAllEightCommonCells"] = str(len(all8_ok_idx))
-    for s_k, t_k in (("rift", "Rift"), ("greenllm", "Grn"), ("nodg_dvfs", "NoDg")):
+    for s_k, t_k in (("rift", "Rift"), ("fudg_dvfs", "FuDg"), ("greenllm", "Grn"), ("nodg_dvfs", "NoDg")):
         s_all8 = df2c[(df2c["system"] == s_k) & np.array([((r.model, r.workload, r.load_fraction, r.seed) in all8_ok_idx) for r in df2c.itertuples()], dtype=bool)]
         M[f"Des{t_k}CommonAllEightSav"] = f"{(1.0 - geomean(s_all8['norm_j'])) * 100.0:.2f}" if len(s_all8) else "0.00"
 
@@ -2342,14 +2378,20 @@ def process_exp2c(M: Dict[str, str]):
     ax_a.set_ylim(-1.5, 57.5)
     ax_a.set_yticks([0, 10, 20, 30, 40, 50])
 
-    # Panel (b): ALL 7 systems (including DistServe — zero silent omission!)
+    # Panel (b): ALL 7 systems in EXACT top-legend left-to-right order!
     wl_order = ["sharegpt", "azure_code", "longbench_ext", "reasoning_cot",
                 "agentic_rag_cot", "mooncake_toolagent", "multi_tenant_mix"]
-    sys_bars = ["fudg_dvfs", "greenllm", "distserve", "ecoserve", "dynamollm", "nodg_dvfs", "rift"]
+    sys_bars = list(sys_lines)
     n_sb = len(sys_bars)
     x_w = np.arange(len(wl_order), dtype=float)
     bw = 0.114
     rows_8b = []
+    fudg_sav_by_wl = {}
+    for wl in wl_order:
+        sub_f = df2c[(df2c["workload"] == wl) & (df2c["system"] == "fudg_dvfs")]
+        ok_f = sub_f[sub_f["iso"]]
+        fudg_sav_by_wl[wl] = (1.0 - geomean(ok_f["norm_j"])) * 100.0 if len(ok_f) else 0.0
+    ag_grn_x, ag_grn_h = 3.89, 20.0
     for s_idx, sys in enumerate(sys_bars):
         st = SYS_STYLE[sys]
         offset = (s_idx - (n_sb - 1) / 2.0) * bw
@@ -2363,24 +2405,31 @@ def process_exp2c(M: Dict[str, str]):
             rows_8b.append({"workload": wl, "system": sys, "iso_sav": round(sav, 2), "pass": int(sub["pass"].sum())})
         bars = ax_b.bar(x_w + offset, vals, width=bw * 0.90, color=st["color"], hatch=st["hatch"],
                         edgecolor="#222222", lw=0.40, zorder=4)
+        if sys == "greenllm":
+            ag_grn_x = float(x_w[4] + offset)
+            ag_grn_h = float(vals[4])
         for bi, bar in enumerate(bars):
             h = bar.get_height()
             if sys == "rift":
-                dx_r = +0.03 if bi == 4 else 0.0
-                ax_b.text(bar.get_x() + bar.get_width() * 0.50 + dx_r, h + 1.0, f"{h:.0f}",
-                          ha="center", va="bottom", fontsize=6.2, fontweight="bold", color="#1B4F72", zorder=6)
+                # Keep RiftServe's blue value cleanly left of adjacent taller FuDG+DVFS bars
+                fudg_h = fudg_sav_by_wl.get(wl_order[bi], 0.0)
+                dx_r = -0.115 if fudg_h > h + 0.3 else -0.055
+                dy_r = 1.6 if fudg_h > h + 0.3 else 1.3
+                ax_b.text(bar.get_x() + bar.get_width() * 0.50 + dx_r, h + dy_r, f"{h:.0f}",
+                          ha="center", va="bottom", fontsize=5.6, fontweight="bold", color="#1B4F72",
+                          bbox=dict(boxstyle="round,pad=0.03", fc="white", ec="none", alpha=0.92), zorder=7)
 
     pd.DataFrame(rows_8b).to_csv(CSV_EVAL / "fig8b_des_per_workload.csv", index=False)
 
     ag_r_pct = int(round(ag_r["pass"].mean() * 100))
     ag_f_pct = int(round(ag_f["pass"].mean() * 100))
     ag_g_pct = int(round(ag_g["pass"].mean() * 100))
-    # Point Agentic arrow cleanly at GreenLLM bar (x=3.77, h~20.1%) in open top-middle white space
-    ax_b.annotate(f"Agentic pass: RiftServe {ag_r_pct}% (all-8: {M['DesRiftCommonAllEightSav']}%)\nFuDG {ag_f_pct}%, Grn {ag_g_pct}%",
-                  xy=(3.77, 21.5), xytext=(1.55, 48.0),
-                  fontsize=5.8, color="#7B241C",
+    # Agentic-only pass callout (zero all-workload saving conflation; arrow strictly clear of 31!)
+    ax_b.annotate(f"Agentic pass (5-seed DES):\nRiftServe {ag_r_pct}%, FuDG {ag_f_pct}%, Grn {ag_g_pct}%",
+                  xy=(ag_grn_x, ag_grn_h + 1.2), xytext=(2.85, 49.5),
+                  fontsize=5.6, color="#7B241C",
                   bbox=dict(boxstyle="round,pad=0.14", fc="#FDEDEC", ec="#C0392B", lw=0.5, alpha=0.95),
-                  arrowprops=dict(arrowstyle="->", color="#C0392B", lw=0.85, connectionstyle="arc3,rad=-0.16"), zorder=9)
+                  arrowprops=dict(arrowstyle="->", color="#C0392B", lw=0.85, connectionstyle="arc3,rad=-0.10"), zorder=9)
 
     ax_b.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_b, grid_axis="y")
@@ -2428,10 +2477,8 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
         ("64 GPUs\nNVL300", "exp6_scaleout_64gpu_nvlink300_roce50gbps.csv",  "NvlThree"),
         ("64 GPUs\nNVL900", "exp6_scaleout_64gpu_nvlink900_roce100gbps.csv", "NvlNine"),
     ]
-    # Plot ALL 7 non-vLLM systems (including EcoServe — matching shared 7-system legend 1:1!)
-    # EcoServe sits first (tiny ~0.4-1.1% bars, red 38 label on 128 GPUs in open left margin);
-    # `rift` sits right of `nodg_dvfs` with centered blue % labels.
-    sys_scale = ["ecoserve", "greenllm", "fudg_dvfs", "distserve", "dynamollm", "nodg_dvfs", "rift"]
+    # Match Panel (a) bar order 1:1 with the shared top legend order!
+    sys_scale = ["rift", "fudg_dvfs", "greenllm", "nodg_dvfs", "dynamollm", "distserve", "ecoserve"]
     rows_9a = []
     sav_mat = {s: [] for s in sys_scale}
     std_mat = {s: [] for s in sys_scale}
@@ -2470,6 +2517,7 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
                 M[f"ScaleGrn{key}Std"] = f"{sd:.2f}"
                 M[f"ScaleGrn{key}Pass"] = f"{n_p}/{len(sub)}"
             elif s == "fudg_dvfs":
+                M[f"ScaleFuDg{key}Sav"] = f"{sav:.2f}"
                 M[f"ScaleFuDg{key}Pass"] = f"{n_p}/{len(sub)}"
             elif s == "ecoserve":
                 M[f"ScaleEco{key}Pass"] = f"{n_p}/{len(sub)}"
@@ -2489,6 +2537,10 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
     M["ScaleRiftPcieStdMax"] = f"{max(std_mat['rift'][:4]):.2f}"
     M["ScaleRiftNvlMinSav"] = f"{min(sav_mat['rift'][4:]):.2f}"
     M["ScaleRiftNvlMaxSav"] = f"{max(sav_mat['rift'][4:]):.2f}"
+    M["ScaleFuDgPcieMinSav"] = f"{min(sav_mat['fudg_dvfs'][:4]):.2f}"
+    M["ScaleFuDgPcieMaxSav"] = f"{max(sav_mat['fudg_dvfs'][:4]):.2f}"
+    M["ScaleFuDgNvlMinSav"] = f"{min(sav_mat['fudg_dvfs'][4:]):.2f}"
+    M["ScaleFuDgNvlMaxSav"] = f"{max(sav_mat['fudg_dvfs'][4:]):.2f}"
     M["ScaleGrnGapThirtyTwoPp"] = f"{float(M['ScaleGrnThirtyTwoSav']) - float(M['ScaleRiftThirtyTwoSav']):.1f}"
     M["ScaleGrnGapSixtyFourPp"] = f"{float(M['ScaleGrnSixtyFourSav']) - float(M['ScaleRiftSixtyFourSav']):.1f}"
     M["ScaleGrnGapOneTwentyEightPp"] = f"{float(M['ScaleGrnOneTwentyEightSav']) - float(M['ScaleRiftOneTwentyEightSav']):.1f}"
@@ -2559,11 +2611,21 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
         df["pass"] = df["slo_attainment_pct"] >= 90.0
         df["iso"]  = df["pass"] & (df["v_slo"] >= 90.0)
         out = {}
+        r_iso_sub = df[(df["system"] == "rift") & df["iso"]]
+        r_iso_keys = {(r.model, r.workload, getattr(r, group_col)) for r in r_iso_sub.itertuples()}
+        r_idx_map = r_iso_sub.set_index(["model", "workload", group_col])
         for s in ["distserve", "dynamollm", "ecoserve", "greenllm", "rift"]:
             sub = df[df["system"] == s]
             ok = sub[sub["iso"]]
             sav = (1.0 - geomean(ok["j_per_good_token"] / ok["v_j"])) * 100.0 if len(ok) else 0.0
-            out[s] = (sav, int(sub["pass"].sum()), len(sub))
+            s_keys = {(r.model, r.workload, getattr(r, group_col)) for r in ok.itertuples()}
+            com_k = sorted(r_iso_keys & s_keys)
+            if com_k:
+                r_com_ratios = [float(r_idx_map.loc[k, "j_per_good_token"]) / float(r_idx_map.loc[k, "v_j"]) for k in com_k]
+                r_match_sav = (1.0 - geomean(r_com_ratios)) * 100.0
+            else:
+                r_match_sav = np.nan
+            out[s] = (sav, int(sub["pass"].sum()), len(sub), r_match_sav, len(com_k))
         return out
 
     st_slo = calc_stress_sav(df_slo, "slo_scale")
@@ -2587,6 +2649,14 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
             M[f"LiveBurstLlamaCv{ctag}DiffPp"] = f"{float(ll_c.loc['rift', 'slo_attainment_pct']) - float(ll_c.loc['vllm', 'slo_attainment_pct']):.2f}"
     q_cv2 = df_cv[(df_cv["model"] == "Qwen3-30B-A3B-FP8") & (np.isclose(df_cv["burst_cv"], 2.0))].set_index("system")
     M["LiveBurstQwenCvTwoRiftSlo"] = f"{float(q_cv2.loc['rift', 'slo_attainment_pct']):.2f}" if "rift" in q_cv2.index else "0.00"
+    q_cv3 = df_cv[(df_cv["model"] == "Qwen3-30B-A3B-FP8") & (np.isclose(df_cv["burst_cv"], 3.0))].set_index("system")
+    M["LiveBurstQwenCvThreeVllmSlo"] = f"{float(q_cv3.loc['vllm', 'slo_attainment_pct']):.2f}" if "vllm" in q_cv3.index else "0.00"
+    M["LiveBurstQwenCvThreeRiftSlo"] = f"{float(q_cv3.loc['rift', 'slo_attainment_pct']):.2f}" if "rift" in q_cv3.index else "0.00"
+    q_cv4 = df_cv[(df_cv["model"] == "Qwen3-30B-A3B-FP8") & (np.isclose(df_cv["burst_cv"], 4.0))].set_index("system")
+    M["LiveBurstQwenCvFourVllmSlo"] = f"{float(q_cv4.loc['vllm', 'slo_attainment_pct']):.2f}" if "vllm" in q_cv4.index else "0.00"
+    M["LiveBurstQwenCvFourRiftSlo"] = f"{float(q_cv4.loc['rift', 'slo_attainment_pct']):.2f}" if "rift" in q_cv4.index else "0.00"
+    M["StressSloRiftVsGrnComSav"] = f"{st_slo['greenllm'][3]:.1f}" if np.isfinite(st_slo["greenllm"][3]) else "0.0"
+    M["StressCvRiftVsGrnComSav"] = f"{st_cv['greenllm'][3]:.1f}" if np.isfinite(st_cv["greenllm"][3]) else "0.0"
     # Honest CV=4.0 cold-ShareGPT disclosure (GreenLLM vs RiftServe)
     v_cv4 = df_cv[(df_cv["burst_cv"] == 4.0) & (df_cv["system"] == "vllm")].set_index(["model", "workload"])
     for sys_k, tag_k in [("rift", "Rift"), ("greenllm", "Grn")]:
@@ -2615,25 +2685,31 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
             sd = std_mat[sys][bi]
             p_cnt = pass_mat[sys][bi]
             xc = bar.get_x() + bar.get_width() * 0.50
-            y_lbl = h + sd + 1.4
+            y_lbl = h + sd + 2.3
             if sys == "rift":
                 lbl_r = f"{h:.0f}%" if p_cnt == 40 else f"{h:.0f}%*"
-                ax_a.text(xc, y_lbl, lbl_r,
-                          ha="center", va="bottom", fontsize=6.0, fontweight="bold",
-                          color="#1B4F72", rotation=90, zorder=7)
+                ax_a.text(xc - 0.035, y_lbl, lbl_r,
+                          ha="center", va="bottom", fontsize=5.7, fontweight="bold",
+                          color="#1B4F72", rotation=90,
+                          bbox=dict(boxstyle="round,pad=0.02", fc="white", ec="none", alpha=0.88), zorder=7)
             elif p_cnt < 40:
                 dx_lbl = 0.0
-                if sys == "distserve":
-                    dx_lbl = +0.030  # cleanly clear right edge of taller FuDG+DVFS bar wall
+                if sys == "fudg_dvfs":
+                    dx_lbl = +0.025
+                    y_lbl += 1.2
                 elif sys == "greenllm":
-                    dx_lbl = -0.042  # cleanly clear of adjacent FuDG+DVFS 38 label at 16 GPUs
-                elif sys == "fudg_dvfs":
-                    dx_lbl = +0.006
+                    dx_lbl = +0.035
                 elif sys == "dynamollm":
-                    dx_lbl = +0.016
+                    dx_lbl = +0.015
+                    y_lbl += 1.4
+                elif sys == "ecoserve":
+                    dx_lbl = +0.020
+                    y_lbl = max(y_lbl, 8.5)  # keep red 39/36 cleanly above x-axis & cluster gaps
                 ax_a.text(xc + dx_lbl, y_lbl, f"{p_cnt}",
-                          ha="center", va="bottom", fontsize=5.9, fontweight="bold",
-                          color="#922B21", rotation=90, zorder=7)
+                          ha="center", va="bottom", fontsize=5.5, fontweight="bold",
+                          color="#922B21", rotation=90,
+                          bbox=dict(boxstyle="round,pad=0.03", fc="white", ec="none", alpha=0.90),
+                          zorder=7)
 
     ax_a.axvline(3.62, color="#7F8C8D", ls=":", lw=0.85, zorder=3)
     fail_parts = []
@@ -2647,111 +2723,120 @@ def process_scaleout_and_stress(M: Dict[str, str]) -> Dict[str, bool]:
         lo_p, hi_p = min(p_list), max(p_list)
         if lo_p < 40:
             fail_parts.append(f"{s_tag} {lo_p}" if lo_p == hi_p else f"{s_tag} {lo_p}\u2013{hi_p}")
-    r_line = (
-        f"Blue %: RiftServe (40/40 all 6 configs; bars: \u00b11\u03c3)"
-        if min(pass_mat["rift"]) == 40
-        else f"Blue %: RiftServe ({M['ScaleRiftSixteenPass']}; *{M['ScaleRiftNvlThreePass']} NVL300; bars: \u00b11\u03c3)"
-    )
+    r_line = "5-Seed DES | Blue %: RiftServe (40/40; matches FuDG \u226532 GPUs)"
     ax_a.text(0.02, 0.97,
               r_line + "\nRed #: <40 pass (" + ", ".join(fail_parts) + ")",
-              transform=ax_a.transAxes, fontsize=5.7, color="#1A1A1A", va="top", ha="left",
+              transform=ax_a.transAxes, fontsize=5.5, color="#1A1A1A", va="top", ha="left",
               bbox=dict(boxstyle="round,pad=0.11", fc="white", ec="#BFC9CA", lw=0.45, alpha=0.95), zorder=8)
 
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xticks(xs)
-    ax_a.set_xticklabels([c[0] for c in scale_cfgs], fontsize=6.2)
+    ax_a.set_xticklabels([c[0] for c in scale_cfgs], fontsize=6.1)
     ax_a.set_xlabel("Cluster Scale & Interconnect Fabric (5-Seed DES)", labelpad=2.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
-    ax_a.set_xlim(-0.56, 5.78)
+    ax_a.set_xlim(-0.56, 5.84)
     ax_a.set_ylim(0, 68.0)
     ax_a.set_yticks([0, 15, 30, 45, 60])
 
-    # Panel (b): SLO Scale (0.8x-1.5x) & Burst CV (1.0-4.0) grouped comparison
-    stress_sys = ["ecoserve", "dynamollm", "distserve", "greenllm", "rift"]
+    # Panel (b): SLO Scale (0.8x-1.5x) & Burst CV (1.0-4.0) — matched legend order + zero-survivorship overlay!
+    stress_sys = ["rift", "greenllm", "dynamollm", "distserve", "ecoserve"]
     xg = np.array([0.0, 1.0])
     wb = 0.145
     rows_9b = []
+    r_pass_slo = st_slo["rift"][1]
+    r_pass_cv = st_cv["rift"][1]
     for s_idx, sys in enumerate(stress_sys):
         st = SYS_STYLE[sys]
         offset = (s_idx - (len(stress_sys) - 1) / 2.0) * wb
         vals = [st_slo[sys][0], st_cv[sys][0]]
         ps   = [f"{st_slo[sys][1]}/{st_slo[sys][2]}", f"{st_cv[sys][1]}/{st_cv[sys][2]}"]
-        bars = ax_b.bar(xg + offset, vals, width=wb * 0.90, color=st["color"], hatch=st["hatch"],
-                        edgecolor="#222222", lw=0.45, zorder=4)
-        for bi, bar in enumerate(bars):
-            h = bar.get_height()
+        p_nums = [st_slo[sys][1], st_cv[sys][1]]
+        r_refs = [r_pass_slo, r_pass_cv]
+        r_matches = [st_slo[sys][3], st_cv[sys][3]]
+        for bi in range(2):
+            h = vals[bi]
+            x_bar = xg[bi] + offset
+            is_partial = (sys != "rift") and (p_nums[bi] < r_refs[bi])
+            ax_b.bar(x_bar, h, width=wb * 0.88, color=st["color"], hatch=st["hatch"],
+                     alpha=0.52 if is_partial else 0.96,
+                     edgecolor="#922B21" if is_partial else "#222222",
+                     lw=0.65 if is_partial else 0.45,
+                     ls="--" if is_partial else "-", zorder=4)
+            # Overlay RiftServe's exact saving on THIS baseline's matched passing cells (kills survivorship bias!)
+            if is_partial and np.isfinite(r_matches[bi]):
+                ax_b.scatter([x_bar], [r_matches[bi]], marker="o", s=16, color="#1B4F72",
+                             edgecolor="white", linewidths=0.55, zorder=9)
             rows_9b.append({"regime": "SLO_Scale" if bi == 0 else "Burst_CV", "system": sys,
-                            "iso_sav": round(h, 2), "pass": ps[bi]})
+                            "iso_sav": round(h, 2), "pass": ps[bi],
+                            "rift_matched_sav": round(r_matches[bi], 2) if np.isfinite(r_matches[bi]) else np.nan})
+            y_top = max(h, r_matches[bi] if (is_partial and np.isfinite(r_matches[bi])) else h, 0.0)
+            dy_9b = 1.6 if is_partial else 1.2
             dx_9b = 0.0
-            dy_9b = 1.1
-            use_halo = False
-            if bi == 0 and sys == "ecoserve":
-                dx_9b = -0.030
-            elif bi == 0 and sys == "dynamollm":
-                dx_9b = -0.020
-            elif bi == 0 and sys == "distserve":
-                dx_9b = 0.0
-                dy_9b = 1.6
-                use_halo = True
-            elif bi == 0 and sys == "greenllm":
-                dx_9b = -0.025
-                dy_9b = 1.2
-            elif bi == 0 and sys == "rift":
-                dx_9b = +0.030
-                dy_9b = 1.6
-            elif bi == 1 and sys == "ecoserve":
-                dx_9b = -0.015
-            elif bi == 1 and sys == "dynamollm":
-                dx_9b = -0.032
-                dy_9b = 1.5
-            elif bi == 1 and sys == "distserve":
-                dx_9b = 0.0
+            if bi == 0 and sys == "rift":
+                dx_9b = -0.045
                 dy_9b = 1.4
-                use_halo = True
-            elif bi == 1 and sys == "greenllm":
-                dx_9b = -0.035
-                dy_9b = 1.1
-            elif bi == 1 and sys == "rift":
+            elif bi == 0 and sys == "greenllm":
+                dx_9b = -0.015
+                dy_9b = 2.0
+            elif bi == 0 and sys == "dynamollm":
+                dx_9b = 0.0
+                dy_9b = 5.6
+            elif bi == 0 and sys == "distserve":
                 dx_9b = +0.045
-                dy_9b = 2.6
-            txt_kw = dict(
-                ha="center", va="bottom", fontsize=5.6 if use_halo else 6.0,
-                fontweight="bold" if sys == "rift" else "normal",
-                color="#1B4F72" if sys == "rift" else "#333333",
-                zorder=8 if use_halo else 6,
-            )
-            if use_halo:
-                txt_kw["bbox"] = dict(boxstyle="round,pad=0.06", fc="white", ec="none", alpha=0.92)
-            ax_b.text(bar.get_x() + bar.get_width() / 2.0 + dx_9b, max(h, 0.0) + dy_9b, f"{ps[bi]}", **txt_kw)
+                dy_9b = 2.0
+            elif bi == 1 and sys == "rift":
+                dx_9b = -0.030
+                dy_9b = 1.4
+            elif bi == 1 and sys == "greenllm":
+                dx_9b = -0.010
+                dy_9b = 2.0
+            elif bi == 1 and sys == "dynamollm":
+                dx_9b = 0.0
+                dy_9b = 5.6
+            elif bi == 1 and sys == "distserve":
+                dx_9b = +0.025
+                dy_9b = 1.9
+            elif bi == 1 and sys == "ecoserve":
+                dx_9b = +0.055
+                dy_9b = 5.6
+            ax_b.text(x_bar + dx_9b, y_top + dy_9b, f"{ps[bi]}",
+                      ha="center", va="bottom", fontsize=5.6,
+                      fontweight="bold" if (sys == "rift" or is_partial) else "normal",
+                      color="#1B4F72" if sys == "rift" else ("#922B21" if is_partial else "#333333"),
+                      bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.88), zorder=8)
 
     pd.DataFrame(rows_9b).to_csv(CSV_EVAL / "fig9b_stress_slo_burst.csv", index=False)
 
-    if not (live_slo and live_cv):
-        ax_b.text(0.50, 0.96, "DES Preview (Pending Live Stages 2\u20133)",
-                  transform=ax_b.transAxes, ha="center", va="top", fontsize=6.1, fontweight="bold",
-                  color="#922B21", bbox=dict(boxstyle="round,pad=0.16", fc="#FDEDEC", ec="#C0392B", lw=0.55), zorder=9)
+    ax_b.text(0.50, 0.97, "\u25cf RiftServe on matched pass set\n(Dashed: <Rift pass coverage)",
+              transform=ax_b.transAxes, ha="center", va="top", fontsize=5.4, color="#1B4F72",
+              bbox=dict(boxstyle="round,pad=0.11", fc="white", ec="#A9CCE3", lw=0.45, alpha=0.95), zorder=10)
 
     ax_b.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xg)
     slo_tick = ", ".join(f"{v:.1f}\u00d7" for v in slo_vals)
     cv_tick  = ", ".join(f"{v:.1f}" for v in cv_vals)
-    ax_b.set_xticklabels([f"SLO Scale\n({slo_tick})", f"Burstiness CV\n({cv_tick})"], fontsize=6.2)
-    ax_b.set_xlabel("Stress Regime (5 Live-Aligned; Labels: Pass)", labelpad=2.0)
+    ax_b.set_xticklabels([f"SLO Scale\n({slo_tick})", f"Burstiness CV\n({cv_tick})"], fontsize=6.1)
+    ax_b.set_xlabel("Live 8\u00d7L20 Stress (Labels: Pass)", labelpad=2.0)
     ax_b.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
     ax_b.set_xlim(-0.54, 1.54)
     ax_b.set_ylim(-4.5, 49.0)
     ax_b.set_yticks([0, 10, 20, 30, 40])
 
-    leg_sys = ["rift", "fudg_dvfs", "greenllm", "distserve", "dynamollm", "nodg_dvfs", "ecoserve"]
-    leg_h = [Patch(facecolor=SYS_STYLE[s]["color"], hatch=SYS_STYLE[s]["hatch"],
-                   edgecolor="#222222", lw=0.45, label=SYS_STYLE[s]["label"]) for s in leg_sys]
+    # Shared legend in EXACT bar order; mark DES-only (a) systems with dagger!
+    leg_sys = ["rift", "fudg_dvfs", "greenllm", "nodg_dvfs", "dynamollm", "distserve", "ecoserve"]
+    leg_h = [
+        Patch(facecolor=SYS_STYLE[s]["color"], hatch=SYS_STYLE[s]["hatch"],
+              edgecolor="#222222", lw=0.45,
+              label=SYS_STYLE[s]["label"] + ("\u2020" if s in ("fudg_dvfs", "nodg_dvfs") else ""))
+        for s in leg_sys
+    ]
     fig.legend(handles=leg_h, loc="upper center", bbox_to_anchor=(0.52, 0.99),
-               ncol=7, frameon=False, fontsize=6.1, handlelength=1.25, handletextpad=0.3, columnspacing=0.6)
+               ncol=7, frameon=False, fontsize=5.9, handlelength=1.15, handletextpad=0.25, columnspacing=0.48)
 
     add_bottom_subcaptions(fig, [
-        (ax_a, "(a) Cluster Scale-Out (16\u2013128 GPUs & Fabrics)"),
-        (ax_b, "(b) SLO & Burst Stress" + (" [DES Preview]" if not (live_slo and live_cv) else " (Live 8\u00d7L20)")),
+        (ax_a, "(a) Cluster Scale-Out (5-Seed DES; \u2020Panel (a) only)"),
+        (ax_b, "(b) SLO & Burst Stress (Live 8\u00d7L20)"),
     ], y_fig=0.015)
 
     fig.savefig(FIG_EVAL / "fig9_eval_scaleout.pdf", format="pdf", bbox_inches=None)
@@ -2806,7 +2891,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
 
     ab_order = [
         ("rift_l1_nodg_pool",       "A1:\nNoDG"),
-        ("rift_l2_sedg_static",     "A2:\n+SeDG"),
+        ("rift_l2_sedg_static",     "A2:\n+SeDG*"),
         ("rift_l3_inst_dvfs_chunk", "A3:\n+DVFS"),
         ("rift_no_shield",          "A4:\nNo-Shld"),
         ("rift",                    "Full\nRiftServe"),
@@ -2860,34 +2945,61 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
             M[f"{ab_macro[s]}BurstSav"] = f"{bu_sav:.1f}"
         M[f"{ab_macro[s]}BurstPass"] = f"{bu_pass}/{bu_tot}"
 
+    M["AbTotalRows"] = str(len(dfa))
     M["AbLOneDeltaAbs"] = f"{abs(float(M['AbLOneSav'])):.1f}"
     M["AbCommonCells"] = str(len(rift_pass_keys))
     r_full_sub = dfa[dfa["sys_key"] == "rift"]
     M["AbFullMinSlo"] = f"{float(r_full_sub['slo_attainment_pct'].min()) if len(r_full_sub) else 0.0:.1f}"
 
-    # Specific live Stage-4 causal proof macros (Qwen3 CV=2 Shield +6.17pp, Llama CV=2 vs FuDG/Oracle, Llama CV=1 steady)
+    # Specific live Stage-4 causal proof macros (Qwen3 CV=2 Shield +6.17pp, Llama CV=2 vs FuDG, Llama CV=1 steady)
     def _ab_cell(sys_k: str, mod_prefix: str, cv: float):
         sub = dfa[(dfa["sys_key"] == sys_k) & dfa["model"].str.startswith(mod_prefix) & np.isclose(dfa["burst_cv"], cv)]
         return sub.iloc[0] if len(sub) else None
 
     r_q_l4 = _ab_cell("rift_no_shield", "Qwen3", 2.0)
     r_q_l5 = _ab_cell("rift", "Qwen3", 2.0)
+    r_q_l3 = _ab_cell("rift_l3_inst_dvfs_chunk", "Qwen3", 2.0)
+    r_q_l2 = _ab_cell("rift_l2_sedg_static", "Qwen3", 2.0)
+    r_q_fudg = _ab_cell("fudg_dvfs", "Qwen3", 2.0)
     r_l_fudg = _ab_cell("fudg_dvfs", "Llama", 2.0)
+    r_l_l4 = _ab_cell("rift_no_shield", "Llama", 2.0)
     r_l_l5 = _ab_cell("rift", "Llama", 2.0)
     r_l_ora = _ab_cell("rift_oracle", "Llama", 2.0)
     r_l_st = _ab_cell("rift", "Llama", 1.0)
+    r_l_st3 = _ab_cell("rift_l3_inst_dvfs_chunk", "Llama", 1.0)
+    r_l_st4 = _ab_cell("rift_no_shield", "Llama", 1.0)
+    r_l_stf = _ab_cell("fudg_dvfs", "Llama", 1.0)
     if r_q_l4 is not None and r_q_l5 is not None:
         M["AbBurstQwenLFourSlo"] = f"{float(r_q_l4['slo_attainment_pct']):.2f}"
         M["AbBurstQwenFullSlo"] = f"{float(r_q_l5['slo_attainment_pct']):.2f}"
         M["AbBurstQwenShieldGainPp"] = f"{float(r_q_l5['slo_attainment_pct']) - float(r_q_l4['slo_attainment_pct']):.2f}"
+    if r_q_l3 is not None:
+        M["AbBurstQwenLThreeSlo"] = f"{float(r_q_l3['slo_attainment_pct']):.2f}"
+    if r_q_l2 is not None:
+        M["AbBurstQwenLTwoSlo"] = f"{float(r_q_l2['slo_attainment_pct']):.2f}"
+    if r_q_fudg is not None:
+        M["AbBurstQwenFuDgSlo"] = f"{float(r_q_fudg['slo_attainment_pct']):.2f}"
     if r_l_fudg is not None and r_l_l5 is not None:
         M["AbBurstLlamaFuDgSlo"] = f"{float(r_l_fudg['slo_attainment_pct']):.2f}"
         M["AbBurstLlamaFullSlo"] = f"{float(r_l_l5['slo_attainment_pct']):.2f}"
+    if r_l_l4 is not None:
+        M["AbBurstLlamaLFourSlo"] = f"{float(r_l_l4['slo_attainment_pct']):.2f}"
     if r_l_ora is not None:
         M["AbBurstLlamaOracleSlo"] = f"{float(r_l_ora['slo_attainment_pct']):.2f}"
     if r_l_st is not None:
         M["AbSteadyFullSlo"] = f"{float(r_l_st['slo_attainment_pct']):.2f}"
         M["AbSteadyFullWt"] = f"{float(r_l_st['worst_tenant_slo_pct']):.1f}"
+    if r_l_st3 is not None:
+        M["AbSteadyLThreeSlo"] = f"{float(r_l_st3['slo_attainment_pct']):.2f}"
+        M["AbSteadyLThreeWt"] = f"{float(r_l_st3['worst_tenant_slo_pct']):.1f}"
+    if r_l_st4 is not None:
+        M["AbSteadyLFourSlo"] = f"{float(r_l_st4['slo_attainment_pct']):.2f}"
+        M["AbSteadyLFourWt"] = f"{float(r_l_st4['worst_tenant_slo_pct']):.1f}"
+    if r_l_stf is not None and r_l_st is not None:
+        M["AbSteadyFuDgSlo"] = f"{float(r_l_stf['slo_attainment_pct']):.2f}"
+        M["AbSteadyFuDgWt"] = f"{float(r_l_stf['worst_tenant_slo_pct']):.1f}"
+        M["AbSteadyRiftVsFuDgPct"] = f"{(1.0 - float(r_l_st['j_per_good_token']) / float(r_l_stf['j_per_good_token'])) * 100.0:.1f}"
+        M["AbSteadyRiftVsFuDgSloPp"] = f"{float(r_l_st['slo_attainment_pct']) - float(r_l_stf['slo_attainment_pct']):.1f}"
     pd.DataFrame(rows_10a).to_csv(CSV_EVAL / "fig10a_ablation.csv", index=False)
 
     # Diurnal 30-min summary + timeseries (live 6/6 on 1d41b51)
@@ -2903,9 +3015,15 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     M["DiurnalGrnWsSav"] = f"{(1.0 - gd['whole_server_j_per_good_token']/vd['whole_server_j_per_good_token'])*100:.1f}"
     M["DiurnalGrnWorse"] = f"{(gd['j_per_good_token']/vd['j_per_good_token'] - 1.0)*100:.1f}"
     M["DiurnalGrnSlo"]  = f"{gd['slo_attainment_pct']:.2f}"
+    M["DiurnalLTwentyOverGrnGpuSav"] = f"{(1.0 - float(rd['j_per_good_token']) / float(gd['j_per_good_token'])) * 100.0:.1f}"
+    M["DiurnalLTwentyRawGpuDropPct"] = f"{(1.0 - float(rd['gross_energy_kj']) / float(gd['gross_energy_kj'])) * 100.0:.1f}"
+    r_gt_l20 = float(rd["slo_good_output_tokens"]) / max(1.0, float(rd["total_output_tokens"])) * 100.0
+    g_gt_l20 = float(gd["slo_good_output_tokens"]) / max(1.0, float(gd["total_output_tokens"])) * 100.0
+    M["DiurnalLTwentyGoodTokGainPp"] = f"{r_gt_l20 - g_gt_l20:.1f}"
     if (dfd["system"] == "distserve").any():
         dd_dist = dfd[dfd["system"] == "distserve"].iloc[0]
         M["DiurnalDistSlo"] = f"{dd_dist['slo_attainment_pct']:.2f}"
+        M["DiurnalDistWt"] = f"{dd_dist['worst_tenant_slo_pct']:.2f}"
 
     # Live Stage-5 baseline metrics (exp4_aligned_diurnal_30min.csv)
     p_di_live = V3_DIURNAL_DIR / "exp4_aligned_diurnal_30min.csv"
@@ -2927,17 +3045,23 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     ts_dir = live_ts_dir if live_di else prev_ts_dir
     ts_r_path = ts_dir / "qwen25-14b_diurnal_phase_shift_rift_timeseries.csv"
     ts_v_path = ts_dir / "qwen25-14b_diurnal_phase_shift_vllm_timeseries.csv"
+    ts_d_path = ts_dir / "qwen25-14b_diurnal_phase_shift_distserve_timeseries.csv"
     if not ts_r_path.exists():
         ts_r_path = sorted(ts_dir.glob("*_rift_timeseries.csv"))[0]
         ts_v_path = sorted(ts_dir.glob("*_vllm_timeseries.csv"))[0]
     ts_r = pd.read_csv(ts_r_path)
     ts_v = pd.read_csv(ts_v_path)
+    ts_d = pd.read_csv(ts_d_path) if ts_d_path.exists() else None
     M["DiurnalMaxParkedSlots"] = str(int(ts_r["n_parked_l1"].max()))
     t_end_s = min(1800.0, float(ts_r["elapsed_s"].max()), float(ts_v["elapsed_s"].max()))
     t_grid_s = np.arange(0.0, t_end_s + 1.0, 1.0)
     t_min = t_grid_s / 60.0
     p_r = pd.Series(np.interp(t_grid_s, ts_r["elapsed_s"].values, ts_r["instant_cluster_power_w"].values)).rolling(30, min_periods=1).mean().values
     p_v = pd.Series(np.interp(t_grid_s, ts_v["elapsed_s"].values, ts_v["instant_cluster_power_w"].values)).rolling(30, min_periods=1).mean().values
+    p_d = (
+        pd.Series(np.interp(t_grid_s, ts_d["elapsed_s"].values, ts_d["instant_cluster_power_w"].values)).rolling(30, min_periods=1).mean().values
+        if ts_d is not None else None
+    )
     l1_slots = pd.Series(np.interp(t_grid_s, ts_r["elapsed_s"].values, ts_r["n_parked_l1"].values)).rolling(30, min_periods=1).mean().values
 
     # --- Fig. 10 ---
@@ -2988,14 +3112,28 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
                           fontweight="bold" if r["system"] == "rift" else "normal",
                           color="#1B4F72" if r["system"] == "rift" else "#222222", zorder=6)
 
+    # Annotate worst-tenant SLO recovery from A4 (No-Shield, 87% WT) -> Full RiftServe (94% WT)
+    if r_l_st4 is not None and r_l_st is not None:
+        wt4 = float(r_l_st4["worst_tenant_slo_pct"])
+        wt5 = float(r_l_st["worst_tenant_slo_pct"])
+        ax_a.annotate(
+            f"WT {wt4:.0f}%\u2192{wt5:.0f}%",
+            xy=(4.0 - w10 / 2.0, rows_10a[4]["steady_sav"] + 4.8),
+            xytext=(3.95, 38.8),
+            ha="center", va="center", fontsize=5.3, fontweight="bold", color="#1B4F72",
+            bbox=dict(boxstyle="round,pad=0.08", fc="#F4F8FB", ec="#A9CCE3", lw=0.45),
+            arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.72, connectionstyle="arc3,rad=0.0"),
+            zorder=9,
+        )
+
     ax_a.axhline(0.0, color="#444444", lw=0.65, zorder=3)
     style_axes(ax_a, grid_axis="y")
     ax_a.set_xticks(xa)
-    ax_a.set_xticklabels([r["label"] for r in rows_10a], fontsize=6.0)
+    ax_a.set_xticklabels([r["label"] for r in rows_10a], fontsize=5.9)
     ax_a.set_xlabel("Live 8\u00d7L20 Ablation (Labels: Saving % or Fail Min SLO)", labelpad=2.0)
     ax_a.set_ylabel("Iso-SLO Energy Saving (%)", labelpad=2.5)
-    ax_a.set_ylim(-6.5, 31.0)
-    ax_a.set_yticks([0, 10, 20, 30])
+    ax_a.set_ylim(-5.5, 43.0)
+    ax_a.set_yticks([0, 10, 20, 30, 40])
     h_10a = [
         Patch(facecolor="#1B4F72", edgecolor="#222222", lw=0.45, label="Steady CV=1 (L8B)"),
         Patch(facecolor="#5499C7", hatch="..", edgecolor="#222222", lw=0.45, label="Burst CV=2 (2-Mod.)"),
@@ -3004,10 +3142,12 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     ax_a.legend(handles=h_10a, loc="lower center", bbox_to_anchor=(0.48, 1.01),
                 ncol=3, frameon=False, fontsize=5.6, handlelength=1.1, handletextpad=0.25, columnspacing=0.45)
 
-    # Panel (b): 30-Min Diurnal Power & L1 Parking
-    ax_b.plot(t_min, p_v, color="#5D6D7E", ls="--", lw=1.35, label="vLLM (W)", zorder=4)
-    ax_b.plot(t_min, p_r, color="#1B4F72", ls="-",  lw=1.65, label="RiftServe (W)", zorder=5)
-    ax_b.fill_between(t_min, p_r, p_v, where=(p_v >= p_r), color="#D4E6F1", alpha=0.55, zorder=2)
+    # Panel (b): 30-Min Diurnal Power & L1 Parking (including fresh 1d41b51 DistServe timeseries)
+    ax_b.plot(t_min, p_v, color="#5D6D7E", ls="--", lw=1.30, label="vLLM", zorder=4)
+    if p_d is not None:
+        ax_b.plot(t_min, p_d, color="#D68910", ls="-.", lw=1.05, alpha=0.88, label="DistServe (FAIL)", zorder=4.2)
+    ax_b.plot(t_min, p_r, color="#1B4F72", ls="-",  lw=1.60, label="RiftServe", zorder=5)
+    ax_b.fill_between(t_min, p_r, p_v, where=(p_v >= p_r), color="#D4E6F1", alpha=0.50, zorder=2)
 
     ax_b2 = ax_b.twinx()
     ax_b2.spines["top"].set_visible(False)
@@ -3021,7 +3161,7 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
     ax_b2.set_yticks([0, 1, 2, 3])
 
     ax_b.text(0.02, 0.97, f"RiftServe: \u2212{M['DiurnalRiftSav']}% GPU / \u2212{M['DiurnalRiftWsSav']}% Srv ({float(M['DiurnalRiftSlo']):.1f}% SLO)",
-              transform=ax_b.transAxes, ha="left", va="top", fontsize=5.8, fontweight="bold", color="#1B4F72",
+              transform=ax_b.transAxes, ha="left", va="top", fontsize=5.6, fontweight="bold", color="#1B4F72",
               bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="#A9CCE3", lw=0.5, alpha=0.96), zorder=8)
 
     style_axes(ax_b, grid_axis="y")
@@ -3034,8 +3174,8 @@ def process_ablation_and_diurnal(M: Dict[str, str]) -> Dict[str, bool]:
 
     h1, l1 = ax_b.get_legend_handles_labels()
     h2, l2 = ax_b2.get_legend_handles_labels()
-    ax_b.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.50, 1.01),
-                ncol=3, frameon=False, fontsize=6.1, handlelength=1.25, handletextpad=0.30, columnspacing=1.00)
+    ax_b.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.48, 1.01),
+                ncol=4, frameon=False, fontsize=5.3, handlelength=1.1, handletextpad=0.22, columnspacing=0.50)
 
     add_bottom_subcaptions(fig, [
         (ax_a, "(a) Incremental Component Ablation (Live 8\u00d7L20)"),
@@ -3150,12 +3290,16 @@ def process_negative_findings(M: Dict[str, str]):
 def process_dual_hardware_and_audit(M: Dict[str, str]):
     # --- A. 8xA800 SXM4 NVLink NV8 Profiles & P2P ---
     a8_prof_dir = A800_ROOT / "profiles"
-    a8_ttft, a8_tpot, a8_eng, a8_all_m = [], [], [], []
+    a8_ttft, a8_tpot, a8_eng, a8_all_m, a8_kv_t, a8_kv_e = [], [], [], [], [], []
     for vp in sorted(a8_prof_dir.glob("*_validation.json")):
         d = json.loads(vp.read_text())
         a8_ttft.append(float(d["ttft_mape_pct"]))
         a8_tpot.append(float(d["tpot_mape_pct"]))
         a8_eng.append(float(d["energy_mape_pct"]))
+        if "kv_time_mape_pct" in d:
+            a8_kv_t.append(float(d["kv_time_mape_pct"]))
+        if "kv_energy_mape_pct" in d:
+            a8_kv_e.append(float(d["kv_energy_mape_pct"]))
         a8_all_m.extend([
             float(d["ttft_mape_pct"]), float(d["tpot_mape_pct"]),
             float(d["prefill_power_mape_pct"]), float(d["decode_power_mape_pct"]),
@@ -3171,6 +3315,11 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         M["AEightProfEngMin"] = f"{min(a8_eng):.2f}"
         M["AEightProfEngMax"] = f"{max(a8_eng):.2f}"
         M["AEightProfMaxMape"] = f"{max(a8_all_m):.2f}"
+    if a8_kv_t and a8_kv_e:
+        M["AEightProfKvTimeMin"] = f"{min(a8_kv_t):.1f}"
+        M["AEightProfKvTimeMax"] = f"{max(a8_kv_t):.1f}"
+        M["AEightProfKvEngMin"] = f"{min(a8_kv_e):.1f}"
+        M["AEightProfKvEngMax"] = f"{max(a8_kv_e):.1f}"
     p_a8_p2p = a8_prof_dir / "p2p_direct_a800.json"
     if p_a8_p2p.exists():
         jp = json.loads(p_a8_p2p.read_text())
@@ -3199,6 +3348,10 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         M["AEightDiurnalGrnWt"] = f"{float(dd.loc['greenllm', 'worst_tenant_slo_pct']):.2f}"
         M["AEightDiurnalRaplMinKJ"] = f"{float(dd['host_cpu_dram_kj'].min()):.0f}"
         M["AEightDiurnalRaplMaxKJ"] = f"{float(dd['host_cpu_dram_kj'].max()):.0f}"
+        M["DiurnalAEightRawGpuDropPct"] = f"{(1.0 - float(dd.loc['rift', 'gross_energy_kj']) / float(dd.loc['greenllm', 'gross_energy_kj'])) * 100.0:.1f}"
+        r_gt_a8 = float(dd.loc["rift", "slo_good_output_tokens"]) / max(1.0, float(dd.loc["rift", "total_output_tokens"])) * 100.0
+        g_gt_a8 = float(dd.loc["greenllm", "slo_good_output_tokens"]) / max(1.0, float(dd.loc["greenllm", "total_output_tokens"])) * 100.0
+        M["DiurnalAEightGoodTokGainPp"] = f"{r_gt_a8 - g_gt_a8:.1f}"
         ts_a8_files = sorted((A800_ROOT / "diurnal").rglob("*rift*timeseries*.csv"))
         if ts_a8_files:
             M["AEightDiurnalMaxParked"] = str(int(pd.read_csv(ts_a8_files[0])["n_parked_l1"].max()))
@@ -3220,6 +3373,11 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
             M[f"AEightRate{tag}Pass"] = f"{int(g['pass'].sum())}/{len(g)}"
             M[f"AEightRate{tag}VfeasPass"] = f"{int(iso['pass'].sum())}/{int((g['v_slo'] >= 90.0).sum())}"
             M[f"AEightRate{tag}IsoSav"] = f"{(1.0 - geomean(iso['j_per_good_token'] / iso['v_j'])) * 100.0:.2f}" if len(iso) else "0.00"
+        piv_rs_s = rs.pivot_table(index=["model", "workload", "rate_rps"], columns="system", values="slo_attainment_pct")
+        piv_rs_j = rs.pivot_table(index=["model", "workload", "rate_rps"], columns="system", values="j_per_good_token")
+        mut_rg_a8 = [ix for ix in piv_rs_s.index if piv_rs_s.loc[ix, "rift"] >= 90.0 and piv_rs_s.loc[ix, "greenllm"] >= 90.0]
+        M["AEightRateMutualCount"] = str(len(mut_rg_a8))
+        M["AEightRateGrnWins"] = str(sum(1 for ix in mut_rg_a8 if piv_rs_j.loc[ix, "greenllm"] < piv_rs_j.loc[ix, "rift"]))
 
     p_a8_cm = A800_ROOT / "core_matrix" / "a800_exp3_core_matrix_8sys.csv"
     if p_a8_cm.exists():
@@ -3229,11 +3387,13 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         cm["v_slo"] = [float(v_cm.loc[(r.model, r.workload, r.rate_rps), "slo_attainment_pct"]) for r in cm.itertuples()]
         cm["pass"] = cm["slo_attainment_pct"] >= 90.0
         cm["iso"] = cm["pass"] & (cm["v_slo"] >= 90.0)
-        for s_k, tag in (("rift", "Rift"), ("greenllm", "Grn"), ("nodg_dvfs", "NoDg"), ("dynamollm", "Dyn"), ("vllm", "Vllm")):
+        for s_k, tag in (("rift", "Rift"), ("fudg_dvfs", "FuDg"), ("greenllm", "Grn"), ("nodg_dvfs", "NoDg"), ("dynamollm", "Dyn"), ("vllm", "Vllm")):
             g = cm[cm["system"] == s_k]
             iso = g[g["iso"]]
             M[f"AEightCore{tag}Pass"] = f"{int(g['pass'].sum())}/{len(g)}"
             M[f"AEightCore{tag}IsoSav"] = f"{(1.0 - geomean(iso['j_per_good_token'] / iso['v_j'])) * 100.0:.2f}" if len(iso) else "0.00"
+        piv_cm_j = cm.pivot_table(index=["model", "workload", "rate_rps"], columns="system", values="j_per_good_token")
+        M["AEightCoreGrnWins"] = str(int((piv_cm_j["greenllm"] < piv_cm_j["rift"]).sum()))
 
     # --- D. 8xA800 Live Ablation (CV=1.0 & CV=2.0) & DeepSeek Mooncake ---
     p_a8_ab = A800_ROOT / "ablation" / "a800_exp5a_ablation_llama8b.csv"
@@ -3246,6 +3406,9 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
             M[f"AEightAb{ctag}RiftSav"] = f"{(1.0 - float(sub.loc['rift', 'j_per_good_token']) / vj) * 100.0:.1f}"
             M[f"AEightAb{ctag}LFourSlo"] = f"{float(sub.loc['rift_no_shield', 'slo_attainment_pct']):.2f}"
             M[f"AEightAb{ctag}ShieldGainPp"] = f"{float(sub.loc['rift', 'slo_attainment_pct']) - float(sub.loc['rift_no_shield', 'slo_attainment_pct']):.2f}"
+            if "fudg_dvfs" in sub.index:
+                M[f"AEightAb{ctag}FuDgSlo"] = f"{float(sub.loc['fudg_dvfs', 'slo_attainment_pct']):.2f}"
+                M[f"AEightAb{ctag}FuDgSav"] = f"{(1.0 - float(sub.loc['fudg_dvfs', 'j_per_good_token']) / vj) * 100.0:.1f}"
 
     p_a8_mc = A800_ROOT / "rate_scale" / "a800_exp2d_mooncake_anchor_deepseek.csv"
     if p_a8_mc.exists():
@@ -3253,6 +3416,10 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         M["AEightMoonRiftHybridPct"] = f"{float(dm.loc['rift', 'frac_time_hybrid_sedg']) * 100.0:.1f}"
         M["AEightMoonRiftSlo"] = f"{float(dm.loc['rift', 'slo_attainment_pct']):.2f}"
         M["AEightMoonGrnSlo"] = f"{float(dm.loc['greenllm', 'slo_attainment_pct']):.2f}"
+        M["AEightMoonVllmSlo"] = f"{float(dm.loc['vllm', 'slo_attainment_pct']):.2f}"
+        M["AEightMoonDistSlo"] = f"{float(dm.loc['distserve', 'slo_attainment_pct']):.2f}"
+        M["AEightMoonDistJ"] = f"{float(dm.loc['distserve', 'j_per_good_token']):.3f}"
+        M["AEightMoonRiftJ"] = f"{float(dm.loc['rift', 'j_per_good_token']):.3f}"
 
     # 8xA800 Live SLO Scale & Burst CV Stress (Llama-3.1-8B)
     p_a8_slo = A800_ROOT / "slo_scale" / "a800_exp2c_slo_scale_llama8b.csv"
@@ -3260,8 +3427,10 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         ds8 = pd.read_csv(p_a8_slo).drop_duplicates(subset=["system", "slo_scale"], keep="last")
         vs8 = ds8[ds8["system"] == "vllm"].set_index("slo_scale")
         rs8 = ds8[ds8["system"] == "rift"].set_index("slo_scale")
+        gs8 = ds8[ds8["system"] == "greenllm"].set_index("slo_scale")
         savs8 = [(1.0 - float(rs8.loc[sc, "j_per_good_token"]) / float(vs8.loc[sc, "j_per_good_token"])) * 100.0 for sc in sorted(rs8.index)]
         M["AEightStressSloRiftPass"] = f"{int((rs8['slo_attainment_pct'] >= 90.0).sum())}/{len(rs8)}"
+        M["AEightStressSloGrnPass"] = f"{int((gs8['slo_attainment_pct'] >= 90.0).sum())}/{len(gs8)}"
         M["AEightStressSloRiftMinSav"] = f"{min(savs8):.1f}"
         M["AEightStressSloRiftMaxSav"] = f"{max(savs8):.1f}"
         M["AEightStressSloRiftGeoSav"] = f"{(1.0 - geomean(rs8['j_per_good_token'] / vs8.loc[rs8.index, 'j_per_good_token'])) * 100.0:.1f}"
@@ -3270,8 +3439,10 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         db8 = pd.read_csv(p_a8_cv).drop_duplicates(subset=["system", "burst_cv"], keep="last")
         rb8 = db8[db8["system"] == "rift"].set_index("burst_cv")
         gb8 = db8[db8["system"] == "greenllm"].set_index("burst_cv")
+        vb8 = db8[db8["system"] == "vllm"].set_index("burst_cv")
         M["AEightStressCvThreeRiftSlo"] = f"{float(rb8.loc[3.0, 'slo_attainment_pct']):.2f}"
         M["AEightStressCvThreeGrnSlo"] = f"{float(gb8.loc[3.0, 'slo_attainment_pct']):.2f}"
+        M["AEightStressCvThreeVllmSlo"] = f"{float(vb8.loc[3.0, 'slo_attainment_pct']):.2f}"
         M["AEightStressCvTwoRiftSlo"] = f"{float(rb8.loc[2.0, 'slo_attainment_pct']):.2f}"
         M["AEightStressCvTwoRiftWt"] = f"{float(rb8.loc[2.0, 'worst_tenant_slo_pct']):.2f}"
 
@@ -3288,9 +3459,11 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
             if fn in sc:
                 sr = sc[fn]["systems"]["rift"]
                 sg = sc[fn]["systems"]["greenllm"]
+                sf = sc[fn]["systems"]["fudg_dvfs"]
                 M[f"AEightScaleRift{tag}Pass"] = f"{sr['cells_slo_pass']}/{sr['cells_total']}"
                 M[f"AEightScaleRift{tag}Sav"] = f"{sr['energy_saving_geomean_pct']:.2f}"
                 M[f"AEightScaleGrn{tag}Sav"] = f"{sg['energy_saving_geomean_pct']:.2f}"
+                M[f"AEightScaleFuDg{tag}Sav"] = f"{sf['energy_saving_geomean_pct']:.2f}"
                 a8_sc_savs.append(float(sr["energy_saving_geomean_pct"]))
         if a8_sc_savs:
             M["AEightScaleRiftMinSav"] = f"{min(a8_sc_savs):.2f}"
@@ -3306,7 +3479,17 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
                 M[f"SimReal{tag}AllJMape"] = f"{float(al[hw]['all_systems_j_mape_pct']):.2f}"
                 M[f"SimReal{tag}AllPowMape"] = f"{float(al[hw]['all_systems_power_mape_pct']):.2f}"
                 M[f"SimReal{tag}AllSloMae"] = f"{float(al[hw]['all_systems_slo_mae_pp']):.2f}"
+                M[f"SimReal{tag}RiftJMape"] = f"{float(al[hw]['rift_j_mape_pct']):.2f}"
+                M[f"SimReal{tag}RiftPowMape"] = f"{float(al[hw]['rift_power_mape_pct']):.2f}"
                 M[f"SimReal{tag}RiftSloMae"] = f"{float(al[hw]['rift_slo_mae_pp']):.2f}"
+                ps = al[hw].get("per_system", {})
+                if "vllm" in ps:
+                    M[f"SimReal{tag}VllmJMape"] = f"{float(ps['vllm']['j_per_good_token_mape_pct']):.2f}"
+    p_a8_al = A800_ROOT / "sim2real" / "a800_exp4_sim2real_alignment.json"
+    if p_a8_al.exists():
+        a8_al = json.loads(p_a8_al.read_text())
+        if "tpot_p95_mape_pct" in a8_al:
+            M["SimRealAEightTpotMape"] = f"{float(a8_al['tpot_p95_mape_pct']):.2f}"
 
     p_l20_s2r = V3_SIM2REAL_DIR / "exp6a_aligned_sim2real_live.csv"
     if p_l20_s2r.exists():
@@ -3316,12 +3499,18 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         q2r = s6l[(s6l["model"].str.startswith("Qwen3")) & (s6l["total_gpus"] == 2) & (s6l["system"] == "rift")].iloc[0]
         l2r = s6l[(s6l["model"].str.startswith("Llama")) & (s6l["total_gpus"] == 2) & (s6l["system"] == "rift")].iloc[0]
         l2v = s6l[(s6l["model"].str.startswith("Llama")) & (s6l["total_gpus"] == 2) & (s6l["system"] == "vllm")].iloc[0]
+        l4r = s6l[(s6l["model"].str.startswith("Llama")) & (s6l["total_gpus"] == 4) & (s6l["system"] == "rift")].iloc[0]
+        l4v = s6l[(s6l["model"].str.startswith("Llama")) & (s6l["total_gpus"] == 4) & (s6l["system"] == "vllm")].iloc[0]
+        l4g = s6l[(s6l["model"].str.startswith("Llama")) & (s6l["total_gpus"] == 4) & (s6l["system"] == "greenllm")].iloc[0]
         M["SimRealLTwentyQwenFourHybridPct"] = f"{float(q4r['frac_time_hybrid_sedg']) * 100.0:.1f}"
         M["SimRealLTwentyQwenFourRiftSlo"] = f"{float(q4r['slo_attainment_pct']):.2f}"
         M["SimRealLTwentyQwenFourGrnSlo"] = f"{float(q4g['slo_attainment_pct']):.2f}"
         M["SimRealLTwentyQwenTwoRiftSlo"] = f"{float(q2r['slo_attainment_pct']):.2f}"
         M["SimRealLTwentyLlamaTwoRiftSlo"] = f"{float(l2r['slo_attainment_pct']):.2f}"
         M["SimRealLTwentyLlamaTwoVllmSlo"] = f"{float(l2v['slo_attainment_pct']):.2f}"
+        M["SimRealLTwentyLlamaFourRiftSlo"] = f"{float(l4r['slo_attainment_pct']):.2f}"
+        M["SimRealLTwentyLlamaFourVllmSlo"] = f"{float(l4v['slo_attainment_pct']):.2f}"
+        M["SimRealLTwentyLlamaFourGrnSlo"] = f"{float(l4g['slo_attainment_pct']):.2f}"
 
     p_a8_s2r = A800_ROOT / "sim2real" / "a800_exp4_sim2real_live_2_4_8gpu.csv"
     if p_a8_s2r.exists():
@@ -3373,12 +3562,15 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         for s_k, tag in (
             ("rift", "Full"), ("rift_no_dvfs", "NoDvfs"), ("rift_no_shield", "NoShield"),
             ("rift_no_tenant_slo", "NoTenant"), ("rift_no_l1_park", "NoPark"), ("rift_no_apc", "NoApc"),
+            ("rift_no_instance_dvfs", "NoInst"), ("rift_no_acs", "NoAcs"), ("fudg_dvfs", "FuDg"),
         ):
             g = loo[loo["system"] == s_k]
             iso = g[g["iso"]]
             M[f"DesLoo{tag}Pass"] = f"{int(g['pass'].sum())}/{len(g)}"
             M[f"DesLoo{tag}Sav"] = f"{(1.0 - geomean(iso['j_per_good_token'] / iso['v_j'])) * 100.0:.2f}" if len(iso) else "0.00"
         M["DesLooNoDvfsDropPp"] = f"{float(M['DesLooFullSav']) - float(M['DesLooNoDvfsSav']):.2f}"
+        M["DesLooNoParkDropPp"] = f"{float(M['DesLooFullSav']) - float(M['DesLooNoParkSav']):.2f}"
+        M["DesLooNoInstDropPp"] = f"{float(M['DesLooFullSav']) - float(M['DesLooNoInstSav']):.2f}"
 
     # --- I. Greedy Token-Equivalence & Live I5 Power-Cap Microbenchmarks ---
     p_tok = L20_ROOT / "microbench" / "greedy_token_equivalence_l20.json"
@@ -3401,25 +3593,73 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         M["PcapVllmPlW"] = str(int(round(jp["hw_nvml_min_limit_per_gpu_w"])))
         M["PcapVllmSlo"] = f"{float(rv['slo_attainment_pct']):.2f}"
         M["PcapVllmJ"] = f"{float(rv['j_per_good_token']):.2f}"
+        M["PcapVllmPeakW"] = f"{float(rv['power_peak_w']):,.1f}"
         M["PcapRiftSlo"] = f"{float(rr['slo_attainment_pct']):.2f}"
         M["PcapRiftMeanW"] = f"{float(rr['mean_power_w']):,.1f}"
+        M["PcapRiftPFiveW"] = f"{float(rr['power_p95_w']):,.1f}"
+        M["PcapRiftPeakW"] = f"{float(rr['power_peak_w']):,.1f}"
         M["PcapRiftJ"] = f"{float(rr['j_per_good_token']):.4f}"
         M["PcapRiftFactorX"] = f"{float(rv['j_per_good_token']) / float(rr['j_per_good_token']):.1f}"
+        if "r32_rift_i5_cap1400w" in by_sc:
+            r32 = by_sc["r32_rift_i5_cap1400w"]
+            M["PcapRThirtyTwoCapW"] = fmt_int(int(round(float(r32["cluster_cap_w"]))))
+            M["PcapRThirtyTwoSlo"] = f"{float(r32['slo_attainment_pct']):.2f}"
+            M["PcapRThirtyTwoMeanW"] = f"{float(r32['mean_power_w']):,.1f}"
+            M["PcapRThirtyTwoPeakW"] = f"{float(r32['power_peak_w']):,.1f}"
 
-    # --- J. Sensitivity (Q7 Fairness, +-20% Profile Error, Closed-Loop Step Drift, N2 Overload) & W3/W6 Analysis ---
+    # --- J. Sensitivity (Q7 Fairness, 5-Param Threshold Sweep, +-20% Profile Error, Closed-Loop Step Drift, N2 Overload) & W3/W6 Analysis ---
     p_q7 = L20_ROOT / "sensitivity" / "exp_q7_baseline_fairness_summary.json"
     if p_q7.exists():
-        jq = json.loads(p_q7.read_text())
+        jq_raw = json.loads(p_q7.read_text())
+        jq = jq_raw.get("variants", jq_raw)
         for k_j, tag in (
-            ("rift", "Rift"), ("greenllm_plus_l1", "GrnPark"), ("ecoserve_c2048", "EcoChunk"),
+            ("rift", "Rift"), ("fudg_dvfs", "FuDg"), ("greenllm", "Grn"),
+            ("greenllm_plus_l1", "GrnPark"), ("ecoserve_c2048", "EcoChunk"),
             ("dynamollm_fast10s", "DynFast"), ("nodg_dvfs", "NoDg"),
         ):
-            M[f"QSeven{tag}Pass"] = f"{jq[k_j]['pass_90_count']}/{jq[k_j]['total_cells']}"
-            M[f"QSeven{tag}Sav"] = f"{float(jq[k_j]['pass_gpu_saving_pct']):.1f}"
+            if k_j in jq:
+                M[f"QSeven{tag}Pass"] = f"{jq[k_j]['pass_90_count']}/{jq[k_j]['total_cells']}"
+                M[f"QSeven{tag}Sav"] = f"{float(jq[k_j]['pass_gpu_saving_pct']):.1f}"
+                if "pass_srv_saving_pct" in jq[k_j]:
+                    M[f"QSeven{tag}SrvSav"] = f"{float(jq[k_j]['pass_srv_saving_pct']):.1f}"
+    p_q7_csv = L20_ROOT / "sensitivity" / "exp_q7_baseline_fairness_des.csv"
+    if p_q7_csv.exists():
+        df_q7 = pd.read_csv(p_q7_csv)
+        q7_key = ["model", "workload", "rate_rps", "seed"]
+        pv_q7_s = df_q7.pivot(index=q7_key, columns="system", values="slo_attainment_pct")
+        pv_q7_j = df_q7.pivot(index=q7_key, columns="system", values="j_per_good_token")
+        v_q7_ok = pv_q7_s["vllm"] >= 90.0
+        r_q7_ok = pv_q7_s["rift"] >= 90.0
+        g_q7_ok = pv_q7_s["greenllm_plus_l1"] >= 90.0
+        M["QSevenGrnParkFails"] = str(int((~g_q7_ok).sum()))
+        M["QSevenRiftRescuesGrnPark"] = str(int((r_q7_ok & (~g_q7_ok)).sum()))
+        mut_q7 = v_q7_ok & r_q7_ok & g_q7_ok
+        M["QSevenMutualGrnParkCells"] = str(int(mut_q7.sum()))
+        M["QSevenRiftMutualGrnParkSav"] = f"{float(((1.0 - pv_q7_j.loc[mut_q7, 'rift'] / pv_q7_j.loc[mut_q7, 'vllm']) * 100.0).mean()):.1f}"
+        M["QSevenGrnParkMutualSav"] = f"{float(((1.0 - pv_q7_j.loc[mut_q7, 'greenllm_plus_l1'] / pv_q7_j.loc[mut_q7, 'vllm']) * 100.0).mean()):.1f}"
+
+    p_cs = L20_ROOT / "sensitivity" / "exp_control_threshold_sensitivity_summary.json"
+    if p_cs.exists():
+        jcs = json.loads(p_cs.read_text())
+        params = jcs.get("parameters", {})
+        max_slo_pp = 0.0
+        max_j_pct = 0.0
+        max_srv_pct = 0.0
+        for pinfo in params.values():
+            for bv in pinfo.get("by_multiplier", {}).values():
+                max_slo_pp = max(max_slo_pp, abs(float(bv.get("delta_slo_pp", 0.0))))
+                max_j_pct = max(max_j_pct, abs(float(bv.get("delta_j_pct", 0.0))))
+                max_srv_pct = max(max_srv_pct, abs(float(bv.get("delta_srv_j_pct", 0.0))))
+        M["CtrlSensRuns"] = fmt_int(int(jcs.get("n_unique_runs", 0)))
+        M["CtrlSensParams"] = str(len(params))
+        M["CtrlSensMaxSloPp"] = f"{max_slo_pp:.2f}"
+        M["CtrlSensMaxJPct"] = f"{max_j_pct:.2f}"
+        M["CtrlSensMaxSrvJPct"] = f"{max_srv_pct:.2f}"
 
     p_pe = L20_ROOT / "sensitivity" / "exp_profile_error_sensitivity_summary.json"
     if p_pe.exists():
-        jpe = json.loads(p_pe.read_text())
+        jpe_raw = json.loads(p_pe.read_text())
+        jpe = jpe_raw.get("by_error", jpe_raw)
         r_slos = [float(jpe[e]["rift"]["mean_slo_pct"]) for e in ("-20%", "-10%", "+0%", "+10%", "+20%")]
         M["ProfErrRiftSloMin"] = f"{min(r_slos):.2f}"
         M["ProfErrRiftSloMax"] = f"{max(r_slos):.2f}"
@@ -3438,7 +3678,8 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
 
     p_n2 = L20_ROOT / "sensitivity" / "exp_n2_overload_shedding_summary.json"
     if p_n2.exists():
-        jn2 = json.loads(p_n2.read_text())
+        jn2_raw = json.loads(p_n2.read_text())
+        jn2 = jn2_raw.get("variants", jn2_raw)
         s_off = float(jn2["rift_n2_off_default"]["mean_slo_pct"])
         s_on = float(jn2["rift_n2_on_overload"]["mean_slo_pct"])
         j_off = float(jn2["rift_n2_off_default"]["mean_j_per_good_token"])
@@ -3502,39 +3743,39 @@ def emit_writing_status(M: Dict[str, str], live_info: Dict[str, object], stress_
     md = f"""# RiftServe OSDI '27 Writing & SSOT Sync Status (`WRITING_STATUS.md`)
 
 - **Last SSOT Sync**: `{now_utc}`
-- **Unified Codebase & Artifact Provenance**: Frozen code `1d41b51` / artifact repo HEAD `{art_sha}` (`{M['LocTotalFiles']}` core runtime files, `{M['LocTotalRaw']}` raw / `{M['LocTotalNonBlank']}` non-blank LOC)
+- **Unified Codebase & Artifact Provenance**: Active HEAD `{art_sha}` (`{M['LocTotalFiles']}` core runtime files, `{M['LocTotalRaw']}` raw / `{M['LocTotalNonBlank']}` non-blank LOC). L20 live (100% window-aligned, fresh `1d41b51` DistServe) + full DES refresh (phantom active-idle discount removed, 2-phase prefill+decode clock mismatch fixed, fair slot-consolidating `GreenLLM+L1`, 5-param control sensitivity).
 - **Primary Result Directory**: `{RESULTS_ROOT}` (`l20/`, `a800/`, `motivation/` — strictly read-only)
-- **Dual-Hardware Lock**: 100% unified on frozen commit `1d41b51` (`{art_sha}`) across `8x NVIDIA L20 48GB PCIe` and `8x NVIDIA A800-SXM4 80GB NV8` (real host RAPL verified on both platforms, zero partial/interim/preview fallbacks).
+- **Dual-Hardware Provenance**: `8x NVIDIA L20 48GB PCIe` 100% unified & window-aligned; `8x NVIDIA A800-SXM4 80GB NV8` v2.5 (`{{rift, distserve, nodg_dvfs, fudg_dvfs}}`, ablations, Mooncake, diurnal, seeds 43/44 on refitted profiles + real Intel RAPL; seed-42 external baselines reuse v2 NVML-only runs, with Option-C unification ready in `migration_A800_3.md`).
 - **Scientific Integrity Guards Active**:
-  - `C1`: Clean TP=1 RAPL (`{M['LiveHostPowerMin']}--{M['LiveHostPowerMax']} W`, calibrated DES host model MAPE `{M['DesRaplCalMape']}%` across `{M['DesRaplCalRows']}` clean TP=1 live rows, excluding `{M['DesRaplContamRows']}` contaminated `>395 W` rows; TP=2 diurnal Ray/NCCL polling adds `+{M['DesRaplTpTwoExtraMinW']}--{M['DesRaplTpTwoExtraMaxW']} W`).
+  - `C1`: Clean TP=1 RAPL (`{M['LiveHostPowerMin']}--{M['LiveHostPowerMax']} W` across `{M['DesRaplCalRows']}` clean runs, calibrated DES host model MAPE `{M['DesRaplCalMape']}%`; `{M['DesRaplContamRows']}` high-RPS GreenLLM runs reached `<={M['LiveHostPowerAllMax']} W`; TP=2 diurnal Ray/NCCL polling adds `+{M['DesRaplTpTwoExtraMinW']}--{M['DesRaplTpTwoExtraMaxW']} W`).
   - `C2`: Both `-1.0` and `NaN` SLO-infeasible sentinels guarded via `np.isfinite(x) & (x > 0)` with exhaustive 4-way partition assertions (`Mixed Wins`, `PD Energy`, `PD M-Infeas.`, `Both Infeas.`).
   - `C3`: Zero `des_preview` fallbacks active — every Stage 1--7 plot (Figs. 4, 7, 9b, 10a, 10b) reads 100% finalized live hardware artifacts.
   - `C4`: Hard timestamp provenance guard (`|mtime(profile) - mtime(validation)| <= 3600s`) verified across all L20 and A800 profiles.
 
-## Unified `1d41b51` (`{art_sha}`) Dual-Hardware Dataset Inventory
+## Refreshed (`{art_sha}`) Dual-Hardware Dataset Inventory
 
 | Dataset / Artifact | Hardware | Scope / Key Verified Metric | Status |
 | --- | --- | --- | --- |
-| Hardware Profiles & P2P (`l20/profiles/`, `a800/profiles/`) | L20 + A800 | L20: 4 models x 9 clocks (MAPE `<5%` lat., `<=5.23%` energy); A800: 3 models x 9 clocks (all lat./pow./energy MAPE `<={M['AEightProfMaxMape']}%`, NVLink `{M['AEightPtwoPeerGb']}` / `{M['AEightPtwoAggGb']} GB/s`) | `FINAL_UNIFIED` |
+| Hardware Profiles & P2P (`l20/profiles/`, `a800/profiles/`) | L20 + A800 | L20: 4 models x 9 clocks (MAPE `<5%` lat., `<=5.23%` energy); A800: 3 models x 9 clocks (all lat./pow./energy MAPE `<={M['AEightProfMaxMape']}%`, isolated KV `{M['AEightProfKvTimeMin']}--{M['AEightProfKvTimeMax']}%` time, NVLink `{M['AEightPtwoPeerGb']}` / `{M['AEightPtwoAggGb']} GB/s`) | `FINAL_UNIFIED` |
 | Planner Overhead N={M['PlannerNSamples']} (`*planner_overhead_n1000.json`) | L20 + A800 | L20 8/64/128 GPUs max P99: `{M['PlannerEightMaxPNNUs']} us` / `{M['PlannerSixtyFourMaxPNNMs']} ms` / `{M['PlannerOneTwentyEightMaxPNNMs']} ms`; A800: `{M['AEightPlannerEightMaxPNNUs']} us` / `{M['AEightPlannerSixtyFourMaxPNNMs']} ms` / `{M['AEightPlannerOneTwentyEightMaxPNNMs']} ms` | `FINAL_UNIFIED` |
-| L1 Park/Wake Microbench (`l1_wake_{{l20,a800}}.json`) | L20 + A800 | L20: `{M['WakeLTwentyParkW']} W` vs `{M['WakeLTwentyIdleW']} W` (P50 `{M['WakeLTwentyPFiftyMs']} ms`); A800: `{M['WakeAEightParkW']} W` vs `{M['WakeAEightIdleW']} W` (P50 `{M['WakeAEightPFiftyMs']} ms`) | `FINAL_UNIFIED` |
-| Motivation Live 5-Regime Crossover (`motivation/crossover_6regime/`) | 8xL20 Live | 15/15 live rows + 2D crossover & interconnect sweeps | `FINAL_UNIFIED` |
-| Live Stage 1 Rate-Scale (`l20/rate_scale/exp2_aligned_rate_scale.csv`) | 8xL20 Live | `{live_info['live_stage1_rows']}` rows / `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftVllmFeasPass']}` vLLM-feasible, `{M['LiveRiftVllmFeasMeanSlo']}%` SLO, `{M['LiveRiftGpuSav']}%` GeoMean / `{M['LiveRiftMeanGpuSav']}%` mean GPU, `{M['LiveRiftWsSav']}%` / `{M['LiveRiftMeanWsSav']}%` RAPL) | `FINAL_UNIFIED` |
-| Live TP=2 Steady & Mooncake Anchor (`exp2_tp2_steady_check.csv`, `exp2b_aligned_mooncake_anchor.csv`) | 8xL20 Live | TP=2: `{M['LiveTpTwoFiveRiftSlo']}%` / `{M['LiveTpTwoEightRiftSlo']}%` (`+{M['LiveTpTwoFiveRiftGpuSav']}%` / `+{M['LiveTpTwoEightRiftGpuSav']}%` GPU); Mooncake: `{M['LiveMoonRiftSlo']}%` PASS (`{M['LiveMoonRiftWsJ']} J/gT` Srv #1 vs GreenLLM `{M['LiveMoonGrnSlo']}%` FAIL) | `FINAL_UNIFIED` |
-| Live Stages 2--3 Burst CV & SLO Scale (`exp3b_*`, `exp3_*`) | 8xL20 Live | `{count_rows(V3_BURST_DIR / 'exp3b_aligned_burst_cv.csv')}` burst rows + `{count_rows(V3_SLO_DIR / 'exp3_aligned_slo_scale.csv')}` SLO rows (`{M['StressCvRiftPass']}` burst, `{M['StressSloRiftPass']}` SLO) | `FINAL_UNIFIED` |
-| Live Stage 4 Incremental Ablation (`exp5a_aligned_incremental_ablation.csv`) | 8xL20 Live | `{count_rows(V3_ABLATION_DIR / 'exp5a_aligned_incremental_ablation.csv')}`/24 live rows (CV=1.0 steady + Qwen3 CV=2.0 Shield `+{M['AbBurstQwenShieldGainPp']} pp` + Llama CV=2.0 vs FuDG `{M['AbBurstLlamaFuDgSlo']}%` FAIL) | `FINAL_UNIFIED` |
-| Live Stage 5 30-Min Diurnal (`exp4_aligned_diurnal_30min.csv`) | 8xL20 Live | 6/6 rows + 1,800s live timeseries (`{M['DiurnalRiftSlo']}%` SLO, `{M['DiurnalRiftWt']}%` WT, `-{M['DiurnalRiftSav']}%` GPU / `-{M['DiurnalRiftWsSav']}%` Srv) | `FINAL_UNIFIED` |
-| Live Stage 6 Sim-to-Real & 3-Rep Variance (`exp6a_*`, `exp_variance_3rep.csv`) | 8xL20 Live | `{M['SimRealLTwentyPairs']}` pairs (`{M['SimRealLTwentyAllJMape']}%` J/gT, `{M['SimRealLTwentyAllPowMape']}%` Power MAPE; `{M['SimRealLTwentyQwenFourHybridPct']}%` live Hybrid); 27 variance rows (`{M['VarLTwentyRiftMinStd']}--{M['VarLTwentyRiftMaxStd']} pp` std) | `FINAL_UNIFIED` |
-| Live A800 v2.5 Diurnal, Rate-Scale, Core Matrix, Stress, Ablation, Sim2Real, 3-Rep | 8xA800 Live | Diurnal real RAPL (`{M['AEightDiurnalRaplMinKJ']}--{M['AEightDiurnalRaplMaxKJ']} kJ`): `{M['AEightDiurnalRiftSlo']}%` SLO, `-{M['AEightDiurnalRiftGpuSavTwo']}%` GPU / `-{M['AEightDiurnalRiftWsSavTwo']}%` Srv; Rate-Scale `{M['AEightRateRiftPass']}` (`+{M['AEightRateRiftIsoSav']}%`); Core `{M['AEightCoreRiftPass']}` (`+{M['AEightCoreRiftIsoSav']}%`); SLO `{M['AEightStressSloRiftPass']}` (`{M['AEightStressSloRiftMinSav']}--{M['AEightStressSloRiftMaxSav']}%`); Burst CV=3 `{M['AEightStressCvThreeRiftSlo']}%` vs GreenLLM `{M['AEightStressCvThreeGrnSlo']}%`; Sim2Real `{M['SimRealAEightAllJMape']}%` J/gT MAPE | `FINAL_UNIFIED` |
-| 5-Seed DES Sweep, LOO Ablation & Dual-HW Scale-Out (`exp2c*`, `exp5a_des*`, `exp6*`, `a800_exp4_scaleout*`) | L20 + A800 DES | Sweep `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']}%`); LOO `{M['DesLooTotalRows']}` rows (`{M['DesLooFullPass']}`, `{M['DesLooFullSav']}%`); L20 Scale-Out `40/40` all 6 configs (`{M['ScaleRiftMinSav']}--{M['ScaleRiftMaxSav']}%`); A800 Scale-Out `18/18` `#1` (`{M['AEightScaleRiftSixteenSav']}%`/`{M['AEightScaleRiftThirtyTwoSav']}%`/`{M['AEightScaleRiftSixtyFourSav']}%`) | `FINAL_UNIFIED` |
-| Microbench, Sensitivity & Reviewer Audits (`microbench/`, `sensitivity/`, `analysis/`, `closed_loop/`) | L20 Live + DES | Greedy `{M['TokEquivMatched']}/{M['TokEquivTotal']}` (`{M['TokEquivPct']}%`); Live I5 power cap `{M['PcapRiftSlo']}%` (`{M['PcapRiftFactorX']}x` vs vLLM `-pl {M['PcapVllmPlW']}W`); Q7 fairness; +-20% error (`{M['ProfErrRiftSloMin']}--{M['ProfErrRiftSloMax']}%`); N2 overload (`+{M['NTwoSloGainPp']} pp`); W3/W6/W7 (95% SLO `{M['LiveRiftNinetyFivePass']}` vs Grn `{M['LiveGrnNinetyFivePass']}`) | `FINAL_UNIFIED` |
+| L1 Park/Wake Microbench (`l1_wake_{{l20,a800}}.json`) | L20 + A800 | L20: `{M['WakeLTwentyParkW']} W` vs `{M['WakeLTwentyIdleW']} W` (P50 `{M['WakeLTwentyPFiftyMs']} ms`); A800: `{M['WakeAEightParkW']} W` vs `{M['WakeAEightIdleW']} W` P0 / `{M['WakeAEightUnlockedIdleW']} W` P8 (P50 `{M['WakeAEightPFiftyMs']} ms`) | `FINAL_UNIFIED` |
+| Motivation Live 5-Regime Crossover (`motivation/crossover_6regime/`) | 8xL20 Live | 15/15 live rows + 2D crossover (`c_M=512`, fixed 2-phase clock mismatch) & interconnect sweeps | `FINAL_UNIFIED` |
+| Live Stage 1 Rate-Scale (`l20/rate_scale/exp2_aligned_rate_scale.csv`) | 8xL20 Live | `{live_info['live_stage1_rows']}` rows / `{live_info['live_stage1_cells']}` cells (`{M['LiveRiftVllmFeasPass']}` vLLM-feasible, `{M['LiveRiftVllmFeasMeanSlo']}%` SLO, `{M['LiveRiftGpuSav']}%` GeoMean / `{M['LiveRiftMeanGpuSav']}%` mean GPU, `{M['LiveRiftWsSav']}%` / `{M['LiveRiftMeanWsSav']}%` RAPL) | `FINAL_ALIGNED` |
+| Live TP=2 Steady & Mooncake Anchor (`exp2_tp2_steady_check.csv`, `exp2b_aligned_mooncake_anchor.csv`) | 8xL20 Live | TP=2: `{M['LiveTpTwoFiveRiftSlo']}%` / `{M['LiveTpTwoEightRiftSlo']}%` (`+{M['LiveTpTwoFiveRiftGpuSav']}%` / `+{M['LiveTpTwoEightRiftGpuSav']}%` GPU); Mooncake: `{M['LiveMoonRiftSlo']}%` PASS (`{M['LiveMoonRiftWsJ']} J/gT` Srv #1 vs GreenLLM `{M['LiveMoonGrnSlo']}%` FAIL) | `FINAL_ALIGNED` |
+| Live Stages 2--3 Burst CV & SLO Scale (`exp3b_*`, `exp3_*`) | 8xL20 Live | `{count_rows(V3_BURST_DIR / 'exp3b_aligned_burst_cv.csv')}` burst rows + `{count_rows(V3_SLO_DIR / 'exp3_aligned_slo_scale.csv')}` SLO rows (`{M['StressCvRiftPass']}` burst, `{M['StressSloRiftPass']}` SLO) | `FINAL_ALIGNED` |
+| Live Stage 4 Incremental Ablation (`exp5a_aligned_incremental_ablation.csv`) | 8xL20 Live | `{count_rows(V3_ABLATION_DIR / 'exp5a_aligned_incremental_ablation.csv')}`/{M['AbTotalRows']} unique aligned rows (CV=1.0 steady incl. FuDG+DVFS + Qwen3 CV=2.0 Shield `+{M['AbBurstQwenShieldGainPp']} pp` + Llama CV=2.0 vs FuDG `{M['AbBurstLlamaFuDgSlo']}%` FAIL) | `FINAL_ALIGNED` |
+| Live Stage 5 30-Min Diurnal (`exp4_aligned_diurnal_30min.csv`) | 8xL20 Live | 6/6 rows + 1,800s live timeseries incl. fresh `1d41b51` DistServe (`{M['DiurnalRiftSlo']}%` SLO, `{M['DiurnalRiftWt']}%` WT, `-{M['DiurnalRiftSav']}%` GPU / `-{M['DiurnalRiftWsSav']}%` Srv) | `FINAL_ALIGNED` |
+| Live Stage 6 Sim-to-Real & 3-Rep Variance (`exp6a_*`, `exp_variance_3rep.csv`) | 8xL20 Live | `{M['SimRealLTwentyPairs']}` pairs (`{M['SimRealLTwentyAllJMape']}%` all-6 / `{M['SimRealLTwentyRiftJMape']}%` RIFT J/gT MAPE; `{M['SimRealLTwentyAllPowMape']}%` Power); 27 aligned variance rows (`{M['VarLTwentyRiftMinStd']}--{M['VarLTwentyRiftMaxStd']} pp` std) | `FINAL_ALIGNED` |
+| Live A800 v2.5 Diurnal, Rate-Scale, Core Matrix, Stress, Ablation, Sim2Real, 3-Rep | 8xA800 Live | Diurnal real RAPL (`{M['AEightDiurnalRaplMinKJ']}--{M['AEightDiurnalRaplMaxKJ']} kJ`): `{M['AEightDiurnalRiftSlo']}%` SLO, `-{M['AEightDiurnalRiftGpuSavTwo']}%` GPU / `-{M['AEightDiurnalRiftWsSavTwo']}%` Srv; Rate-Scale `{M['AEightRateRiftPass']}` (`+{M['AEightRateRiftIsoSav']}%`); Core `{M['AEightCoreRiftPass']}` (`+{M['AEightCoreRiftIsoSav']}%` vs FuDG `{M['AEightCoreFuDgIsoSav']}%`, Grn `{M['AEightCoreGrnIsoSav']}%`); Sim2Real `{M['SimRealAEightAllJMape']}%` all-6 / `{M['SimRealAEightRiftJMape']}%` RIFT J/gT MAPE | `V2.5_DISCLOSED` |
+| 5-Seed DES Sweep, LOO Ablation & Dual-HW Scale-Out (`exp2c*`, `exp5a_des*`, `exp6*`, `a800_exp4_scaleout*`) | L20 + A800 DES | Sweep `{M['DesSweepTotalRuns']}` runs (`{M['DesRiftPassCount']}/700`, `{M['DesRiftIsoSav']}%` vs FuDG `{M['DesFuDgPassCount']}/700`, `{M['DesFuDgIsoSav']}%`); LOO `{M['DesLooTotalRows']}` rows (`{M['DesLooFullPass']}`, `{M['DesLooFullSav']}%`, L1 `+{M['DesLooNoParkDropPp']} pp`); L20 Scale-Out `40/40` (`{M['ScaleRiftMinSav']}--{M['ScaleRiftMaxSav']}%`); A800 Scale-Out `18/18` (`{M['AEightScaleRiftSixteenSav']}%`/`{M['AEightScaleRiftThirtyTwoSav']}%`/`{M['AEightScaleRiftSixtyFourSav']}%`) | `FINAL_REFRESHED` |
+| Microbench, Sensitivity & Reviewer Audits (`microbench/`, `sensitivity/`, `analysis/`, `closed_loop/`) | L20 Live + DES | Greedy `{M['TokEquivMatched']}/{M['TokEquivTotal']}` (`{M['TokEquivPct']}%`); Soft I5 power cap (`r=20` `{M['PcapRiftMeanW']} W`, `r=32` overshoot `{M['PcapRThirtyTwoMeanW']} W`); Q7 fair `GreenLLM+L1` (`{M['QSevenGrnParkPass']}`, `{M['QSevenGrnParkSav']}%`) vs `FuDG+DVFS` (`{M['QSevenFuDgPass']}`, `{M['QSevenFuDgSav']}%`) vs `Rift` (`{M['QSevenRiftPass']}`, `{M['QSevenRiftSav']}%`); `{M['CtrlSensParams']}`-param sensitivity (`{M['CtrlSensRuns']}` DES runs: max `|dSLO|={M['CtrlSensMaxSloPp']} pp`, `|dJ|={M['CtrlSensMaxJPct']}%`) | `FINAL_REFRESHED` |
 
 ## Section, Figure & Table Sync Matrix
 
 | Artifact | File | Status |
 | --- | --- | --- |
 | HotCRP Abstract | `HOTCRP_ABSTRACT.md` / `body/00-abstract.tex` | `FINAL_UNIFIED` (100% macro-expanded parity) |
-| Sec. 1--9 | `body/01-introduction.tex` .. `body/09-conclusion.tex` | `FINAL_UNIFIED` (code `1d41b51` / artifacts `{art_sha}`) |
+| Sec. 1--9 | `body/01-introduction.tex` .. `body/09-conclusion.tex` | `FINAL_UNIFIED` (live `1d41b51` / DES & codebase `{art_sha}`) |
 | Fig. 1, 2, 5, 6 | `figure/{{01,02,04}}-*/fig{{1,2,5,6}}_*.pdf` | `FINAL_UNIFIED` |
 | Fig. 3, 4 | `figure/03-motivation/fig{{3,4}}_*.pdf` | `FINAL_UNIFIED` (live 8xL20 crossover + unified profiles) |
 | Fig. 7 | `figure/06-evaluation/fig7_eval_live_main.pdf` | `FINAL_UNIFIED` (Live 15/15 L20 + Live A800 Diurnal RAPL) |

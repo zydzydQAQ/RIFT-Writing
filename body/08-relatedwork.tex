@@ -1,15 +1,15 @@
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Batching and Multi-Tenant Serving.}
-Orca~\cite{yu2022orca} introduced iteration-level batching, vLLM~\cite{kwon2023vllm} curbed fragmentation via PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} bounds chunked prefill, and SGLang~\cite{zheng2024sglang} exploits radix-tree prefix reuse.
-vAttention~\cite{prabhu2025vattention} and LoongServe~\cite{wu2024loongserve} optimize virtual KV and sequence parallelism; AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex at peak clocks, ignoring clock coupling and idle draw.
+\paragraph{Batching and Multi-Tenant.}
+Orca~\cite{yu2022orca} introduced iteration batching, vLLM~\cite{kwon2023vllm} PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} chunked prefill, and SGLang~\cite{zheng2024sglang} radix-tree APC.
+vAttention~\cite{prabhu2025vattention} and LoongServe~\cite{wu2024loongserve} optimize virtual KV and sequence parallelism; AlpaServe~\cite{li2023alpaserve} and Llumnix~\cite{sun2024llumnix} multiplex at peak clocks without DVFS or parking.
 
-\paragraph{Disaggregated and Hybrid Serving.}
-DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} split phases across static pools or KV tiers, paying full-$L$ handoffs on warm-APC/short traffic; EcoServe~\cite{du2025ecoserve} adds temporal disaggregation without DVFS.
-Hybrid goodput engines---TaiChi~\cite{wang2025taichi} and DynaServe~\cite{ruan2025dynaserve}---omit DVFS and energy co-optimization; semi-PD~\cite{hong2025semipd} slices SMs via MPS inside one GPU, sharing one clock domain unlike \sysname{}'s decoupled pools.
+\paragraph{Disaggregated and Hybrid.}
+DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} isolate static pools/KV tiers, paying full-$L$ handoffs on warm-APC/short traffic; EcoServe~\cite{du2025ecoserve} adds temporal disaggregation without DVFS.
+Hybrid goodput engines---TaiChi~\cite{wang2025taichi}, DynaServe~\cite{ruan2025dynaserve}---omit DVFS/energy co-optimization; semi-PD~\cite{hong2025semipd} slices SMs via MPS on one GPU, sharing one clock unlike \sysname{}'s decoupled pools.
 
 \paragraph{GPU Energy and DVFS.}
 Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training energy; Clover~\cite{li2023clover} trades accuracy (\sysname{} keeps exact weights).
-POLCA~\cite{patel2024polca} caps power, $\mu$-Serve~\cite{qiu2024userve} omits PD/SeDG switching, and DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply DVFS on fixed co-located serving.
-GreenLLM~\cite{greenllm2026} pairs fixed PD with SLO DFS yet collapses on high-APC/bursty traffic (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}), while VoltanaLLM~\cite{yu2025voltanallm} runs feedback DVFS on fixed PD without paradigm switching or SeDG gating.
+POLCA~\cite{patel2024polca} caps power, $\mu$-Serve~\cite{qiu2024userve} omits PD/SeDG switching, and DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply DVFS on fixed Mixed serving.
+GreenLLM~\cite{greenllm2026} pairs fixed PD with SLO DFS yet collapses on high-APC/bursts (\S\ref{sec:eval_live}--\S\ref{sec:eval_des}); VoltanaLLM~\cite{yu2025voltanallm} runs feedback DVFS on fixed PD without SeDG switching.

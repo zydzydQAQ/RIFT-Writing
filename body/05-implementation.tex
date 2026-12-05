@@ -1,25 +1,40 @@
 \section{Implementation}
 \label{sec:impl}
 
-\sysname{} spans $\LocTotalRaw$ raw ($\LocTotalNonBlank$ non-blank) core and overlay LOC in $\LocTotalFiles$ files (excl.\ \texttt{eval/}, \texttt{profiler/}, \texttt{baselines/}), leaving models, kernels, and CUDA graphs untouched.
-The C++17 core ($\LocCppTotalRaw$ LOC; $\LocCppHeadersFiles$ headers, $\LocCppSourcesFiles$ sources) implements \texttt{Pool\allowbreak Planner} ($\LocPlanner$), \texttt{Online\allowbreak Scheduler} with \texttt{EP-DCE} ($\LocScheduler$), \texttt{Plan\allowbreak Supervisor} ($\LocSupervisor$), and \texttt{Budget\allowbreak Aware\allowbreak Shield} ($\LocShield$).
-Python runtime ($\LocPyRuntimeRaw$ LOC, $\LocPyRuntimeFiles$ files; \texttt{ACI-Shield}, \texttt{SMDP-DVFS}) pairs with a SHA256-verified $\LocOverlayFiles$-file vLLM~V1 P2P overlay ($\LocOverlayRaw$ LOC: \texttt{p2p\_\allowbreak nccl\_\allowbreak engine.py}, \texttt{p2p\_\allowbreak nccl\_\allowbreak connector.py}).
+\begin{table*}[t]
+  \centering
+  \caption{Hardware-calibrated model profiles and holdout validation accuracy across nine L20 SM clock tiers ($600$--$2{,}520\,\mathrm{MHz}$). Idle power lists strict $2{,}520\,\mathrm{MHz}$ / $[210, f]$ ceiling-cap / L1-parked baselines.}
+  \label{tab:eval_profiles}
+  \footnotesize
+  \begin{tabular}{@{}lcrrrrrrr@{}}
+    \toprule
+    \textbf{Model} & \textbf{TP} & \textbf{KV Size} & \textbf{KV Cap.} & \textbf{Idle / Cap / L1} & \textbf{TTFT} & \textbf{TPOT} & \textbf{Mix E} & \textbf{PD E} \\
+     & & \textbf{(B/tok)} & \textbf{(tokens)} & \textbf{(W)} & \textbf{MAPE} & \textbf{MAPE} & \textbf{MAPE} & \textbf{MAPE} \\
+    \midrule
+    Llama-3.1-8B-Instruct  & 1 & $\ProfLlamaKvBytes$        & $\ProfLlamaKvCap$        & $\ProfLlamaIdleStrict$ / $\ProfLlamaIdleCap$ / $\ProfLlamaParkedLOne$ & $\ProfLlamaTtftMape\%$ & $\ProfLlamaTpotMape\%$ & $\ProfLlamaMixEnergyMape\%$ & $\ProfLlamaPdEnergyMape\%$ \\
+    Qwen2.5-14B-Instruct   & 2 & $\ProfQwenFourteenKvBytes$ & $\ProfQwenFourteenKvCap$ & $\ProfQwenFourteenIdleStrict$ / $\ProfQwenFourteenIdleCap$ / $\ProfQwenFourteenParkedLOne$ & $\ProfQwenFourteenTtftMape\%$ & $\ProfQwenFourteenTpotMape\%$ & $\ProfQwenFourteenMixEnergyMape\%$ & $\ProfQwenFourteenPdEnergyMape\%$ \\
+    DeepSeek-V2-Lite-Chat  & 1 & $\ProfDeepSeekKvBytes$     & $\ProfDeepSeekKvCap$     & $\ProfDeepSeekIdleStrict$ / $\ProfDeepSeekIdleCap$ / $\ProfDeepSeekParkedLOne$ & $\ProfDeepSeekTtftMape\%$ & $\ProfDeepSeekTpotMape\%$ & $\ProfDeepSeekMixEnergyMape\%$ & $\ProfDeepSeekPdEnergyMape\%$ \\
+    Qwen3-30B-A3B-FP8      & 1 & $\ProfQwenThirtyKvBytes$   & $\ProfQwenThirtyKvCap$   & $\ProfQwenThirtyIdleStrict$ / $\ProfQwenThirtyIdleCap$ / $\ProfQwenThirtyParkedLOne$ & $\ProfQwenThirtyTtftMape\%$ & $\ProfQwenThirtyTpotMape\%$ & $\ProfQwenThirtyMixEnergyMape\%$ & $\ProfQwenThirtyPdEnergyMape\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\sysname{} spans $\LocTotalRaw$ raw ($\LocTotalNonBlank$ non-blank) LOC across $\LocTotalFiles$ core/overlay files (excl.\ \texttt{eval/}, \texttt{profiler/}, \texttt{baselines/}), leaving models, kernels, and CUDA graphs untouched.
+The C++17 core ($\LocCppTotalRaw$ LOC; $\LocCppHeadersFiles$ headers, $\LocCppSourcesFiles$ sources) implements \texttt{Pool\allowbreak Planner} ($\LocPlanner$), \texttt{Online\allowbreak Scheduler}/\texttt{EP-DCE} ($\LocScheduler$), \texttt{Plan\allowbreak Supervisor} ($\LocSupervisor$), and \texttt{Budget\allowbreak Aware\allowbreak Shield} ($\LocShield$).
+Python runtime ($\LocPyRuntimeRaw$ LOC, $\LocPyRuntimeFiles$ files; ACI, \texttt{SMDP-DVFS}) pairs with a SHA256-verified $\LocOverlayFiles$-file vLLM~V1 overlay ($\LocOverlayRaw$ LOC: \texttt{p2p\_\allowbreak nccl\_\allowbreak engine/connector.py}).
 
 \paragraph{Owner-Thread V1 Control.}
-Our vLLM~V1 plugins (\texttt{RiftV1Scheduler}, \texttt{RiftV1Worker}) run single-writer control RPCs (\texttt{set\_\allowbreak chunk\_\allowbreak budget}, \texttt{set\_\allowbreak phase\_\allowbreak window}, \texttt{drain}, \texttt{reset}) on \texttt{EngineCoreProc}'s owner thread, preserving FCFS preemption.
-Actuation reopens each worker's HTTP accepting fence before \texttt{OnlineScheduler} (server-before-scheduler ordering), preventing HTTP~503 races.
-At $\mathrm{TP} > 1$, \texttt{InstanceSpec.env()} drops \texttt{expandable\_\allowbreak segments:\allowbreak True} for \texttt{CustomAllreduce} IPC, scaling placement by $G_{\mathrm{node}}$.
+Our vLLM~V1 plugins (\texttt{RiftV1Scheduler}, \texttt{RiftV1Worker}) run single-writer RPCs (\texttt{set\_\allowbreak chunk\_\allowbreak budget}, \texttt{set\_\allowbreak phase\_\allowbreak window}, \texttt{drain}, \texttt{reset}) on \texttt{EngineCoreProc}'s owner thread, preserving FCFS preemption.
+Actuation reopens HTTP fences before \texttt{OnlineScheduler} (avoiding HTTP~503 races); at $\mathrm{TP} > 1$, \texttt{InstanceSpec.env()} drops \texttt{expandable\_\allowbreak segments:\allowbreak True} for \texttt{CustomAllreduce} IPC and scales placement by $G_{\mathrm{node}}$.
 
 \paragraph{Hardened P2P KV Plane and Mesh Warmup.}
-Under \texttt{kv\_both}, our overlay resolves \texttt{P}/\texttt{D}/\texttt{M} per request via \texttt{X-Request-Id} for GQA/3D~MLA~\cite{deepseek2024v2}, protecting APC blocks.
-\texttt{LiveVllmAdapter} pre-warms all $S(S{-}1)$ NCCL pairs at boot via circle-method rounds, eliminating $1$--$2\,\mathrm{s}$ lazy \texttt{ncclCommInitRank} stalls.
+Under \texttt{kv\_both}, our overlay resolves \texttt{P}/\texttt{D}/\texttt{M} per request via \texttt{X-Request-Id} for GQA/3D~MLA~\cite{deepseek2024v2}, protecting APC blocks, and \texttt{Live\allowbreak Vllm\allowbreak Adapter} pre-warms all $S(S{-}1)$ NCCL pairs at boot via circle rounds (eliminating $1$--$2\,\mathrm{s}$ lazy \texttt{ncclCommInitRank} stalls).
 Ref-counted \texttt{\_Pinned\allowbreak FlatSlab}/\texttt{\_Gpu\allowbreak FlatSlab} pools prevent TOCTOU races via per-slice CUDA events ($120\,\mathrm{s}$ TTL), with true-async KV loads (\texttt{RIFT\_\allowbreak LOAD\_\allowbreak KV\_\allowbreak ASYNC=1}) and Decode-APC skip (\texttt{RIFT\_\allowbreak P2P\_\allowbreak APC\_\allowbreak SKIP=1}).
-Standalone \texttt{p2p\_\allowbreak bench.py} measures \texttt{PIX}/\texttt{NODE}/\texttt{SYS} and multi-pair makespan via \texttt{nvidia-smi topo -m} without downward clamping, probing Linux PCIe ECAP \texttt{0x000D} for ACS.
-On $8\times$L20, ECAP flagged \texttt{acs\_\allowbreak warning} on all 8 switch and 4 root ports (single-flow $\mathrm{NODE}/\mathrm{SYS} = \PtwoPDirectNodeGbps > \mathrm{PIX} = \PtwoPDirectPixGbps\,\mathrm{GB/s}$), whereas 4-pair disjoint \texttt{PIX} beats \texttt{NODE} by $+\PtwoPPixOverNodePct\%$ ($\PtwoPPixAggGbps$ vs.\ $\PtwoPNodeAggGbps\,\mathrm{GB/s}$); on $8\times$A800 NVLink~3.0, \texttt{p2p\_\allowbreak bench.py} measures $\AEightPtwoPeerGb$/$\AEightPtwoAggGb\,\mathrm{GB/s}$ peer/aggregate.
+\texttt{p2p\_\allowbreak bench.py} profiles \texttt{PIX}/\texttt{NODE}/\texttt{SYS} and multi-pair makespan via \texttt{nvidia-smi topo -m} without clamping and probes PCIe ECAP \texttt{0x000D} for ACS: all 8 switch and 4 root ports on $8\times$L20 raise \texttt{acs\_\allowbreak warning} (single-flow $\mathrm{NODE}/\mathrm{SYS} = \PtwoPDirectNodeGbps > \mathrm{PIX} = \PtwoPDirectPixGbps\,\mathrm{GB/s}$), while 4-pair disjoint \texttt{PIX} beats \texttt{NODE} by $+\PtwoPPixOverNodePct\%$ ($\PtwoPPixAggGbps$ vs.\ $\PtwoPNodeAggGbps\,\mathrm{GB/s}$); $8\times$A800 NVLink~3.0 hits $\AEightPtwoPeerGb$/$\AEightPtwoAggGb\,\mathrm{GB/s}$ peer/aggregate.
 
 \paragraph{Proxy and NVML Coalescing.}
-The proxy (\texttt{Pd\allowbreak Stream\allowbreak Session}) short-circuits 1-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE with Stage-2 launch, and calls async \texttt{/rift/purge\_kv} on EOS.
-\texttt{LiveVllmAdapter} coalesces NVML locks last-write-wins with $20\,\mathrm{ms}$ NVML/RAPL polling ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$).
+\texttt{Pd\allowbreak Stream\allowbreak Session} short-circuits 1-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE with Stage-2 launch, and calls async \texttt{/rift/purge\_kv} on EOS.
+\texttt{LiveVllmAdapter} coalesces NVML locks last-write-wins with $20\,\mathrm{ms}$ NVML polling ($\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ locks) and 1\,Hz cumulative Intel RAPL reads ($0.25\,\mathrm{s}$ EcoServe).
 
 \ifshowaidisclosure
 \paragraph{Use of AI Coding Assistants.}

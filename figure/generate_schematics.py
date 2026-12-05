@@ -185,10 +185,11 @@ def build_fig1():
     ax.text(1.815, y2 + 0.160, "M @ Slack $f_M$ (Warm APC / Short)", ha="center", va="center",
             fontsize=6.4, fontweight="bold", color=T_AMBER, zorder=4)
 
-    rbox(ax, 2.665, y2 + 0.055, 0.60, 0.45, fc=F_GRAY, ec=C_GRAY, lw=0.85, ls="--", r=0.03, z=2)
-    ax.text(2.965, y2 + 0.385, "ParkedL1", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_GRAY, zorder=4)
-    ax.text(2.965, y2 + 0.255, "31\u201355 W", ha="center", va="center", fontsize=6.3, fontweight="bold", color=C_TEAL, zorder=4)
-    ax.text(2.965, y2 + 0.125, "5.7\u201332.9 ms", ha="center", va="center", fontsize=5.8, color=T_GRAY, zorder=4)
+    rbox(ax, 2.665, y2 + 0.045, 0.60, 0.47, fc=F_GRAY, ec=C_GRAY, lw=0.85, ls="--", r=0.03, z=2)
+    ax.text(2.965, y2 + 0.435, "ParkedL1", ha="center", va="center", fontsize=6.2, fontweight="bold", color=T_GRAY, zorder=4)
+    ax.text(2.965, y2 + 0.320, "L20\u2013A800", ha="center", va="center", fontsize=5.7, fontweight="bold", color=T_GRAY, zorder=4)
+    ax.text(2.965, y2 + 0.205, "31\u201355 W", ha="center", va="center", fontsize=6.0, fontweight="bold", color=C_TEAL, zorder=4)
+    ax.text(2.965, y2 + 0.098, "5.7\u201332.9 ms", ha="center", va="center", fontsize=5.6, color=T_GRAY, zorder=4)
 
     ax.text(W / 2, 0.065, "(c) RiftServe: Frequency-Decoupled SeDG, Slack DVFS & L1 Parking", ha="center", va="center",
             fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=5)
@@ -325,8 +326,8 @@ def build_fig5():
 
     rbox(ax, cx + 1.58, 1.47 + dy, mw, mh, fc="#FFFFFF", ec=C_AMBER, lw=0.75, r=0.025, z=3)
     ax.text(cx + 1.58 + mw / 2, 1.835 + dy, "Fast Loop (1 Hz)", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_AMBER, zorder=4)
-    ax.text(cx + 1.58 + mw / 2, 1.625 + dy, "ACI-Shield (4-Latch)\nSMDP-DVFS (Optimal Stop)", ha="center", va="center",
-            fontsize=6.4, color=C_INK, linespacing=1.18, zorder=4)
+    ax.text(cx + 1.58 + mw / 2, 1.625 + dy, "BudgetAwareShield (4-Latch)\nSMDP-DVFS (Optimal Stop)", ha="center", va="center",
+            fontsize=6.3, color=C_INK, linespacing=1.18, zorder=4)
 
     rbox(ax, cx + 0.06, 0.985 + dy, mw, mh, fc="#FFFFFF", ec=C_BLUE, lw=0.75, r=0.025, z=3)
     ax.text(cx + 0.06 + mw / 2, 1.35 + dy, "Microsecond Routing", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=4)
@@ -334,7 +335,7 @@ def build_fig5():
             fontsize=6.4, color=C_INK, linespacing=1.18, zorder=4)
 
     rbox(ax, cx + 1.58, 0.985 + dy, mw, mh, fc="#FFFFFF", ec=C_GRAY, lw=0.75, r=0.025, z=3)
-    ax.text(cx + 1.58 + mw / 2, 1.35 + dy, "Online Adaptation", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_GRAY, zorder=4)
+    ax.text(cx + 1.58 + mw / 2, 1.35 + dy, "Online Adaptation (6 s)", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_GRAY, zorder=4)
     ax.text(cx + 1.58 + mw / 2, 1.14 + dy, "ACI Conformal Calibrator\nStratified KM Survival Est.", ha="center", va="center",
             fontsize=6.4, color=C_INK, linespacing=1.18, zorder=4)
 
@@ -401,7 +402,7 @@ def build_fig5():
         (1.35, 0.28, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",    ""),
         (0.94, 0.28, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",    ""),
         (0.59, 0.29, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · Slack $f_M$",    "Chunk $c_M$ = 2,048"),
-        (0.24, 0.29, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (31\u201355 W)", "VRAM-res. (5.7\u201332.9 ms)"),
+        (0.24, 0.29, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (L20\u2013A800)", "31\u201355 W · 5.7\u201332.9 ms"),
     ]
     for cy, ch, fc, ec, tc, ls, l1, l2 in cards:
         rbox(ax, gx + 0.05, cy + dy, gw - 0.10, ch, fc=fc, ec=ec, lw=0.8, ls=ls, r=0.025, z=3)
@@ -442,15 +443,15 @@ def build_fig6():
     ax.text(2.795, ay0 + 0.445, "Pure-PD", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=4)
     ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
-    # Pure-Mixed <-> 3-Pool Hybrid: Gate 3 outer teal (routed strictly below text), Gate 2 red escape (H->M), and dashed veto (M->H)
-    arrow(ax, (0.38, ay0 + 0.555), (1.12, ay0 + 0.855), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.04)
-    arrow(ax, (1.12, ay0 + 0.785), (0.60, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.0)
-    arrow(ax, (0.80, ay0 + 0.555), (1.12, ay0 + 0.725), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.03)
-    ax.text(0.47, ay0 + 0.945, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
-            fontsize=6.2, fontweight="bold", color=T_TEAL, linespacing=1.08, zorder=5)
-    ax.text(0.84, ay0 + 0.665, "G2", ha="center", va="center",
-            fontsize=6.2, fontweight="bold", color=T_RED,
-            bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.92), zorder=6)
+    # Pure-Mixed <-> 3-Pool Hybrid: widely separated Gate 3 teal arc (top), Gate 2 red escape (middle), and dashed veto (bottom)
+    arrow(ax, (0.28, ay0 + 0.555), (1.12, ay0 + 0.895), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.05)
+    arrow(ax, (1.12, ay0 + 0.785), (0.56, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.0)
+    arrow(ax, (0.89, ay0 + 0.555), (1.13, ay0 + 0.700), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.14)
+    ax.text(0.41, ay0 + 0.945, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
+            fontsize=6.0, fontweight="bold", color=T_TEAL, linespacing=1.05, zorder=5)
+    ax.text(0.79, ay0 + 0.680, "G2", ha="center", va="center",
+            fontsize=6.1, fontweight="bold", color=T_RED,
+            bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.94), zorder=6)
 
     # Pure-PD <-> 3-Pool Hybrid: Gate 3 symmetric teal (Gate 1 goes Pure-PD -> Pure-Mixed!)
     arrow(ax, (2.86, ay0 + 0.555), (2.20, ay0 + 0.89), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=0.18)
@@ -521,11 +522,11 @@ def build_fig6():
     stages = [
         ((s0 + s1) / 2, T_TEAL,  "Planner\n6\u201310 s DP"),
         ((s1 + s2) / 2, T_AMBER, "Lv1\n+2 Tiers"),
-        ((s2 + s3) / 2, T_RED,   "1-Tick Lv2\nL1 Wake"),
+        ((s2 + s3) / 2, T_RED,   "2-Tick Lv2\n(1-Tick Urg.)"),
         ((s3 + s4) / 2, T_BLUE,  "4-Latch\nDecay"),
     ]
     for sx_c, tc, txt in stages:
-        ax.text(sx_c, lbl_y, txt, ha="center", va="center", fontsize=6.4, fontweight="bold", color=tc, linespacing=1.12, zorder=4)
+        ax.text(sx_c, lbl_y, txt, ha="center", va="center", fontsize=5.9, fontweight="bold", color=tc, linespacing=1.12, zorder=4)
 
     ax.text(px1, by0 + 0.055, "Time $t$ \u2192", ha="right", va="center", fontsize=6.4, color=T_GRAY, zorder=4)
     ax.text(W / 2, 0.055, "(b) Margin Separation & 1 Hz BudgetAwareShield",
