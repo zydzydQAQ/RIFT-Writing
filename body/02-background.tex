@@ -8,29 +8,34 @@ Autoregressive LLM inference runs two phases with opposing hardware bottlenecks~
 \emph{Prefill} processes $L$ prompt tokens in parallel via $O(L)$ projections and $O(L^2)$ causal attention~\cite{dao2024flashattention2} (compute-bound), populating KV cache and emitting Token~1.
 \emph{Decode} generates $K$ tokens sequentially over mean context $C = L + K/2$, streaming weights and $B \cdot C$ KV entries per step for batch $B$ (memory-bandwidth-bound).
 
-Production models span diverse compute and KV footprints: dense GQA Llama-3.1-8B~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$) activate all weights per token, while sparse MoEs activate selected experts---DeepSeek-V2-Lite~\cite{deepseek2024v2} compresses KV via MLA to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B) and Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$.
-Tensor parallelism (TP) of degree $g$ splits $N$ GPUs into $S = N/g$ slots; in multi-turn chat, RAG, and agents~\cite{zheng2024sglang,qin2025mooncake}, Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token blocks so hit ratio $h$ shrinks prefill compute to $L_u = (1 - h)L$ while decode reads full context $C = L + K/2$.
+Production models span diverse compute and KV footprints: dense GQA Llama-3.1-8B~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$) activate all weights per token.
+Sparse MoEs activate selected experts: DeepSeek-V2-Lite~\cite{deepseek2024v2} compresses KV via MLA to $\ProfDeepSeekKvBytes\,\mathrm{B/tok}$ ($\MlaVsGqaRatio\times$ smaller than Llama-3.1-8B), and Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 weights with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$.
+Tensor parallelism (TP) of degree $g$ splits $N$ GPUs into $S = N/g$ slots.
+In multi-turn chat, RAG, and agents~\cite{zheng2024sglang,qin2025mooncake}, Automatic Prefix Caching (APC)~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token blocks: hit ratio $h$ cuts prefill compute to $L_u = (1 - h)L$, while decode reads full context $C = L + K/2$.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figure/02-background/fig2_llm_dvfs_background.pdf}
-  \caption{LLM serving paradigms, prefix caching, and GPU power states. (a)~Mixed serving interleaves prefill and decode on one clock $f_M$, paying a co-location tax. (b)~Pure PD isolates phases onto separate clocks, whereas warm-APC prompts ($L_u \ll L$) still ship full-$L$ KV state across rigid silos. (c)~\sysname{} applies power-aware SeDG across \texttt{P}/\texttt{D}/\texttt{M}/\texttt{ParkedL1} states.}
+  \caption{LLM serving paradigms, prefix caching, and GPU power states. (a)~Mixed serving interleaves prefill and decode on one clock $f_M$, paying a co-location tax. (b)~Pure PD isolates phases onto separate clocks, whereas warm-APC prompts ($L_u \ll L$) ship full-$L$ KV state across rigid silos. (c)~\sysname{} applies power-aware SeDG across \texttt{P}/\texttt{D}/\texttt{M}/\texttt{ParkedL1} states.}
   \label{fig:bg_workflow}
 \end{figure}
 
-\subsection{Serving Paradigms, DVFS, and Iso-SLO Accounting}
+\subsection{Serving Paradigms, DVFS, and Evaluation Metrics}
 \label{sec:bg_dvfs}
 
 At cluster arrival rate $r$, serving engines adopt colocated or disaggregated execution (Figure~\ref{fig:bg_workflow}(a)--(b)).
-\emph{Mixed} engines~\cite{kwon2023vllm,agrawal2024sarathi} run continuous iteration-level batching~\cite{yu2022orca} with chunked prefill, bounding each step's prefill slice to at most $c_M$ tokens alongside $B$ active decode sequences on one GPU.
+\emph{Mixed} engines~\cite{kwon2023vllm,agrawal2024sarathi} run iteration-level batching~\cite{yu2022orca} with chunked prefill ($\le c_M$ prefill tokens alongside $B$ decode sequences per GPU).
 \emph{PD-disaggregated} engines~\cite{zhong2024distserve,patel2024splitwise,qin2025mooncake} split prefill/decode pools, shipping KV blocks \texttt{P}$\to$\texttt{D} over PCIe, NVLink, or RDMA.
 
-GPU DVFS~\cite{patel2024polca,stojkovic2025dynamollm} sets discrete SM frequency caps $f \in \mathcal{F}$ to trade kernel latency against super-linear dynamic power.
-On a $g$-GPU TP slot, prefill energy over $L_u$ uncached tokens at clock $f_P$ is $E_P(L_u, f_P) = g\,P_p(L_u, f_P)\,t_p(L_u, f_P)$ and per-step decode energy at $f_D$ is $E_D(B, C, f_D) = g\,P_d(B, C, f_D)\,t_d(B, C, f_D)$ (per-GPU powers $P_p, P_d$; latencies $t_p, t_d$).
-With cross-GPU KV transfer energy $E_{\mathrm{kv}}(L)$ (zero in local Mixed where $f_P = f_D = f_M$), idealized decoupled active energy per request is:
+GPU DVFS~\cite{patel2024polca,stojkovic2025dynamollm} sets SM frequency caps $f \in \mathcal{F}$ to trade kernel latency against super-linear dynamic power.
+On a $g$-GPU TP slot (per-GPU powers $P_p, P_d$; latencies $t_p, t_d$), prefill of $L_u$ uncached tokens at $f_P$ uses $E_P(L_u, f_P) = g\,P_p(L_u, f_P)\,t_p(L_u, f_P)$ and each decode step at $f_D$ uses $E_D(B, C, f_D) = g\,P_d(B, C, f_D)\,t_d(B, C, f_D)$.
+With cross-GPU KV transfer $E_{\mathrm{kv}}(L)$ ($0$ in Mixed, $f_P{=}f_D{=}f_M$), decoupled active energy per request is:
 \begin{equation}
   E_{\mathrm{req}} = E_P(L_u, f_P) + \frac{K}{B}\,E_D(B, C, f_D) + E_{\mathrm{kv}}(L).
   \label{eq:bg_energy}
 \end{equation}
-Under colocated Mixed execution, fused chunks credit weight amortization $w$ while paying stall energy and any clock mismatch (\S\ref{sec:design:planner}, Eq.~\ref{eq:coupling_tax}); cluster energy adds active-idle ($P_{\mathrm{idle}}$), parked ($P_{L1}$), and transition draw.
-Under multi-tenant serving~\cite{li2023alpaserve,sun2024llumnix}, requests count as SLO-compliant only when both TTFT and TPOT meet $(T_{\mathrm{ttft}}, T_{\mathrm{tpot}})$; our \emph{Iso-SLO} discipline reports $\mathrm{J/gT}$ strictly on $\ge 90.0\%$ SLO regimes with whole-server CPU/DRAM/GPU RAPL accounting live.
+In colocated Mixed mode, fused chunks amortize weight reads by $w$ while paying stall energy and clock mismatch (\S\ref{sec:design:planner}, Eq.~\ref{eq:coupling_tax}).
+Cluster energy adds active-idle ($P_{\mathrm{idle}}$), parked ($P_{L1}$), and transition draw.
+
+Under multi-tenant serving~\cite{li2023alpaserve,sun2024llumnix}, a request meets its SLO when both $\mathrm{TTFT} \le T_{\mathrm{ttft}}$ and $\mathrm{TPOT} \le T_{\mathrm{tpot}}$; rejected and unstarted requests fail \emph{SLO Attainment Rate (SAR)}.
+We measure GPU NVML and live server RAPL energy per good token ($\mathrm{J/gT} = E_{\mathrm{total}} / N_{\mathrm{good}}$); multi-cell \emph{Energy Saving} is the unfiltered geometric mean $(1 - \mathrm{GeoMean}_i[\mathrm{J/gT}_{\mathrm{sys},i}/\mathrm{J/gT}_{\mathrm{vLLM},i}])\times 100\%$, alongside $\mathrm{SAR} \ge 90\%$ subsets.

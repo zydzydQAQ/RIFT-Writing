@@ -12,3 +12,10 @@ generated/*.aux
 qa_pages/
 __pycache__/
 *.pyc
+
+# Origin / Visio temporary lock & backup files
+~$*.vsdx
+~$*.vsd
+*.opju~
+*.opj~
+*.bak

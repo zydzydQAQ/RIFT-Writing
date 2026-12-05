@@ -7,7 +7,10 @@ Strictly aligned with default codebase HEAD (Power-Aware Selective Disaggregatio
   3. figure/04-design/fig6_supervisor_shield.pdf           (3.335 x 2.38 in)
 """
 
+import argparse
 import os
+from pathlib import Path
+from typing import Optional
 import numpy as np
 import matplotlib as mpl
 mpl.use("Agg")
@@ -91,18 +94,32 @@ def arrow(ax, p0, p1, color=C_INK, lw=0.85, style="-|>", ms=5.5, ls="-", rad=0.0
     return arr
 
 
-def save_pdf(fig, rel_path):
-    out_path = os.path.join(ROOT, rel_path)
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    fig.savefig(out_path, format="pdf", bbox_inches=None, pad_inches=0.0)
+def find_visio_source(pdf_path: Path) -> Optional[Path]:
+    for ext in (".vsdx", ".vsd"):
+        cand = pdf_path.with_suffix(ext)
+        if cand.exists():
+            return cand
+    return None
+
+
+def save_pdf(fig, rel_path, force_draft: bool = False) -> bool:
+    out_path = Path(ROOT) / rel_path
+    src = find_visio_source(out_path)
+    if src is not None and not force_draft and out_path.exists():
+        print(f"[LOCKED] Skip overwriting {out_path} (Visio source exists: {src.name})")
+        plt.close(fig)
+        return False
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, format="pdf", bbox_inches=None, pad_inches=0.0, dpi=300)
     plt.close(fig)
     print(f"Saved: {out_path}")
+    return True
 
 
 # ===========================================================================
 # Figure 2: Merged Two-Phase, APC & Serving Paradigm Schematic (3.335 x 2.16 in)
 # ===========================================================================
-def build_fig2():
+def build_fig2(force_draft: bool = False):
     W, H = 3.335, 2.16
     fig, ax = make_canvas(W, H)
 
@@ -201,13 +218,13 @@ def build_fig2():
     ax.text(W / 2, 0.068, "(c) RiftServe: Power-Aware SeDG, Slack DVFS & L1 Parking", ha="center", va="center",
             fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=5)
 
-    save_pdf(fig, "figure/02-background/fig2_llm_dvfs_background.pdf")
+    save_pdf(fig, "figure/02-background/fig2_llm_dvfs_background.pdf", force_draft=force_draft)
 
 
 # ===========================================================================
 # Figure 5: End-to-End RIFT Architecture (Double-Column: 7.000 x 2.28 in)
 # ===========================================================================
-def build_fig5():
+def build_fig5(force_draft: bool = False):
     W, H = 7.000, 2.28
     dy = -0.15
     fig, ax = make_canvas(W, H)
@@ -343,13 +360,13 @@ def build_fig5():
     arrow(ax, (gx + gw / 2 - 0.25, 1.345 + dy), (gx + gw / 2 - 0.25, 1.225 + dy), color=C_RED, lw=0.95, ms=4.5)
     ax.text(gx + gw / 2 - 0.17, 1.285 + dy, "Async P2P KV", ha="left", va="center", fontsize=6.4, fontweight="bold", color=T_RED, zorder=5)
 
-    save_pdf(fig, "figure/04-design/fig5_rift_architecture.pdf")
+    save_pdf(fig, "figure/04-design/fig5_rift_architecture.pdf", force_draft=force_draft)
 
 
 # ===========================================================================
 # Figure 6: PlanSupervisor State Machine & 1 Hz Shield Cascade (3.335 x 2.38 in)
 # ===========================================================================
-def build_fig6():
+def build_fig6(force_draft: bool = False):
     W, H = 3.335, 2.38
     fig, ax = make_canvas(W, H)
 
@@ -460,11 +477,23 @@ def build_fig6():
     ax.text(W / 2, 0.055, "(b) Margin Separation & 1 Hz BudgetAwareShield",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)
 
-    save_pdf(fig, "figure/04-design/fig6_supervisor_shield.pdf")
+    save_pdf(fig, "figure/04-design/fig6_supervisor_shield.pdf", force_draft=force_draft)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Generate vector schematic PDFs for RIFT (OSDI '27).")
+    parser.add_argument(
+        "--force-draft",
+        action="store_true",
+        default=False,
+        help="Overwrite PDFs even if companion Visio (.vsdx/.vsd) source files exist.",
+    )
+    args = parser.parse_args()
+    build_fig2(force_draft=args.force_draft)
+    build_fig5(force_draft=args.force_draft)
+    build_fig6(force_draft=args.force_draft)
+    print("All 3 vector schematic PDFs processed successfully.")
 
 
 if __name__ == "__main__":
-    build_fig2()
-    build_fig5()
-    build_fig6()
-    print("All 3 vector schematic PDFs generated successfully.")
+    main()

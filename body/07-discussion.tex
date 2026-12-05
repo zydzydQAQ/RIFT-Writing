@@ -1,12 +1,16 @@
 \section{Discussion and Limitations}
 \label{sec:disc}
 
-\paragraph{Empirical Negative Findings (Retired).}
-\emph{Mixed-Pool Temporal Windowing} paused decode for short prefills; across $\NegTwPairedRuns$ paired DES runs ($\NegTwPurePdRuns$ PD, $\NegTwMixedRuns$ Mixed/Hybrid, 0 triggers), energy was unchanged under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks.
-\emph{Tier-2 CuMem TP Scaling} (\texttt{L2}) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ live in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D, $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM, $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM); in 5 diurnal DES runs ($\NegLTwoTrigCount$ triggered), $\NegLTwoIsoTrigCount$ Iso-SLO runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ and 1 overloaded run $+\NegLTwoOvlDeltaPct\%$ ($\le \NegLTwoOvlMaxSlo\%$ SLO).
-\emph{Dynamic Mixed Chunk Co-Control} ($c_M{=}2{,}048$ pinned; Prefill $\le 4{,}096$) hurt tail latency via kernel overhead.
+\paragraph{Empirical Negative Findings (Dropped).}
+\emph{Mixed-Pool Temporal Windowing} paused decode on short prefills.
+Across $\NegTwPairedRuns$ DES pairs ($\NegTwPurePdRuns$ PD, $\NegTwMixedRuns$ Mixed/Hybrid, 0 triggers), energy stayed flat under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks.
+\emph{Tier-2 CuMem TP Scaling} (\texttt{L2}) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D, $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM, $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM).
+In 5 diurnal runs ($\NegLTwoTrigCount$ triggered), $\NegLTwoIsoTrigCount$ $\ge 90\%$ SAR runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ and 1 overloaded $+\NegLTwoOvlDeltaPct\%$ ($\le \NegLTwoOvlMaxSlo\%$ SAR).
+\emph{Dynamic Mixed Chunking} ($c_M{=}2{,}048$ pinned; Prefill $\le 4{,}096$) hurt tail latency.
 
 \paragraph{Sensitivity, Drift, Shedding, and Scope.}
-Decisions use profile/dimensionless terms (SLO lanes, $G_{\mathrm{node}}$, $q_{78}$, $\hat{K}T_{\mathrm{tpot}}{\ge}36\,\mathrm{s}$); sweeping 5 knobs $\pm 25$--$50\%$ (deadband-scaled $\theta$) over $\CtrlSensCells$ cells incl.\ diurnal ($\CtrlSensRuns$ runs, $\CtrlSensExcitedRuns/\CtrlSensPerturbedRuns$ excited) shifts means $\le\!\CtrlSensMaxSloPp\,\mathrm{pp}$ / $\CtrlSensMaxJPct\%$ (max $\CtrlSensMaxRunSloPp\,\mathrm{pp}$ / $\CtrlSensMaxRunJPct\%$, \S\ref{sec:eval_ablation}).
-Under $\pm 20\%$ DES profile error, closed-loop \sysname{} holds $\ProfErrRiftSloMin\%$--$\ProfErrRiftSloMax\%$ SLO ($\ProfErrPlusTwentyRiftWt\%$ WT at $+20\%$ vs.\ $\ProfErrPlusTwentyOpenWt\%$ open-loop), complementing $+25\%$ drift; optional shedding (\texttt{N2}, OFF in tables) adds $+\NTwoSloGainPp\,\mathrm{pp}$ SLO and $-\NTwoEnergyDropPct\%$ $\mathrm{J/gT}$ in overload DES.
-Live runs span $8\times$L20/$8\times$A800 ($100\%$ real RAPL; hard NVML caps are future work); 16--128~GPUs use DES ($\SimRealLTwentyAllJMape\%$/$\SimRealAEightAllJMape\%$ all-6, $\SimRealLTwentyRiftJMape\%$/$\SimRealAEightRiftJMape\%$ \sysname{} MAPE; signed $\SimRealLTwentyRiftJSigned\%$/$\SimRealAEightRiftJSigned\%$).
+Rules use profile/dimensionless terms (SLO lanes, $G_{\mathrm{node}}$, $q_{78}$, $\hat{K}T_{\mathrm{tpot}}{\ge}36\,\mathrm{s}$).
+Sweeping 5 knobs $\pm 25$--$50\%$ ($\CtrlSensRuns$ runs, \S\ref{sec:eval_ablation}) shifts means $\le\!\CtrlSensMaxSloPp\,\mathrm{pp}$ / $\CtrlSensMaxJPct\%$ (max $\CtrlSensMaxRunSloPp\,\mathrm{pp}$ / $\CtrlSensMaxRunJPct\%$).
+Under $\pm 20\%$ DES profile error, \sysname{} holds $\ProfErrRiftSloMin\%$--$\ProfErrRiftSloMax\%$ SLO ($\ProfErrPlusTwentyRiftWt\%$ WT at $+20\%$ vs.\ $\ProfErrPlusTwentyOpenWt\%$ open-loop), alongside $+25\%$ drift.
+\texttt{N2} shedding (OFF) adds $+\NTwoSloGainPp\,\mathrm{pp}$ SLO and $-\NTwoEnergyDropPct\%$ $\mathrm{J/gT}$ under overload.
+Live runs use $8\times$L20/$8\times$A800 ($100\%$ RAPL; hard caps future work); 16--128~GPUs use DES ($\SimRealLTwentyAllJMape\%$/$\SimRealAEightAllJMape\%$ all-6, $\SimRealLTwentyRiftJMape\%$/$\SimRealAEightRiftJMape\%$ \sysname{}; signed $\SimRealLTwentyRiftJSigned\%$/$\SimRealAEightRiftJSigned\%$).

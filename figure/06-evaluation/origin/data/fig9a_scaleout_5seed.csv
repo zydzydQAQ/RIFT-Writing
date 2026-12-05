@@ -1,43 +1,43 @@
-config,system,iso_sav,seed_std,pass,total
+config,system,energy_sav,seed_std,pass,total
 16 GPUs,rift,31.94,1.75,40,40
-16 GPUs,fudg_dvfs,31.8,1.54,39,40
-16 GPUs,greenllm,25.94,1.71,37,40
+16 GPUs,fudg_dvfs,31.44,2.06,39,40
+16 GPUs,greenllm,25.19,2.01,37,40
 16 GPUs,nodg_dvfs,19.33,1.38,40,40
-16 GPUs,dynamollm,17.07,0.84,25,40
+16 GPUs,dynamollm,17.6,0.94,25,40
 16 GPUs,distserve,13.85,0.45,40,40
 16 GPUs,ecoserve,-0.04,0.53,40,40
 32 GPUs,rift,35.79,0.65,40,40
 32 GPUs,fudg_dvfs,35.46,0.89,40,40
 32 GPUs,greenllm,27.86,1.07,40,40
 32 GPUs,nodg_dvfs,23.97,1.16,40,40
-32 GPUs,dynamollm,19.67,1.71,22,40
+32 GPUs,dynamollm,22.2,0.9,22,40
 32 GPUs,distserve,14.75,0.7,40,40
-32 GPUs,ecoserve,0.87,0.36,39,40
+32 GPUs,ecoserve,0.81,0.41,39,40
 64 GPUs,rift,38.25,0.95,40,40
 64 GPUs,fudg_dvfs,38.11,1.06,40,40
 64 GPUs,greenllm,28.55,0.47,40,40
 64 GPUs,nodg_dvfs,27.04,1.1,40,40
-64 GPUs,dynamollm,20.74,2.14,22,40
+64 GPUs,dynamollm,23.87,0.96,22,40
 64 GPUs,distserve,15.84,0.77,40,40
-64 GPUs,ecoserve,0.68,0.69,39,40
+64 GPUs,ecoserve,0.6,0.56,39,40
 128 GPUs,rift,40.74,0.24,40,40
 128 GPUs,fudg_dvfs,40.67,0.34,40,40
 128 GPUs,greenllm,28.97,0.28,40,40
 128 GPUs,nodg_dvfs,29.04,0.29,40,40
-128 GPUs,dynamollm,21.78,2.54,21,40
+128 GPUs,dynamollm,26.02,0.53,21,40
 128 GPUs,distserve,16.71,0.56,40,40
-128 GPUs,ecoserve,1.34,0.57,36,40
+128 GPUs,ecoserve,0.95,0.42,36,40
 64 GPUs NVL300,rift,40.04,1.15,40,40
 64 GPUs NVL300,fudg_dvfs,40.02,0.87,40,40
 64 GPUs NVL300,greenllm,28.67,0.45,40,40
 64 GPUs NVL300,nodg_dvfs,27.08,1.14,40,40
-64 GPUs NVL300,dynamollm,20.74,2.14,22,40
+64 GPUs NVL300,dynamollm,23.87,0.96,22,40
 64 GPUs NVL300,distserve,15.61,0.63,40,40
-64 GPUs NVL300,ecoserve,0.68,0.69,39,40
+64 GPUs NVL300,ecoserve,0.6,0.56,39,40
 64 GPUs NVL900,rift,40.39,0.98,40,40
 64 GPUs NVL900,fudg_dvfs,40.41,1.15,40,40
 64 GPUs NVL900,greenllm,28.68,0.49,40,40
 64 GPUs NVL900,nodg_dvfs,27.06,1.17,40,40
-64 GPUs NVL900,dynamollm,20.74,2.14,22,40
+64 GPUs NVL900,dynamollm,23.87,0.96,22,40
 64 GPUs NVL900,distserve,15.54,0.53,40,40
-64 GPUs NVL900,ecoserve,0.68,0.69,39,40
+64 GPUs NVL900,ecoserve,0.6,0.56,39,40

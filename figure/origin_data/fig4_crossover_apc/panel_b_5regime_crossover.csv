@@ -1,0 +1,16 @@
+regime,system,norm_j_per_gt,slo_pct,feasible_90,pairwise_delta_pct
+Low Valley,Static_Mixed_DVFS,0.430667,100.0,True,-4.68
+Low Valley,Static_PD_DVFS,0.451812,100.0,True,4.91
+Low Valley,vLLM,1.0,100.0,True,
+Med Cold,Static_Mixed_DVFS,0.639414,100.0,True,36.4
+Med Cold,Static_PD_DVFS,0.468772,100.0,True,-26.69
+Med Cold,vLLM,1.0,100.0,True,
+Long CoT,Static_Mixed_DVFS,0.681805,100.0,True,19.55
+Long CoT,Static_PD_DVFS,0.570302,100.0,True,-16.35
+Long CoT,vLLM,1.0,100.0,True,
+MT Burst,Static_Mixed_DVFS,0.960538,89.38,False,7.5
+MT Burst,Static_PD_DVFS,0.893515,80.95,False,-6.98
+MT Burst,vLLM,1.0,89.38,False,
+2-GPU MT,Static_Mixed_DVFS,0.923151,94.23,True,-3.86
+2-GPU MT,Static_PD_DVFS,0.960169,67.31,False,4.01
+2-GPU MT,vLLM,1.0,96.15,True,

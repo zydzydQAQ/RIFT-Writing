@@ -20,13 +20,17 @@ DATA_FIGS := \
 
 TEX_DEPS := $(MAIN).tex $(GEN_METRICS) $(wildcard body/*.tex) ref.bib $(SCHEMATIC_FIGS) $(DATA_FIGS)
 
-.PHONY: all ssot pdf check qa clean distclean
+.PHONY: all ssot ssot-force-draft pdf check check-final qa clean distclean
 
 all: $(MAIN).pdf
 
 ssot:
 	$(PYTHON) scripts/build_ssot.py
 	$(PYTHON) figure/generate_schematics.py
+
+ssot-force-draft:
+	$(PYTHON) scripts/build_ssot.py --force-draft
+	$(PYTHON) figure/generate_schematics.py --force-draft
 
 $(GEN_METRICS) $(DATA_FIGS): scripts/build_ssot.py
 	$(PYTHON) scripts/build_ssot.py
@@ -45,6 +49,10 @@ $(MAIN).pdf: $(TEX_DEPS)
 check: $(MAIN).pdf
 	@echo "=== OSDI '27 Quality, Format & Prose Lint Check ==="
 	$(PYTHON) scripts/lint_paper.py
+
+check-final: $(MAIN).pdf
+	@echo "=== OSDI '27 FINAL Submission Gate (Strict Origin/Visio Sources) ==="
+	$(PYTHON) scripts/lint_paper.py --strict-figures
 
 qa: $(MAIN).pdf
 	mkdir -p qa_pages

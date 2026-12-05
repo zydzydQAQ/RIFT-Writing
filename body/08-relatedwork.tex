@@ -5,8 +5,8 @@
 Orca~\cite{yu2022orca} introduced iteration batching, vLLM~\cite{kwon2023vllm} PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} chunked prefill, and SGLang~\cite{zheng2024sglang} radix APC; vAttention~\cite{prabhu2025vattention}, LoongServe~\cite{wu2024loongserve}, AlpaServe~\cite{li2023alpaserve}, and Llumnix~\cite{sun2024llumnix} scale KV/multiplexing at peak clocks without DVFS or parking.
 
 \paragraph{Disaggregated and Hybrid.}
-DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, TetriInfer~\cite{hu2024tetriinfer}, and Mooncake~\cite{qin2025mooncake} isolate static pools (paying full-$L$ handoffs on warm APC); EcoServe~\cite{du2025ecoserve} adds temporal disaggregation without DVFS.
-Hybrid engines---TaiChi~\cite{wang2025taichi}, Libra~\cite{ruan2025dynaserve}---omit DVFS/L1 co-optimization, while semi-PD~\cite{hong2025semipd} shares clocks via MPS.
+DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, and Mooncake~\cite{qin2025mooncake} isolate static pools (paying full-$L$ handoffs on warm APC); EcoServe~\cite{du2025ecoserve} adds temporal disaggregation without DVFS.
+Hybrid engines---TaiChi~\cite{wang2025taichi} and Libra~\cite{ruan2025dynaserve}---omit decoupled DVFS and L1 parking co-optimization.
 
 \paragraph{GPU Energy and DVFS.}
 Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training; Clover~\cite{li2023clover} trades accuracy (\sysname{} keeps exact weights).
