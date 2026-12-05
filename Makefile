@@ -6,11 +6,11 @@ LATEX_FLAGS := -interaction=nonstopmode -halt-on-error
 
 GEN_METRICS := generated/generated_metrics.tex
 SCHEMATIC_FIGS := \
-	figure/01-introduction/fig1_intro_paradigm.pdf \
 	figure/02-background/fig2_llm_dvfs_background.pdf \
 	figure/04-design/fig5_rift_architecture.pdf \
 	figure/04-design/fig6_supervisor_shield.pdf
 DATA_FIGS := \
+	figure/01-introduction/fig1_intro_pareto.pdf \
 	figure/03-motivation/fig3_clock_coupling_power.pdf \
 	figure/03-motivation/fig4_crossover_apc.pdf \
 	figure/06-evaluation/fig7_eval_live_main.pdf \
