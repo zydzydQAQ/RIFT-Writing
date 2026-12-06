@@ -1902,7 +1902,7 @@ def _build_osdi_motivation_figures_and_macros(M: Dict[str, str], force_draft: bo
 
 
 # ===========================================================================
-# 2. Evaluation: Exp0, Live Stage 1 + 3-Pt Gate (Fig. 7)
+# 2. Evaluation: Exp0 and Live Stage 1 (Fig. 7)
 # ===========================================================================
 def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[str, object]:
     # [MUST-FIX 1] Clean, matched same-benchmark, same-model C++17 PoolPlanner overhead across BOTH L20 & A800:
@@ -2008,15 +2008,7 @@ def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[
     M["PlannerSixtyFourMaxPctSixS"] = f"{(max(l20_64_p99, a8_64_p99) / 6000.0) * 100.0:.2f}"
     M["PlannerFourTenSixtyFourMaxPctSixS"] = f"{(max(l20_4t_64_p95, a8_4t_64_p95) / 6000.0) * 100.0:.2f}"
     M["PlannerFourTenOneTwentyEightMaxPctSixS"] = f"{(max(float(M['PlannerFourTenOneTwentyEightPNFMs']), float(M['AEightPlannerFourTenOneTwentyEightPNFMs'])) / 6000.0) * 100.0:.2f}"
-    # Backward-compatible aliases matching canonical single-tenant N=1,000 P50/P99 & 4-tenant cand macros
-    M["PlannerEightCand"] = M["PlannerFourTenEightCand"]
-    M["PlannerSixtyFourCand"] = M["PlannerFourTenSixtyFourCand"]
-    M["PlannerEightPFiftyUs"] = M["PlannerSingleEightPFiftyUs"]
-    M["PlannerSixtyFourPFiftyMs"] = M["PlannerSingleSixtyFourPFiftyMs"]
-    for pref in ("", "AEight"):
-        M[f"{pref}PlannerEightMaxPNNUs"] = M[f"{pref}PlannerSingleEightPNNUs"]
-        M[f"{pref}PlannerSixtyFourMaxPNNMs"] = M[f"{pref}PlannerSingleSixtyFourPNNMs"]
-        M[f"{pref}PlannerOneTwentyEightMaxPNNMs"] = M[f"{pref}PlannerSingleOneTwentyEightPNNMs"]
+    # (Legacy spliced PlannerEightCand/PFifty/MaxPNN aliases removed to prevent cross-benchmark mixing.)
 
     # Dedicated L1 park/wake microbenchmarks (L20 GDDR6 vs A800 HBM2e SM-only)
     p_w_l20 = V3_PROFILES_DIR / "l1_wake_l20.json"

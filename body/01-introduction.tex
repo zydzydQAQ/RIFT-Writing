@@ -8,14 +8,14 @@ As inference dominates datacenter fleets, electricity and power headroom govern 
   \centering
   \includegraphics[width=\columnwidth]{figure/01-introduction/fig1a_paradigms.pdf}\\[2pt]
   \includegraphics[width=\columnwidth]{figure/01-introduction/fig1b_intro_pareto.pdf}
-  \caption{Serving paradigms and live $8\times$L20 Pareto frontier. (a)~NoDG, FuDG, and SeDG topologies with elastic role switching across disaggregated (\texttt{P}$\to$\texttt{D}) and mixed (\texttt{M}) paths. (b)~Live $8\times$L20 SLO pass rate ($81$ cells) vs.\ passing-cell GPU energy saving, grouped by paradigm; \sysname{} strictly dominates all baselines ($80.2\%$ pass, $31.2\%$ passing / $26.6\%$ all-cell GPU saving).}
+  \caption{Serving paradigms and live $8\times$L20 Pareto frontier. (a)~NoDG, FuDG, and SeDG topologies with elastic role switching across disaggregated (\texttt{P}$\to$\texttt{D}) and mixed (\texttt{M}) paths. (b)~Live $8\times$L20 SLO pass rate ($81$ cells) vs.\ passing-cell GPU energy saving, grouped by paradigm; \sysname{} strictly dominates all five prior-art baselines ($80.2\%$ pass, $31.2\%$ passing / $26.6\%$ all-cell GPU saving).}
   \label{fig:intro_pareto}
 \end{figure}
 
 Fig.~\ref{fig:intro_pareto} shows why prior engines lag on the live $8\times$L20 frontier: they treat topology, power states, and tail resilience separately.
 Non-disaggregated (NoDG) engines (vLLM~\cite{kwon2023vllm}, Sarathi~\cite{agrawal2024sarathi}, DynamoLLM~\cite{stojkovic2025dynamollm}, EcoServe~\cite{du2025ecoserve}, MuxWise~\cite{chen2026muxwise}) colocate phases and pay a \emph{co-location energy tax} on cold prompts.
 Fully disaggregated (FuDG) engines (DistServe~\cite{zhong2024distserve}, Mooncake~\cite{qin2025mooncake}, GreenLLM~\cite{greenllm2026}, VoltanaLLM~\cite{yu2025voltanallm}) pin rigid silos that falter on warm prefixes and bursts.
-Peak-clock hybrids---Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, and Libra~\cite{ruan2025dynaserve}---omit APC gating, DVFS, and Warm-Standby (\texttt{W}), losing $11.7\,\mathrm{pp}$ (\S\ref{sec:eval_ablation}).
+Peak-clock hybrids---Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, and Libra~\cite{ruan2025dynaserve}---omit APC gating, DVFS, and Warm-Standby (\texttt{W}); omitting DVFS alone forfeits $11.7\,\mathrm{pp}$ (\S\ref{sec:eval_ablation}).
 Stacking hybrid switching onto disaggregated DVFS and standby fails across three coupled axes (\S\ref{sec:mot}).
 
 GPU power states couple with architecture, silicon, and idle floors (\S\ref{sec:mot_coupling}).
@@ -24,24 +24,24 @@ Optimal clocks also depend on phase and sparsity: on L20, dense Llama-3.1-8B sep
 Below saturation, active-idle GPUs burn about $78\,\mathrm{W}$, erasing DVFS gains without VRAM-resident Warm-Standby (\texttt{W}; $35\,\mathrm{W}$ L20, $55\,\mathrm{W}$ A800).
 
 Prefix reuse and discrete GPU allocation shift optimal topology (\S\ref{sec:mot_crossover}).
-Cold prompts incur a steep co-location tax driven mainly by phase interference ($85\%$--$100\%$), favoring pure disaggregation.
+Cold prompts incur a steep co-location tax driven mainly by phase interference ($85\%$--$100\%$ at $4{,}096/1{,}536$ tokens), favoring pure disaggregation.
 Under APC~\cite{zheng2024sglang,qin2025mooncake}, cache hits shrink prefill to uncached suffixes, while stateless \texttt{P}$\to$\texttt{D} paths ship full-prompt KV state and fragment decode locality.
 Fused Mixed steps then amortize weights with negligible stall, keeping Mixed viable on half the grid even over $900\,\mathrm{GB/s}$ NVLink~4.
-Rigid PD silos also waste a second GPU in valleys and starve decode KV pools under bursts ($30$ live GreenLLM misses on L20).
+Rigid PD silos also waste a second GPU in valleys and starve decode KV pools under bursts ($30/81$ live GreenLLM misses on L20; $15/62$ on vLLM-passing cells, $9$ below $75\%$).
 
 Aggressive power saving and disaggregation create tail fragility (\S\ref{sec:mot_tenant}).
 Down-clocking drains slack, Warm-Standby trims surge headroom, and disaggregation splits KV pools.
-Under drift, open-loop plans drop from $95.4\%$ to $89.5\%$ mean SAR, while static PD falls below $75\%$ in live bursts.
+Under drift, open-loop plans drop from $95.4\%$ to $89.5\%$ mean SAR ($83.2\%$ worst seed), while static PD falls below $75\%$ in live bursts.
 Soft-draining a KV-bearing GPU takes $2.9$--$22.3\,\mathrm{s}$ to preserve decodes, whereas bursts breach SLOs in under $1\,\mathrm{s}$; one shared guard triggers $22$ toggles.
-An energy-optimal cluster should converge to Pure-PD with DVFS and \texttt{W} on steady large fabrics, shifting to Mixed or Hybrid with fast shielding when APC, quantization, or bursts destabilize PD.
+Optimal serving thus converges to Pure-PD with DVFS and \texttt{W} on steady fabrics, shifting to Mixed/Hybrid with shielding under APC, quantization, or bursts.
 
 We present \textbf{\sysname{}}, built on \emph{power-aware selective disaggregation (SeDG)} to jointly adapt Mixed, PD, and Hybrid topologies with per-phase DVFS and Warm-Standby~\texttt{W} (Fig.~\ref{fig:intro_pareto}(a)).
-Identical vLLM~V1 workers switch \texttt{D}$\leftrightarrow$\texttt{M} in place in $21.7$--$35.2\,\mathrm{ms}$ with zero KV migration and wake \texttt{W} in $5.7$--$28.1\,\mathrm{ms}$, while KV-bearing exits soft-drain cleanly.
+Identical vLLM~V1 workers switch \texttt{D}$\leftrightarrow$\texttt{M} in place in $21.7$--$35.2\,\mathrm{ms}$ with zero KV migration and wake \texttt{W} in $5.7$--$32.9\,\mathrm{ms}$, while KV-bearing exits soft-drain cleanly.
 A separable branch-and-bound planner optimizes pool sizes, clocks, standby slots, and an arrival-realizable APC gate $(\tau, h_{\mathrm{keep}})$.
 A margin-separated control plane isolates slow hysteresis guards ($\sigma{=}0.80$) from 1\,Hz shielding ($\theta{=}0.90$), Adaptive Conformal Inference (ACI)~\cite{gibbs2021aci}, and voltage-cliff routing (\texttt{EP-DCE}).
 
 On live $8\times$L20 rate sweeps (three models), \sysname{} leads all five prior-art baselines on coverage ($65/81$ vs.\ $62/81$ for vLLM) and energy.
-It saves $26.6\%$ all-cell GPU energy ($31.2\%$ passing) and $22.3\%$ RAPL energy with $100\%$ greedy match; Mixed and Hybrid SeDG drive over half of its GreenLLM rescues, while \texttt{W} yields steady valley gains.
+It saves $26.6\%$ all-cell GPU energy ($31.2\%$ passing) and $22.3\%$ RAPL energy with $100\%$ greedy match; Mixed and Hybrid SeDG drive $8/13$ of its vLLM-passing GreenLLM rescues, while \texttt{W} yields steady valley gains.
 On live $8\times$A800 NVLink, \sysname{} converges to Pure-PD on steady load, leading sweeps ($12/15$; $39.5\%$ GPU, $33.7\%$ RAPL) and saving $48.9\%$ GPU ($40.5\%$ RAPL) on a 30-min diurnal trace.
 
 Across $5{,}600$ five-seed DES runs on 8~GPUs, \sysname{} leads coverage ($96.6\%$ pass rate) and saves $29.8\%$ all-cell GPU energy.

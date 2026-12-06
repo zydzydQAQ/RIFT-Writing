@@ -33,7 +33,7 @@ Extending Eq.~\ref{eq:bg_energy}, co-running prefill and decode amortizes weight
   \Delta E_{\mathrm{tax}} = \Delta E_{\mathrm{clk}} + g n_{\mathrm{st}} P_{\mathrm{fus}}\bigl[t_s - \tfrac{t_p}{n_{\mathrm{ch}}} - t_d\bigr]_+.
   \label{eq:coupling_tax}
 \end{equation}
-Here $[z]_+ = \max(0, z)$, $\Delta E_{\mathrm{clk}} = [(E_P(f_M) - E_P(f_P^*)) + \tfrac{K}{B}(E_D(f_M) - E_D(f_D^*))]_+$, $P_{\mathrm{fus}}$ is fused power at $f_M$, and $n_{\mathrm{st}} = \max(\rho K/B, \frac{B-1}{B} n_{\mathrm{ch}})$ counts contended steps; chunk stalls dominate this tax (\S\ref{sec:mot}).
+Here $[z]_+ = \max(0, z)$, $\Delta E_{\mathrm{clk}} = [(E_P(f_M) - E_P(f_P^*)) + \tfrac{K}{B}(E_D(f_M) - E_D(f_D^*))]_+$, $P_{\mathrm{fus}}$ is fused power at $f_M$, and $n_{\mathrm{st}} = \max(\rho K/B, \frac{B-1}{B} n_{\mathrm{ch}})$ counts contended steps; chunk stalls dominate (\S\ref{sec:mot}), and online routing approximates $\Delta E_{\mathrm{clk}}$ with decode-only mismatch.
 
 \begin{figure*}[t]
   \centering
@@ -87,8 +87,8 @@ Feasible plans satisfy per-tenant budgets at margin $\sigma{=}0.80$ ($\mathrm{TT
 Demand uses binned quadrature and high-quantile KV integration over recent arrivals; PCIe adds a fan-in factor when $n_P > n_D$ (omitted on NVLink) and rejects PD/Hybrid at $\rho_{\mathrm{fab}} \ge 0.72$.
 
 Since pool costs separate per gate $(\tau, h_{\mathrm{keep}})$, \texttt{PoolPlanner} precomputes $J_M(n_M)$ plus zero-cross-node bounds $J_P^{\mathrm{lb}}(n_P)$ and $J_D^{\mathrm{lb}}(n_D)$, pruning $>99\%$ of splits in $O(1)$ (Algorithm~\ref{alg:plan_sup}).
-Exact search ($\le 16$ slots) and bounded Hybrid splits ($>16$) check tens of candidates at $8$~GPUs and $\le 2{,}380$ single-tenant ($\le 6{,}191$ four-tenant) at $128$~GPUs.
-L20 single-tenant planning takes $<0.4\,\mathrm{ms}$ P99 ($8$~GPUs) and $<7\,\mathrm{ms}$ ($128$~GPUs; $<0.3\%$ of $6\,\mathrm{s}$, Table~\ref{tab:eval_microbench}).
+Search checks $18$--$37$ / $204$--$738$ / $435$--$2{,}380$ L20 single-tenant candidates ($30$--$110$ / $438$--$1{,}903$ / $856$--$3{,}715$ A800) at $8/64/128$~GPUs, taking $373.8/380.7\,\mu\mathrm{s}$ to $6.69/6.74\,\mathrm{ms}$ worst-model P50/P99 ($N{=}1{,}000$).
+Loaded $4$-tenant $128$-sample quadrature checks $1{,}038/2{,}317/6{,}191$ L20 candidates ($1.27/5.30/11.84\,\mathrm{ms}$ P95, $N{=}100$; $\le 17.4\,\mathrm{ms}$ A800, $<0.3\%$ of $6\,\mathrm{s}$, Table~\ref{tab:eval_microbench}).
 
 \subsection{Supervision, ACI, and KM Estimation}
 \label{sec:design:supervisor}
@@ -97,7 +97,7 @@ L20 single-tenant planning takes $<0.4\,\mathrm{ms}$ P99 ($8$~GPUs) and $<7\,\ma
 Blind DP flips during bursts would soft-drain Decode KV when capacity is scarce.
 \texttt{PlanSupervisor} (Fig.~\ref{fig:design_safety}(a)) runs Gate~2 before Gate~1 in C++ so Decode safety overrides fabric or energy rules.
 \emph{Gate~2 (Fast Escape \& Hold)} expands Decode on KV saturation, escapes PD$\to$\texttt{M}/Hybrid on KV, batch, or ITL collapse, and holds healthy PD.
-It also vetoes early \texttt{M}$\to$PD/Hybrid exits under heavy batch or KV load (Fig.~\ref{fig:design_safety}(a)), relaxing if \texttt{M} degrades.
+It also vetoes early \texttt{M}$\to$PD/Hybrid exits above $55/70\%$ $B_{\max}$ or $70/72\%$ KV load (dashed, Fig.~\ref{fig:design_safety}(a)), relaxing if \texttt{M} degrades.
 \emph{Gate~1 (Fabric Ceiling)} forces Pure-PD$\to$Pure-M on single-node clusters ($N \le G_{\mathrm{node}}$) at $\rho_{\mathrm{fab}} \ge 0.88$.
 
 \emph{Gate~3 (Hysteresis \& Streaks)} blocks feasible-PD to infeasible-M flips and Prefill shrinkage during TTFT bursts.
@@ -112,7 +112,7 @@ A rebalancer enforces a Decode floor on long-output loads ($\hat{K}\,T_{\mathrm{
 \end{figure}
 
 \paragraph{6\,s ACI Calibration and KM Estimator.}
-Each $6\,\mathrm{s}$ replan (skipped on urgent wakes) updates four EWMA multipliers ($\kappa_{P/M,\mathrm{ttft}}, \kappa_{D/M,\mathrm{tpot}} \in [0.80, 1.60]$) to counter profile drift, subtracting DMA time from PD TTFT and blending idle pools toward peers.
+Each $6\,\mathrm{s}$ replan updates four EWMA multipliers ($\kappa_{P/M,\mathrm{ttft}}, \kappa_{D/M,\mathrm{tpot}} \in [0.80, 1.60]$), subtracting DMA time from PD TTFT and blending idle pools toward peers.
 Gibbs--Cand\`es ACI~\cite{gibbs2021aci} adapts risk $\varepsilon_t$ from observed misses: calm intervals use the median quantile, whereas high residual spread or bias ramps toward a tail bound.
 \texttt{OutputLengthEstimator} pairs (\texttt{tenant}, \texttt{prompt}, \texttt{cap}) priors with Efron-tailed Kaplan-Meier imputation $\mathbb{E}_{\mathrm{KM},k}[Y{\mid}Y{\ge}t_{\mathrm{obs}}]$ on active decodes, avoiding survivorship bias.
 
@@ -180,7 +180,7 @@ L20 locks minimum SM/memory clocks ($78.02\!\to\!34.95\,\mathrm{W}$, $32.89\,\ma
 \paragraph{1\,Hz \texttt{Budget\allowbreak Aware\allowbreak Shield}.}
 The C++ shield guards tails at $1\,\mathrm{Hz}$ above $\theta{=}0.90$, keeping the $10\%$ deadband over planning ($\sigma{=}0.80$, Fig.~\ref{fig:design_safety}(b)) with \emph{bubble immunity} across Token~$1{\to}2$ handoffs.
 Each tick checks global/per-tenant tail TTFT and TPOT, rolling ITL, queues, stuck prefills, and fleet KV pressure, suppressing needless \texttt{W} wakes.
-Breaches trigger Level~1 ($+2$ tiers, knee-capped), escalating after two ticks (one urgent) to Level~2 ($f_{\max}$, balanced \texttt{W} wakes, four-latch decay) with two-tier burst defense.
+Breaches trigger Level~1 ($+2$ tiers, capped at the knee), escalating after two ticks (one urgent) to Level~2 ($f_{\max}$, balanced \texttt{W} wakes, four-latch decay) with two-tier burst defense.
 
 In Tier-1, \emph{elastic \texttt{D}$\leftrightarrow$\texttt{M} borrowing} flips Decode slots to Mixed in $21.7\,\mathrm{ms}$ (KV resident), keeps enough \texttt{D} slots for Prefill fan-in, and snaps back ($35.2\,\mathrm{ms}$) on calm ticks.
 Sustained bursts or KV saturation escalate Tier-2 to full-Mixed with a valley hold.

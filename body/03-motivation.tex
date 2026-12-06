@@ -4,7 +4,7 @@
 Prior engines cover five static design points.
 Colocated systems run at peak clocks (vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, EcoServe~\cite{du2025ecoserve}, MuxWise~\cite{chen2026muxwise}) or apply shared DVFS (DynamoLLM~\cite{stojkovic2025dynamollm}).
 Disaggregated systems use peak clocks (DistServe~\cite{zhong2024distserve}, Mooncake~\cite{qin2025mooncake}) or phase DVFS (GreenLLM~\cite{greenllm2026}, VoltanaLLM~\cite{yu2025voltanallm}), while peak-clock hybrids mix pools (Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, Libra~\cite{ruan2025dynaserve}).
-None co-optimizes topology, phase DVFS, and standby parking: omitting DVFS and \texttt{W} from a hybrid cluster forfeits $11.7\,\mathrm{pp}$ (\S\ref{sec:eval_ablation}).
+None co-optimizes topology, phase DVFS, and standby parking: omitting DVFS alone from a hybrid cluster forfeits $11.7\,\mathrm{pp}$ (\S\ref{sec:eval_ablation}).
 Profiling live L20 and A800 clusters exposes three coupled bottlenecks.
 
 \subsection{Power-State Coupling: Silicon Shift and Idle Floors}
@@ -27,8 +27,8 @@ On A800, higher HBM bandwidth lets both phases clock proportionally lower, deepe
 
 Below saturation, active DVFS hits a stubborn idle floor (Fig.~\ref{fig:mot_coupling}(c)).
 Unparked active-idle GPUs burn roughly $78\,\mathrm{W}$ on both L20 and A800, while unloading weights incurs multi-second reload delays that violate interactive SLOs.
-VRAM-resident Warm-Standby (\texttt{W}) keeps weights loaded at minimum standby clocks, dropping standalone draw to $35\,\mathrm{W}$ on L20 ($32.9\,\mathrm{ms}$ wake) and $55\,\mathrm{W}$ on A800 ($5.7\,\mathrm{ms}$ wake).
-This idle floor couples directly with topology: Pure-PD requires at least two active GPUs even in valleys unless excess capacity consolidates and parks in \texttt{W}.
+VRAM-resident Warm-Standby (\texttt{W}) holds weights at minimum clocks, cutting idle draw to $35\,\mathrm{W}$ on L20 ($32.9\,\mathrm{ms}$ wake) and $55\,\mathrm{W}$ on A800 ($5.7\,\mathrm{ms}$).
+Thus Pure-PD wastes a second GPU in valleys unless idle slots park in \texttt{W}.
 
 \insightbox{Insight 1}{Energy-optimal clocks shift up to $600\,\mathrm{MHz}$ across architectures and silicon, while $78\,\mathrm{W}$ active-idle floors erase DVFS gains without Warm-Standby~\texttt{W}.}
 
@@ -37,7 +37,7 @@ This idle floor couples directly with topology: Pure-PD requires at least two ac
 
 No static topology dominates the $(L, K)$ request space (Fig.~\ref{fig:mot_crossover}(a), using our DVFS model in \S\ref{sec:design:planner}, validated within $5\%$ error in \S\ref{sec:eval_setup}).
 On cold prompts, colocated prefill chunks stall concurrent decodes and force one shared clock, creating a steep \emph{co-location energy tax}.
-On long requests, phase interference accounts for $85\%$--$100\%$ of this $48.6$--$111.7\,\mathrm{J}$ tax across models and GPUs, dwarfing the $1.7$--$4.7\,\mathrm{J}$ KV transfer cost.
+At $(4{,}096, 1{,}536)$, interference forms $85\%$--$100\%$ of this $48.6$--$111.7\,\mathrm{J}$ tax (clock mismatch hits $39.1\%$ on L20 DeepSeek at $L{=}8{,}192$), dwarfing $1.7$--$4.7\,\mathrm{J}$ KV transfers.
 Pure-PD thus wins every cold Qwen3-30B cell and $20/32$ cells for Llama-8B and DeepSeek, whereas short prompts ($L{\le}256$) pay minimal stall and favor Mixed.
 
 Prefix reuse overturns the belief that fast interconnects make Pure-PD universally optimal.
@@ -51,7 +51,6 @@ In \texttt{Low Valley}, Mixed packs onto one GPU and beats Pure-PD's two-GPU flo
 On \texttt{Med Cold} and \texttt{Long CoT}, Pure-PD removes co-location stalls and saves $16.4\%$--$26.7\%$ energy.
 Under arrival bursts (\texttt{MT Burst}), static setups miss the $90\%$ SAR target because fixed pools lack burst headroom.
 On a tight two-GPU budget (\texttt{2-GPU MT}), rigid PD silos cannot share KV memory across phases, starving decode ($67.3\%$ vs.\ $94.2\%$ SAR for Mixed).
-Across these five regimes, the energy-optimal topology shifts repeatedly with traffic mix, prefix reuse, and cluster size.
 
 \insightbox{Insight 2}{Neither Static Mixed nor Static PD dominates: cold steady load favors Pure-PD via stall removal, whereas APC (up to $900\,\mathrm{GB/s}$), valley quantization, and silo fragmentation preserve Mixed and Hybrid regimes.}
 
@@ -61,7 +60,7 @@ Across these five regimes, the energy-optimal topology shifts repeatedly with tr
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figure/03-motivation/fig4_crossover_apc.pdf}
-  \caption{Request geometry, prefix reuse, and cluster crossover. (a)~2D crossover ($B{=}16$, analytical $c_M{=}512$, DVFS) for Llama-8B at cold vs.\ $50\%$ hit: APC cuts L20 PD wins to half the grid, and A800 NVLink keeps Mixed competitive. (b)~Five-regime live L20 micro-study comparing Static Mixed and PD (+DVFS) normalized to vLLM ($1.0\times$); bar labels show pairwise Mixed-vs.-PD deltas, and hatched bars with $\times$ mark $<90\%$ SAR.}
+  \caption{Request geometry, prefix reuse, and cluster crossover. (a)~2D crossover ($B{=}16$, analytical $c_M{=}512$, DVFS) for Llama-8B at cold vs.\ $50\%$ hit: APC cuts L20 PD wins to half the grid, and A800 NVLink keeps Mixed competitive. (b)~Five-regime live L20 micro-study ($25$--$30\,\mathrm{s}$ warmup) comparing Static Mixed and PD (+DVFS) normalized to vLLM ($1.0\times$); bar labels show pairwise Mixed-vs.-PD deltas, and hatched bars with $\times$ mark $<90\%$ SAR.}
   \label{fig:mot_crossover}
 \end{figure*}
 
@@ -69,8 +68,7 @@ Aggressive power saving and static disaggregation create tail fragility by drain
 On a live diurnal trace (Qwen2.5-14B on L20), DistServe collapses to $80.9\%$ SAR during ramps, while GreenLLM and DynamoLLM pull worst-tenant attainment to $58.3\%$--$61.7\%$ and EcoServe clings within $2\%$ of peak power.
 Live bursts ($\mathrm{CV}{=}2.0$ on Llama-8B) expose the same fragility: peak-clock vLLM holds $90.8\%$ SAR, whereas static PD and Mixed-DVFS baselines fall to $71.7\%$--$80.5\%$.
 
-Execution drift compounds this fragility because offline profiles grow stale at runtime.
-Under $+25\%$ drift in bursty simulation, open-loop plans drop to $89.5\%$ mean SAR ($83.2\%$ worst seed) vs.\ $95.4\%$ with closed-loop calibration.
+Stale profiles compound fragility under $+25\%$ drift: open-loop Llama-8B drops to $89.5\%$ 3-seed mean SAR---$83.2\%$ ($65.3\%$ worst-tenant) on the worst seed, where vLLM also drops to $84.6\%$---vs.\ $95.4\%$ closed-loop ($6/6$ vs.\ $5/6$ passes across Llama and Qwen3).
 One reactive loop cannot handle both drift and bursts because topology and traffic act on incompatible timescales.
 Soft-draining a KV-bearing GPU to \texttt{P} or \texttt{W} takes $2.9$--$22.3\,\mathrm{s}$ to preserve active decodes, whereas bursts breach SLOs in under $1\,\mathrm{s}$.
 Sharing a tight guard triggers $22$ oscillations under drift (\S\ref{sec:eval_ablation}), requiring deadband-separated control.
