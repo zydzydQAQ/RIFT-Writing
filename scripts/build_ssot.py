@@ -726,7 +726,7 @@ def build_fig1b_pareto(
                 )
 
     ax_p.annotate(
-        "Better", xy=(90.1, 30.8), xytext=(84.5, 27.6),
+        "Better", xy=(90.8, 31.8), xytext=(87.6, 20.8),
         arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.78),
         fontsize=5.3, fontweight="bold", color="#1B4F72", ha="center", va="center", zorder=8,
     )
@@ -3325,7 +3325,8 @@ def process_scaleout_and_stress(M: Dict[str, str], force_draft: bool = False) ->
         lo_p, hi_p = min(p_list), max(p_list)
         if lo_p < 40:
             fail_parts.append(f"{s_tag} {lo_p}" if lo_p == hi_p else f"{s_tag} {lo_p}\u2013{hi_p}")
-    r_line = "5-Seed DES | Blue %: RiftServe (40/40; \u2265 FuDG\u22120.03 pp)"
+    max_fudg_trail = max(0.0, max(f - r for r, f in zip(sav_mat["rift"], sav_mat["fudg_dvfs"])))
+    r_line = f"5-Seed DES | Blue %: RiftServe (40/40; \u2265 FuDG\u2212{max_fudg_trail:.2f} pp)"
     ax_a.text(0.02, 0.97,
               r_line + "\nRed #: <40 pass (" + ", ".join(fail_parts) + ")",
               transform=ax_a.transAxes, fontsize=5.5, color="#1A1A1A", va="top", ha="left",

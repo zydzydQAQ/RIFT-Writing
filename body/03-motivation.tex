@@ -4,7 +4,7 @@
 Prior engines cover five static design points.
 Colocated systems run at peak clocks (vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, EcoServe~\cite{du2025ecoserve}, MuxWise~\cite{chen2026muxwise}) or apply shared DVFS (DynamoLLM~\cite{stojkovic2025dynamollm}).
 Disaggregated systems use peak clocks (DistServe~\cite{zhong2024distserve}, Mooncake~\cite{qin2025mooncake}) or phase DVFS (GreenLLM~\cite{greenllm2026}, VoltanaLLM~\cite{yu2025voltanallm}), while peak-clock hybrids mix pools (Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, Libra~\cite{ruan2025dynaserve}).
-None co-optimizes topology, phase DVFS, and standby parking: omitting DVFS alone from a hybrid cluster forfeits $10.5\,\mathrm{pp}$ (\S\ref{sec:eval_ablation}).
+None co-optimizes topology, phase DVFS, and standby parking: omitting DVFS alone from a hybrid cluster forfeits $10.6\,\mathrm{pp}$ (\S\ref{sec:eval_ablation}).
 Profiling live L20 and A800 clusters exposes three coupled bottlenecks.
 
 \subsection{Power-State Coupling: Silicon Shift and Idle Floors}
@@ -66,8 +66,8 @@ Aggressive power saving and static disaggregation create tail fragility by drain
 On a live L20 diurnal trace (Qwen2.5-14B), DistServe collapses to $80.9\%$ SAR on ramps, GreenLLM and DynamoLLM pull worst-tenant SAR to $58.3\%$--$61.7\%$, and EcoServe stays within $2.5\%$ of peak power.
 Live bursts ($\mathrm{CV}{=}2.0$ on Llama-8B) expose the same fragility: peak-clock vLLM holds $90.8\%$ SAR, whereas static PD and Mixed-DVFS baselines fall to $71.7\%$--$80.5\%$.
 
-Stale profiles compound fragility under $+25\%$ drift on the two feasible multi-tenant cells ($+25\%$ saturated 32\,rps ShareGPT for all engines): open-loop Llama-8B drops to $89.5\%$ 3-seed mean SAR---$83.2\%$ ($65.3\%$ worst-tenant) worst seed, where vLLM hits $84.6\%$---vs.\ $95.4\%$ closed-loop ($6/6$ vs.\ $5/6$ passes).
+Stale profiles compound fragility under $+25\%$ drift on the two feasible multi-tenant cells ($+25\%$ saturated 32\,rps ShareGPT for all engines): open-loop Llama-8B drops to $88.7\%$ 3-seed mean SAR---$80.7\%$ ($70.9\%$ worst-tenant) worst seed, where vLLM hits $84.6\%$---vs.\ $94.6\%$ closed-loop ($6/6$ vs.\ $5/6$ passes).
 One reactive loop cannot handle both drift and bursts across incompatible timescales: soft-draining a KV-bearing GPU takes $2.9$--$22.3\,\mathrm{s}$ to preserve decodes, whereas bursts breach SLOs in under $1\,\mathrm{s}$.
-Sharing a narrow guard triggers $27.7$ mean $1\,\mathrm{Hz}$ shield toggles across three drift seeds (\S\ref{sec:eval_ablation}), requiring deadband separation.
+Sharing a narrow guard triggers $31.3$ mean $1\,\mathrm{Hz}$ shield toggles across three drift seeds (\S\ref{sec:eval_ablation}), requiring deadband separation.
 
 \insightbox{Insight 3}{DVFS, Warm-Standby~\texttt{W}, and disaggregation induce tail fragility, requiring deadband-separated multi-timescale control and online calibration.}

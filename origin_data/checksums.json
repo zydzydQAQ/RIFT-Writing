@@ -6,9 +6,9 @@
       "source": "figure/01-introduction/fig1b_intro_pareto.opju",
       "data_dir": "origin_data/fig1b_intro_pareto",
       "files": {
-        "pareto_systems.csv": "04ded3e4f1c31b93c94a2c055f642865f2376682d3c45e91fd0a21c7db5a781a"
+        "pareto_systems.csv": "3dd492d5aaa27cf77c1e6a655d1e9ce24a9191978cadf6778cb77d5cc7fcfbff"
       },
-      "bundle_sha256": "fd6ef3e32cc5d84e12071f8c0f2167c64a3fa14bb4185a0f0df2ab01873bad88",
+      "bundle_sha256": "344da6fb6e8ebf4c3b9ffae2546c770ea3cfba83f99e2d79939866cc1f5875c2",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -47,10 +47,10 @@
       "source": "figure/06-evaluation/fig7_eval_live_main.opju",
       "data_dir": "origin_data/fig7_eval_live_main",
       "files": {
-        "panel_a_l20_system_summary.csv": "a023d9b7c3ed291b99b6e22f9c9439d832046b3eadec6a7957a3d07bbd49e691",
-        "panel_b_l20_curves_and_a800_diurnal.csv": "1f76663e4e0e296ddf4418111319367ad95277c37a968f0ad9dabd1369462ec6"
+        "panel_a_l20_system_summary.csv": "40b7c102bacd63e0119812aa7e97e64632095c0153ebb8330ee4ca568c9221fe",
+        "panel_b_l20_curves_and_a800_diurnal.csv": "3ffb350ec3236f9d169f811827dfe7487d2a4b029702e68ec68aa5f6a00a03ee"
       },
-      "bundle_sha256": "088ac36df9a862ecb8d3dac19f09255325c5e6eba5fa9e627d96d8430d99b85e",
+      "bundle_sha256": "f5a9599d82939b846d47ba663b6974c252fe492aba57421abea8befdfa4a0e41",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -60,10 +60,10 @@
       "source": "figure/06-evaluation/fig8_eval_des_ratesweep.opju",
       "data_dir": "origin_data/fig8_eval_des_ratesweep",
       "files": {
-        "panel_a_saving_vs_load.csv": "a8d8b12f81c850dd1005438f275213e08b0470a5a910829c10400fefff641c03",
-        "panel_b_per_workload_saving.csv": "0fa0d0f19003a49919f9982c379297d285dbb502023190c3edfb55e1b14812d0"
+        "panel_a_saving_vs_load.csv": "7f7b049c9a6b7e91cbb07a03c7af20b93789fdda9b4db9e8af6a1b35e424a3cb",
+        "panel_b_per_workload_saving.csv": "ee401697dc636d01e99f4a402d67bd03fbc53f1a8c91b5236d79bfe4e4eb6beb"
       },
-      "bundle_sha256": "48cb6a88c99fa1a043825cb90770c86042a6033e213c51b20e7fb67de81f70c8",
+      "bundle_sha256": "ad5a1b273eb3728190823190ef529fb172e5d3df5be7240b03fa45a75e32c149",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -73,10 +73,10 @@
       "source": "figure/06-evaluation/fig9_eval_scaleout.opju",
       "data_dir": "origin_data/fig9_eval_scaleout",
       "files": {
-        "panel_a_scaleout_des.csv": "f2b57d392f36166b1dd32b6bab5e6e24e3d3fa6ca63c099dfa9bead6f46bb772",
-        "panel_b_live_stress.csv": "26e3dd98db8ae201605594c3a5db4939b25ee1b77a50a32b38bc047697cbeed9"
+        "panel_a_scaleout_des.csv": "d34d820cc9d603482e3f78762712338190189a865bb7ea17308e3e53f32600c6",
+        "panel_b_live_stress.csv": "2453ea0ac7cb6e768e007976e92c6301cd102480bfc141bacd56793a3c94b3e8"
       },
-      "bundle_sha256": "1c8203ce72abb9878680c0b5ba68c4c6cd968f4b7b789b3f39b4fd7fa268f6ed",
+      "bundle_sha256": "21f7b0aaccf08c7c6fceb03924cb9c0d78e31394341592bd737040e631dc9444",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null

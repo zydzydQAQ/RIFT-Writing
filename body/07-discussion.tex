@@ -2,15 +2,15 @@
 \label{sec:disc}
 
 \paragraph{Empirical Negative Findings.}
-Three plausible extensions failed empirical tests and were retired.
+Three retired extensions failed live tests.
 \emph{Mixed-Pool Temporal Windowing} paused decode to clock prefills separately; $6.2$--$12.4\,\mathrm{ms}$ NVML locks consumed short windows and left energy flat.
 \emph{Tier-2 CuMem TP Scaling} resharded TP=1/2 weights on ramps, yet streaming ${\sim}30\,\mathrm{GB}$ via host RAM took $15.6$--$19.8\,\mathrm{s}$ and regressed diurnal energy $13.2\%$.
 \emph{Dynamic Mixed Chunking} varied chunks with DVFS, hurting decode tails; fixed $c_M{=}2{,}048$ ($\le 4{,}096$ prefill) was steadier.
 
 \paragraph{Profile Error, Drift, and Overload Shedding.}
-Profiled curves and dimensionless ratios keep five-knob sensitivity low (\S\ref{sec:eval_ablation}).
-At $\pm 20\%$ profile error, ACI holds $96.6\%$--$99.8\%$ SAR ($+20\%$ worst-tenant $89.0\%{\to}92.4\%$; \texttt{No-Shield} holds $96.96\%$ at $+20\%$, confirming ACI drives resilience); optional \texttt{N2} shedding (off in main runs) adds $+6.4\,\mathrm{pp}$ SAR and cuts $\mathrm{J/gT}$ $8.9\%$.
+At $\pm 20\%$ profile error, ACI holds $96.3\%$--$99.8\%$ SAR ($+20\%$ worst-tenant $89.4\%{\to}93.4\%$; \texttt{No-Shield} holds $96.63\%$ at $+20\%$, confirming ACI drives resilience); optional \texttt{N2} shedding (off in main runs) adds $+3.9\,\mathrm{pp}$ SAR and cuts $\mathrm{J/gT}$ $7.3\%$.
 
 \paragraph{Scope and Limitations.}
-Live runs cover single-node $8\times$L20/$8\times$A800 servers, while $16$--$128$~GPU scaling uses calibrated DES; since smooth DES arrivals understate live shield draw by ${\sim}7\%$ on \sysname{}, we read narrow DES gaps conservatively.
-Tightening targets to $98\%$ SAR cuts DVFS slack below peak baselines ($38/81$ vs.\ $52/81$ vLLM on L20; $4/9$ vs.\ $5/9$ GreenLLM/FuDG, $7/9$ vLLM, $8/9$ DistServe on A800 core), requiring tighter $(\sigma, \theta)$ margins at lower savings; strict breaker limits need hardware caps (future work).
+Live runs cover single-node $8\times$L20/$8\times$A800 servers, while $16$--$128$~GPU scaling uses calibrated DES; since smooth DES arrivals understate live shield draw by ${\sim}7\%$--$8\%$ on \sysname{}, we read narrow DES gaps conservatively.
+Beyond all engines' $90\%$ cliff, starting in PD and escaping to full Mixed incurs a brief transition-backlog tax that can leave overload $\mathrm{J/gT}$ above static vLLM when all systems miss the SLO.
+Tightening targets to $98\%$ SAR cuts DVFS slack below peak baselines ($49/81$ vs.\ $52/81$ vLLM on L20; $4/9$ vs.\ $5/9$ GreenLLM/FuDG, $7/9$ vLLM, $8/9$ DistServe on A800 core), needing tighter $(\sigma, \theta)$ margins at lower savings; hard breakers need hardware caps.

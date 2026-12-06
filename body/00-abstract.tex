@@ -5,8 +5,8 @@ Non-disaggregated (NoDG) serving pays a \emph{co-location energy tax} from prefi
 In contrast, fully disaggregated (FuDG) serving incurs cross-GPU Key-Value (KV) handoffs under Automatic Prefix Caching (APC), active-idle power floors, and burst collapse.
 We propose \emph{power-aware selective disaggregation (SeDG)} to jointly adapt topology (mixed, disaggregated, hybrid) and power states (per-phase DVFS and VRAM-resident Warm-Standby~\texttt{W}).
 We build \sysname{}, pairing arrival-realizable APC gating, separable branch-and-bound planning, and margin-separated control with online conformal calibration.
-On live $8\times$ NVIDIA L20 hardware, \sysname{} leads all five prior-art baselines on both SLO pass coverage ($65/81$ vs.\ $62/81$ cells at $\mathrm{SAR} \ge 90\%$ for vLLM) and energy.
-It saves $26.6\%$ all-cell GPU energy ($31.2\%$ passing) and $22.3\%$ whole-server RAPL energy with $100\%$ greedy match.
+On live $8\times$ NVIDIA L20 hardware, \sysname{} leads all five prior-art baselines on both SLO pass coverage ($67/81$ vs.\ $62/81$ cells at $\mathrm{SAR} \ge 90\%$ for vLLM) and energy.
+It saves $27.9\%$ all-cell GPU energy ($32.3\%$ passing) and $23.5\%$ whole-server RAPL energy with $100\%$ greedy match.
 On live $8\times$ NVIDIA A800 NVLink hardware, it converges to pure disaggregation on steady load, tying top pass coverage ($12/15$, vs.\ $11/15$ vLLM) while leading energy ($39.5\%$ GPU, $33.7\%$ RAPL) on rate sweeps and saving $48.9\%$ GPU ($40.5\%$ RAPL) on a 30-min diurnal trace.
-In calibrated simulation, \sysname{} reaches a $96.6\%$ pass rate and $29.8\%$ GPU saving on 8~GPUs (vs.\ $89.1\%$ for pure disaggregated DVFS), scaling to $31.8\%$--$40.6\%$ savings across 16--128~GPUs.
+In calibrated simulation, \sysname{} reaches a $94.3\%$ pass rate and $30.1\%$ GPU saving on 8~GPUs (vs.\ $89.6\%$ for pure disaggregated DVFS), scaling to $31.7\%$--$40.6\%$ savings across 16--128~GPUs.
 \end{abstract}
