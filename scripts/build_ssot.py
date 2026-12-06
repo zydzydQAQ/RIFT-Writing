@@ -632,7 +632,7 @@ def build_fig1b_pareto(
     )
 
     # 2. Main empirical Live 8xL20 2D Pareto scatter (Passing-cell J/gT saving, Y >= 0%)
-    ax_p = fig.add_axes([0.125, 0.258, 0.865, 0.464])
+    ax_p = fig.add_axes([0.145, 0.258, 0.845, 0.464])
 
     max_prior_cov = max(x_i for _, x_i, _ in prior_pts)
     max_prior_sav = max(y_i for _, _, y_i in prior_pts)
@@ -733,8 +733,8 @@ def build_fig1b_pareto(
     ax_p.set_yticks([0, 10, 20, 30])
     ax_p.tick_params(axis="both", labelsize=5.8)
     ax_p.set_xlabel("SLO Attainment Pass Rate (%)", fontsize=6.0, labelpad=1.4)
-    ax_p.set_ylabel("GPU Energy Saving (%)", fontsize=5.7, labelpad=1.0)
-    ax_p.yaxis.set_label_coords(-0.108, 0.47)
+    ax_p.set_ylabel("Own-Pass GPU\nEnergy Saving (%)", fontsize=5.25, labelpad=0.8, linespacing=1.02)
+    ax_p.yaxis.set_label_coords(-0.118, 0.48)
 
     fig.text(
         0.5, 0.012,
@@ -2485,8 +2485,8 @@ def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[
     build_fig1b_pareto(agg_rows, prior_pts, frontier_ordered, force_draft=force_draft)
 
     # --- Fig. 7: Live 8xL20 Hardware Main Results ---
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.02))
-    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.405, wspace=0.23)
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.04))
+    fig.subplots_adjust(left=0.068, right=0.985, top=0.815, bottom=0.425, wspace=0.23)
 
     # Panel (a): Per-system GPU-only vs Whole-Server RAPL saving + pass fraction
     plot_sys = [r for r in agg_rows if r["system"] != "vllm"]
@@ -2551,7 +2551,7 @@ def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[
     xb[-1] += 0.35
     wb = 0.36
     val_fs = 4.9
-    tick_fs = 5.1
+    tick_fs = 5.7
     for i, r in df_cur.iterrows():
         ax_b.bar(xb[i] - wb/2, r["gpu_sav"], width=wb * 0.90, color="#1B4F72", edgecolor="#222222", lw=0.42, zorder=4)
         ax_b.bar(xb[i] + wb/2, r["ws_sav"],  width=wb * 0.90, color="#5499C7", hatch="..", edgecolor="#222222", lw=0.42, zorder=4)
@@ -2592,9 +2592,9 @@ def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[
 
     style_axes(ax_b, grid_axis="y")
     ax_b.set_xticks(xb)
-    ax_b.set_xticklabels(list(df_cur["label"]) + [right_lbl], fontsize=tick_fs, rotation=34, ha="right")
+    ax_b.set_xticklabels(list(df_cur["label"]) + [right_lbl], fontsize=tick_fs, rotation=36, ha="right")
     ax_b.set_ylabel("RiftServe Saving (%)", fontsize=7.0, labelpad=2.5)
-    ax_b.set_xlabel("Live 8\u00d7L20 Curves (15/15) | 8\u00d7A800 Diurnal", labelpad=1.5)
+    ax_b.set_xlabel("Live 8\u00d7L20 Curves (15/15) | 8\u00d7A800 Diurnal", labelpad=1.0)
     ax_b.set_ylim(0, 64.5)
     ax_b.set_yticks([0, 15, 30, 45, 60])
 
@@ -2966,7 +2966,8 @@ def process_exp2c(M: Dict[str, str], force_draft: bool = False):
             if sys == "rift":
                 fudg_h = fudg_sav_by_wl.get(wl_order[bi], 0.0)
                 if fudg_h > h + 1.5:
-                    ax_b.text(bar.get_x() + bar.get_width() * 0.50, h + 1.6, f"{h:.0f}",
+                    # Nudge left & up so label clears tall adjacent red FuDG+DVFS bar cleanly
+                    ax_b.text(bar.get_x() + bar.get_width() * 0.50 - 0.025, h + 2.4, f"{h:.0f}",
                               ha="right", va="bottom", fontsize=5.6, fontweight="bold", color="#1B4F72",
                               bbox=dict(boxstyle="round,pad=0.03", fc="white", ec="none", alpha=0.92), zorder=7)
                 else:
@@ -3243,26 +3244,6 @@ def process_scaleout_and_stress(M: Dict[str, str], force_draft: bool = False) ->
         M[f"StressCvFour{tag_k}Geo"] = f"{(1.0 - geomean(sub4['j_per_good_token']/sub4['v_j']))*100:.1f}" if len(sub4) else "0.0"
         M[f"StressCvFour{tag_k}MinSlo"] = f"{float(sub4['slo_attainment_pct'].min()):.1f}" if len(sub4) else "0.0"
 
-    # Live Elastic D<->M vs Static-Role Ablation on Burst CV (exp3b_elastic_dm_static_role_live.csv)
-    p_sr_cv = V3_BURST_DIR / "exp3b_elastic_dm_static_role_live.csv"
-    if p_sr_cv.exists():
-        df_sr = pd.read_csv(p_sr_cv).drop_duplicates(
-            subset=["system", "model", "workload", "burst_cv"], keep="last"
-        )
-        piv_sr = df_sr.pivot_table(
-            index=["model", "workload", "burst_cv"], columns="system", values="slo_attainment_pct"
-        )
-        burst_ge2 = piv_sr.loc[piv_sr.index.get_level_values("burst_cv") >= 2.0]
-        mean_gain_pp = float((burst_ge2["rift"] - burst_ge2["rift_static_role"]).mean())
-        sr_rows = df_sr[df_sr["system"] == "rift_static_role"]
-        pass_cnt = int((sr_rows["slo_attainment_pct"] >= 90.0).sum())
-        tot_cnt = len(sr_rows)
-        M["BurstStaticRoleMeanGainPp"] = f"{mean_gain_pp:.1f}"
-        M["BurstStaticRolePass"] = f"{pass_cnt}/{tot_cnt}"
-        M["BurstStaticRoleQwenTwoSlo"] = f"{float(piv_sr.loc[('Qwen3-30B-A3B-FP8', 'multi_tenant_mix', 2.0), 'rift_static_role']):.2f}"
-        M["BurstStaticRoleQwenThreeSlo"] = f"{float(piv_sr.loc[('Qwen3-30B-A3B-FP8', 'multi_tenant_mix', 3.0), 'rift_static_role']):.2f}"
-        M["BurstStaticRoleLlamaTwoSlo"] = f"{float(piv_sr.loc[('Llama-3.1-8B-Instruct', 'multi_tenant_mix', 2.0), 'rift_static_role']):.2f}"
-
     # --- Fig. 9 ---
     # Give 6-config Panel (a) wider share than 2-group Panel (b) so all 7 systems + error bars + vertical pass counts sit collision-free
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 1.94), gridspec_kw={"width_ratios": [1.38, 0.82]})
@@ -3321,7 +3302,7 @@ def process_scaleout_and_stress(M: Dict[str, str], force_draft: bool = False) ->
         lo_p, hi_p = min(p_list), max(p_list)
         if lo_p < 40:
             fail_parts.append(f"{s_tag} {lo_p}" if lo_p == hi_p else f"{s_tag} {lo_p}\u2013{hi_p}")
-    r_line = "5-Seed DES | Blue %: RiftServe (40/40; matches FuDG \u226532 GPUs)"
+    r_line = "5-Seed DES | Blue %: RiftServe (40/40; \u2265 FuDG\u22120.03 pp)"
     ax_a.text(0.02, 0.97,
               r_line + "\nRed #: <40 pass (" + ", ".join(fail_parts) + ")",
               transform=ax_a.transAxes, fontsize=5.5, color="#1A1A1A", va="top", ha="left",
@@ -3400,13 +3381,17 @@ def process_scaleout_and_stress(M: Dict[str, str], force_draft: bool = False) ->
             elif bi == 1 and sys == "rift":
                 dx_9b, dy_9b = -0.025, 1.8
             elif bi == 1 and sys == "greenllm":
-                dx_9b, dy_9b = +0.015, 2.2
+                dx_9b, dy_9b = 0.0, 2.2
             elif bi == 1 and sys == "dynamollm":
-                dx_9b, dy_9b = 0.0, 10.0
+                dx_9b, dy_9b = 0.0, 10.5
             elif bi == 1 and sys == "distserve":
-                dx_9b, dy_9b = +0.010, 2.2
+                dx_9b, dy_9b = 0.0, 2.2
             elif bi == 1 and sys == "ecoserve":
-                dx_9b, dy_9b = +0.045, 10.0
+                dx_9b, dy_9b = 0.0, 10.5
+            # Draw crisp leader stems for elevated burst-CV labels sitting above negative bars
+            if bi == 1 and dy_9b >= 9.0:
+                ax_b.plot([x_bar, x_bar + dx_9b], [0.4, y_top + dy_9b - 0.5],
+                          color="#922B21" if is_partial else "#666666", lw=0.55, ls="-", alpha=0.80, zorder=6)
             ax_b.text(x_bar + dx_9b, y_top + dy_9b, f"{ps[bi]}",
                       ha="center", va="bottom", fontsize=5.5,
                       fontweight="bold" if (sys == "rift" or is_partial) else "normal",
@@ -3495,8 +3480,8 @@ def process_ablation_and_diurnal(M: Dict[str, str], force_draft: bool = False) -
     dfa["pass"] = dfa["slo_attainment_pct"] >= 90.0
 
     ab_order = [
-        ("rift_l1_nodg_pool",       "A1:\nNoDG"),
-        ("rift_l2_sedg_static",     "A2:\n+SeDG/Pool"),
+        ("rift_l1_nodg_pool",       "A1:\nNoDG+Pool"),
+        ("rift_l2_sedg_static",     "A2:\n+SeDG"),
         ("rift_l3_inst_dvfs_chunk", "A3:\n+InstDVFS"),
         ("rift_no_shield",          "A4: +SLO\n(No-Shld)"),
         ("rift",                    "Full\nRiftServe"),
@@ -3758,9 +3743,10 @@ def process_ablation_and_diurnal(M: Dict[str, str], force_draft: bool = False) -
             x_bu = (i + w10 / 2.0) if has_st else float(i)
             bu_failed = r["burst_pass"] < r["burst_tot"]
             if bu_failed and r["burst_pass"] == 0:
-                # 0/2 passing: plot cleanly at 0% with red X marker (ZERO artificial positive stub!)
-                ax_a.scatter([x_bu], [0.0], marker="x", s=26, color=c_fail, linewidths=1.3, zorder=6)
-                ax_a.text(x_bu + (0.06 if has_st else 0.0), 1.8,
+                # 0/2 passing: plot red X at its exact saving (+0.7% for FuDG+DVFS) with clear fail badge
+                y_mark = float(r["burst_sav"]) if np.isfinite(r["burst_sav"]) else 0.0
+                ax_a.scatter([x_bu], [y_mark], marker="x", s=26, color=c_fail, linewidths=1.3, zorder=6)
+                ax_a.text(x_bu + (0.06 if has_st else 0.0), max(y_mark, 0.0) + 2.0,
                           f"{r['burst_pass']}/{r['burst_tot']}!\n{r['burst_min_slo']:.0f}%",
                           ha="center", va="bottom", fontsize=5.4, fontweight="bold",
                           color="#922B21", linespacing=0.95,
@@ -4388,22 +4374,50 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         M["VarAEightGrnAgGpuJ"] = f"{float(ag_g_df['j_per_good_token'].mean()):.3f}"
         M["VarAEightGrnAgWsJ"] = f"{float(ag_g_df['whole_server_j_per_good_token'].mean()):.3f}"
 
-    # --- H. 5-Seed LOO DES Ablation (1,440 rows including rift_static_role, All-Cells Unfiltered) ---
+    # --- H. 5-Seed LOO DES Ablation (1,320 rows, 11 trace-locked systems, All-Cells Unfiltered) ---
     p_loo = V3_ABLATION_DIR / "exp5a_des_loo_ablation.csv"
     if p_loo.exists():
         loo = pd.read_csv(p_loo)
         kc = ["model", "workload", "load_fraction", "rate_rps", "burst_cv", "seed"]
         vl_i = loo[loo["system"] == "vllm"].set_index(kc)
+        # Trace-parity guard: assert 11 trace-locked systems (1,320 rows, no rift_static_role),
+        # 0 cells with |vllm_reqs - rift_reqs| > 3, and all 11 systems aligned within <= 5 reqs
+        loo_systems = sorted(loo["system"].unique())
+        assert "rift_static_role" not in loo_systems, "Stale rift_static_role found in exp5a_des_loo_ablation.csv"
+        assert len(loo_systems) == 11 and len(loo) == 1320, (
+            f"LOO table shape mismatch: {len(loo_systems)} systems, {len(loo)} rows (expected 11 systems, 1,320 rows)"
+        )
+        r_i = loo[loo["system"] == "rift"].set_index(kc)
+        assert len(vl_i) == 120 and len(r_i) == 120, (
+            f"LOO cell count mismatch: vllm={len(vl_i)}, rift={len(r_i)} (expected 120)"
+        )
+        req_diff = (vl_i["total_requests"] - r_i.loc[vl_i.index, "total_requests"]).abs()
+        n_bad_parity = int((req_diff > 3).sum())
+        assert n_bad_parity == 0, (
+            f"LOO trace-parity violation in exp5a_des_loo_ablation.csv: "
+            f"{n_bad_parity}/120 cells have |vllm_reqs - rift_reqs| > 3 (max={int(req_diff.max())})"
+        )
+        all_sys_max_diff = 0
+        for s_chk in loo_systems:
+            g_chk = loo[loo["system"] == s_chk].set_index(kc)
+            assert len(g_chk) == 120, f"LOO cell count mismatch for {s_chk}: {len(g_chk)} (expected 120)"
+            s_diff = int((vl_i["total_requests"] - g_chk.loc[vl_i.index, "total_requests"]).abs().max())
+            all_sys_max_diff = max(all_sys_max_diff, s_diff)
+            assert s_diff <= 5, (
+                f"LOO all-system trace-parity violation for {s_chk}: max |vllm_reqs - {s_chk}_reqs| = {s_diff} > 5"
+            )
         loo["v_j"] = [float(vl_i.loc[tuple(getattr(r, c) for c in kc), "j_per_good_token"]) for r in loo.itertuples()]
         loo["pass"] = loo["slo_attainment_pct"] >= 90.0
         M["DesLooTotalRows"] = fmt_int(len(loo))
+        M["DesLooTraceParityMaxReqDiff"] = str(int(req_diff.max()))
+        M["DesLooAllSysParityMaxReqDiff"] = str(all_sys_max_diff)
         loo_sav_raw: Dict[str, float] = {}
         loo_pass_sav_raw: Dict[str, float] = {}
         for s_k, tag in (
             ("rift", "Full"), ("rift_no_dvfs", "NoDvfs"), ("rift_no_shield", "NoShield"),
             ("rift_no_tenant_slo", "NoTenant"), ("rift_no_l1_park", "NoPark"), ("rift_no_apc", "NoApc"),
             ("rift_no_instance_dvfs", "NoInst"), ("rift_no_acs", "NoAcs"), ("fudg_dvfs", "FuDg"),
-            ("rift_static_role", "StaticRole"),
+            ("nodg_dvfs", "NoDg"),
         ):
             g = loo[loo["system"] == s_k]
             gp = g[g["pass"]]
@@ -4415,8 +4429,11 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
             M[f"DesLoo{tag}Sav"] = f"{sav_v:.2f}"
             M[f"DesLoo{tag}PassSav"] = f"{psav_v:.2f}"
         M["DesLooNoDvfsDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoDvfs']:.2f}"
-        M["DesLooNoParkDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoPark']:.2f}"
+        M["DesLooNoTenantDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoTenant']:.2f}"
         M["DesLooNoInstDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoInst']:.2f}"
+        M["DesLooNoApcDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoApc']:.2f}"
+        M["DesLooNoParkDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoPark']:.2f}"
+        M["DesLooNoDgDropPp"] = f"{loo_sav_raw['Full'] - loo_sav_raw['NoDg']:.2f}"
         M["DesLooNoAcsPassDropPp"] = f"{loo_pass_sav_raw['Full'] - loo_pass_sav_raw['NoAcs']:.2f}"
         acs_all_diffs = []
         for sd_v in sorted(loo["seed"].unique()):
@@ -4428,11 +4445,6 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
         if acs_all_diffs:
             M["DesLooNoAcsAllMeanPp"] = _fmt_signed_pct(float(np.mean(acs_all_diffs)))
             M["DesLooNoAcsAllStdPp"] = f"{float(np.std(acs_all_diffs, ddof=1)) if len(acs_all_diffs) > 1 else 0.0:.2f}"
-        g_loo_rift = loo[loo["system"] == "rift"]
-        g_loo_sr = loo[loo["system"] == "rift_static_role"]
-        if len(g_loo_rift) and len(g_loo_sr):
-            M["DesLooStaticRoleSarDropPp"] = f"{float(g_loo_rift['slo_attainment_pct'].mean()) - float(g_loo_sr['slo_attainment_pct'].mean()):.2f}"
-            M["DesLooStaticRoleExtraPass"] = str(int(g_loo_rift["pass"].sum()) - int(g_loo_sr["pass"].sum()))
 
     # --- I. Greedy Token-Equivalence, Role-Switch Latency & Live I5 Power-Cap Microbenchmarks ---
     p_sw = L20_ROOT / "microbench" / "role_switch_latency_summary.json"
@@ -4596,22 +4608,39 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
 
     p_m3b = RESULTS_ROOT / "motivation" / "closed_loop" / "m3b_step_drift_oscillation_summary.csv"
     if p_m3b.exists():
-        m3b = pd.read_csv(p_m3b).set_index("variant")
-        M["DriftRiftSlo"] = f"{float(m3b.loc['rift', 'slo_attainment_pct']):.1f}"
-        M["DriftRiftWt"] = f"{float(m3b.loc['rift', 'worst_tenant_slo_pct']):.1f}"
-        M["DriftNarrowSlo"] = f"{float(m3b.loc['rift_narrow_margin', 'slo_attainment_pct']):.1f}"
-        M["DriftNarrowWt"] = f"{float(m3b.loc['rift_narrow_margin', 'worst_tenant_slo_pct']):.1f}"
-        M["DriftRiftKd"] = f"{float(m3b.loc['rift', 'final_k_d_tpot']):.3f}"
-        M["DriftRiftKm"] = f"{float(m3b.loc['rift', 'final_k_m_tpot']):.3f}"
-        t_r = int(round(float(m3b.loc["rift", "shield_toggles"])))
-        t_n = int(round(float(m3b.loc["rift_narrow_margin", "shield_toggles"])))
-        M["DriftRiftToggles"] = str(t_r)
-        M["DriftNarrowToggles"] = str(t_n)
-        M["DriftToggleDropPct"] = f"{(1.0 - float(t_r) / float(t_n)) * 100.0:.0f}"
-        M["DriftToggleDropPctOne"] = f"{(1.0 - float(t_r) / float(t_n)) * 100.0:.1f}"
-        j_r = float(m3b.loc["rift", "j_per_good_token"])
-        j_n = float(m3b.loc["rift_narrow_margin", "j_per_good_token"])
+        m3b_raw = pd.read_csv(p_m3b)
+        n_seeds_m3b = int(m3b_raw["seed"].nunique()) if "seed" in m3b_raw.columns else 1
+        M["DriftMthreeBSeeds"] = str(n_seeds_m3b)
+        m3b_g = m3b_raw.groupby("variant")
+        m3b_mean = m3b_g.mean(numeric_only=True)
+        for v_k, tag in (
+            ("rift", "Rift"),
+            ("rift_narrow_margin", "Narrow"),
+            ("rift_open_loop", "OpenLoop"),
+            ("vllm", "Vllm"),
+        ):
+            if v_k in m3b_g.groups:
+                gv = m3b_g.get_group(v_k)
+                M[f"Drift{tag}Pass"] = f"{int((gv['slo_attainment_pct'] >= 90.0).sum())}/{len(gv)}"
+                M[f"Drift{tag}Slo"] = f"{float(gv['slo_attainment_pct'].mean()):.2f}"
+                M[f"Drift{tag}Wt"] = f"{float(gv['worst_tenant_slo_pct'].mean()):.2f}"
+                M[f"Drift{tag}ShieldToggles"] = f"{float(gv['shield_toggles'].mean()):.1f}"
+                M[f"Drift{tag}ParadigmFlips"] = f"{float(gv['paradigm_flips'].mean()):.2f}"
+        M["DriftRiftKd"] = f"{float(m3b_mean.loc['rift', 'final_k_d_tpot']):.3f}"
+        M["DriftRiftKm"] = f"{float(m3b_mean.loc['rift', 'final_k_m_tpot']):.3f}"
+        t_r = float(m3b_mean.loc["rift", "shield_toggles"])
+        t_n = float(m3b_mean.loc["rift_narrow_margin", "shield_toggles"])
+        M["DriftRiftToggles"] = f"{t_r:.1f}"
+        M["DriftNarrowToggles"] = f"{t_n:.1f}"
+        M["DriftToggleDropPct"] = f"{(1.0 - t_r / t_n) * 100.0:.0f}"
+        M["DriftToggleDropPctOne"] = f"{(1.0 - t_r / t_n) * 100.0:.1f}"
+        j_r = float(m3b_mean.loc["rift", "j_per_good_token"])
+        j_n = float(m3b_mean.loc["rift_narrow_margin", "j_per_good_token"])
         M["DriftDeadbandEnergyDropPct"] = f"{(1.0 - j_r / j_n) * 100.0:.1f}"
+        M["DriftDeadbandEnergyDeltaPct"] = f"{(j_r / j_n - 1.0) * 100.0:+.1f}"
+        if "rift_open_loop" in m3b_mean.index:
+            j_o = float(m3b_mean.loc["rift_open_loop", "j_per_good_token"])
+            M["DriftOpenLoopEnergyDeltaPct"] = f"{(j_r / j_o - 1.0) * 100.0:+.1f}"
 
     p_n2 = L20_ROOT / "sensitivity" / "exp_n2_overload_shedding_summary.json"
     if p_n2.exists():

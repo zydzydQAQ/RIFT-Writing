@@ -74,9 +74,9 @@
       "data_dir": "origin_data/fig9_eval_scaleout",
       "files": {
         "panel_a_scaleout_des.csv": "f2b57d392f36166b1dd32b6bab5e6e24e3d3fa6ca63c099dfa9bead6f46bb772",
-        "panel_b_live_stress.csv": "daa592f277cffa2e67d09573bb810001a69f1524cece1a4c287d09738c4124f3"
+        "panel_b_live_stress.csv": "26e3dd98db8ae201605594c3a5db4939b25ee1b77a50a32b38bc047697cbeed9"
       },
-      "bundle_sha256": "e36b770ca1a092b67f827ab9f8160f157d4014f0ae5bf683f7d6816283a9a3e6",
+      "bundle_sha256": "1c8203ce72abb9878680c0b5ba68c4c6cd968f4b7b789b3f39b4fd7fa268f6ed",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -86,10 +86,10 @@
       "source": "figure/06-evaluation/fig10_eval_ablation_diurnal.opju",
       "data_dir": "origin_data/fig10_eval_ablation_diurnal",
       "files": {
-        "panel_a_live_ablation.csv": "7085a2663d57b32d2c2701f1f816ac2afb42e0b9089ae8e0af7ff3adeef57a64",
+        "panel_a_live_ablation.csv": "2bbbdce29509d5dca1e8d93cd19826a665796b63e4f8b2b6d04c488b0b790e48",
         "panel_b_diurnal_timeseries.csv": "0129255432458c368f36aa13e9767d2596db4bbe6773657269508574a2cca767"
       },
-      "bundle_sha256": "0ef7f9b09cb337bc98f981c93afdf4971ec27f212eaa039fe984911a87732b1e",
+      "bundle_sha256": "de9b719c505e28a0817c10d39c0ccf7c6c0b1e4253c4856b9fc6c164eae57134",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null

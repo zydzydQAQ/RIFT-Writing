@@ -19,27 +19,25 @@
   \end{tabular}
 \end{table*}
 
-\sysname{} spans ${\sim}29\,\mathrm{K}$ non-blank LOC across a C++17 core, Python runtime, and two-file vLLM~V1 overlay, keeping models and CUDA graphs unchanged.
-Latency-critical modules (\texttt{PoolPlanner}, \texttt{OnlineScheduler}/\texttt{EP-DCE}, \texttt{PlanSupervisor}, \texttt{Shield}) run in C++17 via \texttt{pybind11} for live/DES parity, while Python hosts ACI, \texttt{SMDP-DVFS}, and proxy control beside the SHA256-checked P2P overlay.
+\sysname{} spans ${\sim}29\,\mathrm{K}$ non-blank LOC for the serving stack (${\sim}49\,\mathrm{K}$ incl.\ profiler, DES, and tests) across C++17, Python, and a two-file vLLM~V1 overlay, keeping models and CUDA graphs unchanged.
+Latency-critical modules (\texttt{PoolPlanner}, \texttt{OnlineScheduler}/\texttt{EP-DCE}, \texttt{PlanSupervisor}, \texttt{Shield}, \texttt{NvmlEngine}) run in C++17 via \texttt{pybind11} for live/DES parity; Python hosts ACI, \texttt{SMDP-DVFS}, and proxy control beside the SHA256-checked P2P overlay.
 
 \paragraph{Owner-Thread V1 Control.}
-Our vLLM~V1 plugins (\texttt{RiftV1Scheduler}, \texttt{RiftV1Worker}) run single-writer RPCs (\texttt{set\_\allowbreak chunk\_\allowbreak budget}, \texttt{set\_\allowbreak phase\_\allowbreak window}, \texttt{drain}, \texttt{reset}) on \texttt{EngineCoreProc}'s owner thread, avoiding lock contention and preserving FCFS preemption.
+Our vLLM~V1 plugins (\texttt{RiftV1Scheduler}, \texttt{RiftV1Worker}) run single-writer RPCs (\texttt{set\_\allowbreak chunk\_\allowbreak budget}, \texttt{set\_\allowbreak phase\_\allowbreak window}, \texttt{drain}, \texttt{reset}) on \texttt{EngineCoreProc}'s owner thread, avoiding locks and preserving FCFS preemption.
 \texttt{D}$\leftrightarrow$\texttt{M} flips in place without KV drain, whereas \texttt{D}/\texttt{M}$\to$\texttt{P}/\texttt{W} soft-drains decodes.
-HTTP fences open before \texttt{OnlineScheduler} exposes a slot (no 503 races), and $\mathrm{TP}{>}1$ drops \texttt{expandable\_\allowbreak segments} for \texttt{CustomAllreduce} IPC.
+HTTP fences open before \texttt{OnlineScheduler} exposes a slot (no 503s); $\mathrm{TP}{>}1$ drops \texttt{expandable\_\allowbreak segments} for \texttt{CustomAllreduce}.
 
 \paragraph{Hardened P2P KV Plane and Mesh Warmup.}
-Under \texttt{kv\_both}, our overlay resolves \texttt{P}/\texttt{D}/\texttt{M} per request via \texttt{X-Request-Id} for GQA and 3D~MLA~\cite{deepseek2024v2}, overlapping async KV loads while skipping cached prefixes to preserve APC.
-At boot, \texttt{Live\allowbreak Vllm\allowbreak Adapter} warms all $S(S{-}1)$ NCCL pairs in circle rounds to remove lazy \texttt{ncclCommInitRank} stalls.
+Under \texttt{kv\_both}, our overlay resolves \texttt{P}/\texttt{D}/\texttt{M} per request via \texttt{X-Request-Id} for GQA and 3D~MLA~\cite{deepseek2024v2}, overlapping async KV loads while skipping cached prefixes for APC.
+At boot, \texttt{Live\allowbreak Vllm\allowbreak Adapter} warms all $S(S{-}1)$ NCCL pairs in circle rounds to eliminate lazy \texttt{ncclCommInitRank} stalls.
 Ref-counted slabs (\texttt{\_Pinned/\allowbreak\_Gpu\allowbreak FlatSlab}) tie DMA reuse to CUDA events with TTLs against TOCTOU races.
 
-\texttt{p2p\_\allowbreak bench.py} inspects \texttt{nvidia-smi} topology and PCIe ACS registers, storing empirical \texttt{PIX}, \texttt{NODE}, and \texttt{SYS} bandwidths unclamped.
-On L20, ACS redirection slows single-pair \texttt{PIX} behind \texttt{NODE}/\texttt{SYS} ($14.9$ vs.\ $22.7\,\mathrm{GB/s}$), whereas four disjoint \texttt{PIX} pairs beat \texttt{NODE} by $+30\%$; A800 NVLink avoids this inversion.
+\texttt{p2p\_\allowbreak bench.py} inspects \texttt{nvidia-smi} topology and PCIe ACS registers, storing empirical \texttt{PIX}/\texttt{NODE}/\texttt{SYS} bandwidths unclamped: on L20, ACS slows single-pair \texttt{PIX} behind \texttt{NODE}/\texttt{SYS} ($14.9$ vs.\ $22.7\,\mathrm{GB/s}$), whereas four disjoint \texttt{PIX} pairs beat \texttt{NODE} by $+30\%$ (A800 NVLink avoids inversion).
 
 \paragraph{Proxy and NVML Coalescing.}
-\texttt{Pd\allowbreak Stream\allowbreak Session} short-circuits single-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE with Stage-2 launch, and calls async \texttt{/rift/purge\_kv} on EOS.
-\texttt{LiveVllmAdapter} coalesces redundant NVML clock-cap locks ($6.2$--$12.4\,\mathrm{ms}$, Table~\ref{tab:eval_microbench}) alongside fast power polling and $1\,\mathrm{Hz}$ RAPL.
+\texttt{Pd\allowbreak Stream\allowbreak Session} short-circuits single-token requests to \texttt{P\_ONLY}, overlaps Token-1 SSE with Stage-2 launch, and calls async \texttt{/rift/purge\_kv} on EOS; \texttt{LiveVllmAdapter} coalesces NVML clock-cap locks ($6.2$--$12.4\,\mathrm{ms}$, Table~\ref{tab:eval_microbench}) alongside fast power polling and $1\,\mathrm{Hz}$ RAPL.
 
 \ifshowaidisclosure
 \paragraph{Use of AI Coding Assistants.}
-AI assistants aided bindings, plots, and V1 scaffolding; authors audited all designs, runs, and claims.
+AI tools aided bindings, plots, and scaffolding; authors audited all designs, runs, and claims.
 \fi

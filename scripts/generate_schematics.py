@@ -814,14 +814,14 @@ def build_fig6(force_draft: bool = False):
     ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_W$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
     # Pure-Mixed <-> 3-Pool Hybrid: widely separated Gate 3 teal arc (top), Gate 2 red escape (middle), and dashed veto (bottom)
-    arrow(ax, (0.28, ay0 + 0.555), (1.12, ay0 + 0.895), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.05)
+    arrow(ax, (0.24, ay0 + 0.555), (1.12, ay0 + 0.905), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.085)
     arrow(ax, (1.12, ay0 + 0.785), (0.56, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.0)
     arrow(ax, (0.89, ay0 + 0.555), (1.13, ay0 + 0.700), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.14)
-    ax.text(0.41, ay0 + 0.945, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
-            fontsize=6.0, fontweight="bold", color=T_TEAL, linespacing=1.05, zorder=5)
-    ax.text(0.79, ay0 + 0.680, "G2", ha="center", va="center",
-            fontsize=6.1, fontweight="bold", color=T_RED,
-            bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.94), zorder=6)
+    ax.text(0.40, ay0 + 0.960, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
+            fontsize=5.9, fontweight="bold", color=T_TEAL, linespacing=1.04, zorder=5)
+    ax.text(0.84, ay0 + 0.670, "G2", ha="center", va="center",
+            fontsize=6.0, fontweight="bold", color=T_RED,
+            bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.96), zorder=6)
 
     # Pure-PD <-> 3-Pool Hybrid: Gate 3 symmetric teal (Gate 1 goes Pure-PD -> Pure-Mixed!)
     arrow(ax, (2.86, ay0 + 0.555), (2.20, ay0 + 0.89), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=0.18)
