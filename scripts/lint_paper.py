@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OSDI '27 Paper Quality, Page-Budget, SSOT, De-AI-fication & Anonymity Linter."""
+"""OSDI '27 Paper Quality, Page-Budget, Figure QA, De-AI-fication & Anonymity Linter."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ MAIN_LOG = ROOT / "main.log"
 MAIN_BLG = ROOT / "main.blg"
 BODY_DIR = ROOT / "body"
 REF_BIB = ROOT / "ref.bib"
-GEN_METRICS = ROOT / "generated/generated_metrics.tex"
 HOTCRP_MD = ROOT / "HOTCRP_ABSTRACT.md"
 ORIGIN_DATA_DIR = ROOT / "origin_data"
 ORIGIN_CHECKSUMS_JSON = ORIGIN_DATA_DIR / "checksums.json"
@@ -33,7 +32,7 @@ MAX_SENT_CONTRASTS = 1
 # Canonical RiftServe figure registry: classifies every paper figure as Origin (.opju) or Visio (.vsdx)
 FIGURE_REGISTRY: Dict[str, Dict[str, str]] = {
     # Origin Data Figures (expects co-located .opju; warns on legacy .opj)
-    "figure/01-introduction/fig1_intro_pareto.pdf": {"kind": "origin", "span": "double"},
+    "figure/01-introduction/fig1b_intro_pareto.pdf": {"kind": "origin", "span": "single"},
     "figure/03-motivation/fig3_clock_coupling_power.pdf": {"kind": "origin", "span": "double"},
     "figure/03-motivation/fig4_crossover_apc.pdf": {"kind": "origin", "span": "double"},
     "figure/06-evaluation/fig7_eval_live_main.pdf": {"kind": "origin", "span": "double"},
@@ -41,6 +40,7 @@ FIGURE_REGISTRY: Dict[str, Dict[str, str]] = {
     "figure/06-evaluation/fig9_eval_scaleout.pdf": {"kind": "origin", "span": "double"},
     "figure/06-evaluation/fig10_eval_ablation_diurnal.pdf": {"kind": "origin", "span": "double"},
     # Visio Schematic/Flow Figures (expects co-located .vsdx; warns on legacy .vsd)
+    "figure/01-introduction/fig1a_paradigms.pdf": {"kind": "visio", "span": "single"},
     "figure/02-background/fig2_llm_dvfs_background.pdf": {"kind": "visio", "span": "single"},
     "figure/04-design/fig5_rift_architecture.pdf": {"kind": "visio", "span": "double"},
     "figure/04-design/fig6_supervisor_shield.pdf": {"kind": "visio", "span": "single"},
@@ -115,6 +115,8 @@ MATH_UNBRACED_COMMA_RE = re.compile(r"\$[^$]*\d,\d{3}[^$]*\$")
 VERT_RULE_RE = re.compile(r"\\begin\{tabular\}\{[^}]*\|[^}]*\}")
 ARXIV_RE = re.compile(r"\barxiv\b", re.IGNORECASE)
 LEGACY_METRIC_RE = re.compile(r"\biso(?:-\s*|\s+)slo\b|\bvllm(?:-\s*|\s+)feas", re.IGNORECASE)
+NUMERIC_TOKEN_RE = re.compile(r"\d+(?:[.,]\d+)?%?")
+ENGLISH_WORD_RE = re.compile(r"\b(?:[A-Za-z]{2,}(?:['-][A-Za-z]+)*|[aAI])\b")
 
 # Abbreviations whose trailing period never terminates a sentence
 SENT_ABBREVS = (
@@ -272,50 +274,117 @@ def _extract_insightbox_body(text: str) -> Optional[str]:
     return body.strip()
 
 
-def load_ssot_macros() -> Dict[str, str]:
+def _load_sysname() -> str:
     sysname = "RiftServe"
     main_tex = ROOT / "main.tex"
     if main_tex.exists():
         m_sys = re.search(r"\\newcommand\{\\sysname\}\{([^}]+)\}", main_tex.read_text(errors="ignore"))
         if m_sys:
             sysname = m_sys.group(1).strip()
-    macros = {"sysname": sysname}
-    if GEN_METRICS.exists():
-        for line in GEN_METRICS.read_text(errors="ignore").splitlines():
-            m = re.match(r"\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}$", line.strip())
-            if m:
-                macros[m.group(1)] = m.group(2).replace("{,}", ",")
-    return macros
+    return sysname
 
 
-def expand_abstract_tex(tex: str, macros: Dict[str, str]) -> str:
+def load_ssot_macros() -> Dict[str, str]:
+    """Return SSOT macro map (empty: all SSOT numbers are now plain literals in body/*.tex)."""
+    return {}
+
+
+def expand_abstract_tex(tex: str, macros: Optional[Dict[str, str]] = None) -> str:
     s = strip_comments(tex)
-    for k, v in sorted(macros.items(), key=lambda x: -len(x[0])):
+    effective_macros: Dict[str, str] = {"sysname": _load_sysname()}
+    if macros:
+        effective_macros.update(macros)
+    for k, v in sorted(effective_macros.items(), key=lambda x: -len(x[0])):
         s = re.sub(rf"\\{k}(?:\{{\}}|\b)", v, s)
     s = re.sub(r"\\begin\{abstract\}|\\end\{abstract\}", "", s)
     s = re.sub(r"\\(?:emph|texttt|textbf)\{([^}]*)\}", r"\1", s)
     s = s.replace("{,}", ",").replace("~", " ").replace(r"\,", " ")
-    s = s.replace(r"\%", "%").replace(r"\ ", " ").replace(r"\_", "_")
+    s = s.replace(r"\%", "%").replace(r"\ ", " ").replace(r"\_", "_").replace(r"\&", "&")
     s = s.replace(r"\times", "x").replace(r"{\sim}", "~")
-    s = s.replace(r"\mathrm{ms}", "ms").replace(r"\mathrm{W}", "W").replace(r"\mu\mathrm{s}", "us")
-    s = s.replace(r"\mathrm{GB/s}", "GB/s")
+    s = s.replace(r"\mu\mathrm{s}", "us")
+    s = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", s)
     s = s.replace(r"\sigma", "sigma").replace(r"\theta", "theta")
     s = s.replace("---", "\u2014").replace("--", "\u2013").replace("$", "")
     return re.sub(r"\s+", " ", s).strip()
+
+
+def _strip_tex_for_numeric_density(raw: str, show_ai: bool) -> str:
+    """Strip comments, table environments, and LaTeX markup while preserving prose words and numbers."""
+    s = strip_comments(raw)
+    if not show_ai:
+        s = re.sub(r"\\ifshowaidisclosure.*?\\fi", " ", s, flags=re.DOTALL)
+    else:
+        s = re.sub(r"\\ifshowaidisclosure|\\fi", " ", s)
+    s = re.sub(r"\\begin\{table\*?\}.*?\\end\{table\*?\}", " ", s, flags=re.DOTALL)
+    s = re.sub(r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{[^}]*\}", " ", s, flags=re.DOTALL)
+    s = re.sub(r"\\(?:cite|ref|eqref|label|url)(?:\[[^\]]*\])?\{[^}]*\}", " ", s)
+    s = re.sub(r"\\href\{[^}]*\}\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\\(?:setlength|vspace\*?|hspace\*?)\{[^}]*\}(?:\{[^}]*\})?", " ", s)
+    s = re.sub(r"\\texorpdfstring\{([^}]*)\}\{[^}]*\}", r"\1", s)
+    s = re.sub(r"\\sysname(?:\{\}|\b)", _load_sysname(), s)
+    s = re.sub(r"\\begin\{(?:subfigure|minipage)\}(?:\[[^\]]*\])?\{[^}]*\}", " ", s)
+    s = re.sub(r"\\begin\{[^}]+\}(?:\[[^\]]*\])?", " ", s)
+    s = re.sub(r"\\end\{[^}]+\}", " ", s)
+    s = re.sub(r"\\\\\s*\[[^\]]*\]", " ", s)
+    s = s.replace("{,}", ",").replace(r"\%", "%").replace(r"\allowbreak", "").replace(r"\!", "")
+    s = (
+        s.replace("~", " ")
+        .replace(r"\,", " ")
+        .replace(r"\;", " ")
+        .replace(r"\ ", " ")
+        .replace(r"\&", " ")
+        .replace(r"\_", " ")
+    )
+    s = s.replace("---", " ").replace("--", " ")
+    s = re.sub(r"\\[A-Za-z]+\*?", " ", s)
+    s = re.sub(r"[${}\\]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def compute_numeric_density() -> dict:
+    """Compute informational prose numeric density (nums / 100 English words) across body/*.tex."""
+    main_tex = (ROOT / "main.tex").read_text(errors="ignore") if (ROOT / "main.tex").exists() else ""
+    show_ai = r"\showaidisclosuretrue" in main_tex
+
+    per_file: List[dict] = []
+    total_words = 0
+    total_nums = 0
+    for p in sorted(BODY_DIR.glob("*.tex")):
+        clean = _strip_tex_for_numeric_density(p.read_text(errors="ignore"), show_ai)
+        words = len(ENGLISH_WORD_RE.findall(clean))
+        nums = len(NUMERIC_TOKEN_RE.findall(clean))
+        per_100w = (100.0 * nums / words) if words > 0 else 0.0
+        per_file.append({
+            "file": p.name,
+            "words": words,
+            "nums": nums,
+            "per_100w": per_100w,
+        })
+        total_words += words
+        total_nums += nums
+
+    overall = (100.0 * total_nums / total_words) if total_words > 0 else 0.0
+    max_entry = max(per_file, key=lambda x: x["per_100w"]) if per_file else None
+    return {
+        "per_file": per_file,
+        "total_words": total_words,
+        "total_nums": total_nums,
+        "overall_per_100w": overall,
+        "max_file": max_entry["file"] if max_entry else "",
+        "max_per_100w": max_entry["per_100w"] if max_entry else 0.0,
+    }
 
 
 def lint_tex_and_hotcrp() -> List[str]:
     issues = []
     tex_files = sorted(BODY_DIR.glob("*.tex"))
 
-    # Double-blind anonymity check across main.tex, body/*.tex, and generated/generated_metrics.tex (INCLUDING comments)
+    # Double-blind anonymity check across main.tex and body/*.tex (INCLUDING comments)
     anon_targets: List[Path] = []
     main_tex = ROOT / "main.tex"
     if main_tex.exists():
         anon_targets.append(main_tex)
     anon_targets.extend(tex_files)
-    if GEN_METRICS.exists():
-        anon_targets.append(GEN_METRICS)
     for ap in anon_targets:
         rel_ap = ap.relative_to(ROOT).as_posix()
         for lineno, line in enumerate(ap.read_text(errors="ignore").splitlines(), 1):
@@ -483,12 +552,12 @@ def lint_tex_and_hotcrp() -> List[str]:
         macros = load_ssot_macros()
         t_body = expand_abstract_tex((BODY_DIR / "00-abstract.tex").read_text(errors="ignore"), macros)
         if h_body != t_body:
-            issues.append("[HOTCRP-PARITY] HOTCRP_ABSTRACT.md diverges from macro-expanded body/00-abstract.tex")
+            issues.append("[HOTCRP-PARITY] HOTCRP_ABSTRACT.md diverges from body/00-abstract.tex")
 
     return issues
 
 
-def _expand_tex_for_alignment(s: str, macros: Dict[str, str]) -> str:
+def _expand_tex_for_alignment(s: str, macros: Optional[Dict[str, str]] = None) -> str:
     s = re.sub(
         r"\\begin\{(equation|align|gather|multline)\*?\}.*?\\end\{\1\*?\}",
         " ",
@@ -497,7 +566,10 @@ def _expand_tex_for_alignment(s: str, macros: Dict[str, str]) -> str:
     )
     s = re.sub(r"\\(?:label|cite|ref|eqref)\{[^}]*\}", "", s)
     s = re.sub(r"\\texorpdfstring\{([^}]*)\}\{[^}]*\}", r"\1", s)
-    for k, v in sorted(macros.items(), key=lambda x: -len(x[0])):
+    effective_macros: Dict[str, str] = {"sysname": _load_sysname()}
+    if macros:
+        effective_macros.update(macros)
+    for k, v in sorted(effective_macros.items(), key=lambda x: -len(x[0])):
         s = re.sub(rf"\\{k}(?:\{{\}}|\b)", v, s)
     s = s.replace(r"\allowbreak", "")
     for _ in range(4):
@@ -517,7 +589,7 @@ def _norm_alnum(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
-def extract_body_tex_paragraphs(macros: Dict[str, str]) -> List[dict]:
+def extract_body_tex_paragraphs(macros: Optional[Dict[str, str]] = None) -> List[dict]:
     """Extract ordered body prose paragraphs from body/01..09 (excluding 00-abstract, floats, lists, insightboxes)."""
     main_tex = (ROOT / "main.tex").read_text(errors="ignore") if (ROOT / "main.tex").exists() else ""
     show_ai = r"\showaidisclosuretrue" in main_tex
@@ -1712,7 +1784,7 @@ def check_figures(strict_figures: bool = False) -> Tuple[List[str], List[str], d
 
 def main():
     parser = argparse.ArgumentParser(
-        description="OSDI '27 Paper Quality, Page-Budget, SSOT, Figure QA, De-AI-fication & Anonymity Linter."
+        description="OSDI '27 Paper Quality, Page-Budget, Figure QA, De-AI-fication & Anonymity Linter."
     )
     parser.add_argument(
         "--strict-figures",
@@ -1723,6 +1795,7 @@ def main():
     args = parser.parse_args()
 
     issues = lint_tex_and_hotcrp()
+    num_density = compute_numeric_density()
     pdf_issues, info = check_pdf_and_log()
     issues.extend(pdf_issues)
     fig_errors, fig_warnings, fig_stats = check_figures(strict_figures=args.strict_figures)
@@ -1735,6 +1808,11 @@ def main():
         print(
             f"Body paragraphs : {ps['total_paras']} prose paras / {ps['total_lines']} compiled lines "
             f"(max {ps['max_lines']} lines, limit <= {MAX_PARA_COMPILED_LINES}; {ps['over_limit']} over limit)"
+        )
+    if num_density["total_words"] > 0:
+        print(
+            f"Numeric density : {num_density['overall_per_100w']:.1f} nums/100w overall "
+            f"(max {num_density['max_per_100w']:.1f} in {num_density['max_file']}; target ~10-12)"
         )
     w_status = "widths OK" if fig_stats["width_errors"] == 0 else f"{fig_stats['width_errors']} width err(s)"
     print(

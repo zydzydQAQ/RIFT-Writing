@@ -1,12 +1,19 @@
 \section{Discussion and Limitations}
 \label{sec:disc}
 
-\paragraph{Empirical Negative Findings (Dropped).}
-\emph{Temporal Windowing} paused decode on short prefills across $\NegTwPairedRuns$ DES pairs ($\NegTwPurePdRuns$ PD, $\NegTwMixedRuns$ M/H, 0 trig.), leaving energy flat under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ locks.
-\emph{CuMem-Offload TP Scaling} resharded $\mathrm{TP}{=}1{\leftrightarrow}2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D, $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$), regressing $\NegLTwoIsoTrigCount$ diurnal runs $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ and 1 overloaded $+\NegLTwoOvlDeltaPct\%$ ($\le\NegLTwoOvlMaxSlo\%$ SAR).
-\emph{Dynamic Chunking} ($c_M{=}2{,}048$; $\mathrm{P}{\le}4{,}096$) hurt tails.
+\paragraph{Empirical Negative Findings.}
+Three plausible extensions failed empirical tests and were retired.
+\emph{Mixed-Pool Temporal Windowing} paused decode to clock short prefills separately; because NVML locks take $6.2$--$12.4\,\mathrm{ms}$, switching latency consumed short windows and left energy flat.
+\emph{Tier-2 CuMem TP Scaling} resharded weights between single- and two-GPU tensor parallelism on ramps, yet streaming roughly $30\,\mathrm{GB}$ over host memory took $15.6$--$19.8\,\mathrm{s}$ and regressed diurnal energy by up to $13.2\%$.
+\emph{Dynamic Mixed Chunking} varied chunk caps alongside DVFS, hurting decode tails; pinning $c_M{=}2{,}048$ (prefill capped at $4{,}096$) proved steadier.
 
-\paragraph{Sensitivity, Drift, Shedding, and Scope.}
-Rules use profile/dimensionless terms (SLO lanes, $G_{\mathrm{node}}$, $q_{78}$, $\hat{K}T_{\mathrm{tpot}}{\ge}36\,\mathrm{s}$) plus guard heuristics; 5-knob $\pm 25$--$50\%$ sweeps (\S\ref{sec:eval_ablation}) shift means $\le\!\CtrlSensMaxSloPp\,\mathrm{pp}$ / $\CtrlSensMaxJPct\%$.
-Under $\pm 20\%$ profile error, \sysname{} holds $\ProfErrRiftSloMin\%$--$\ProfErrRiftSloMax\%$ SLO ($\ProfErrPlusTwentyRiftWt\%$ WT at $+20\%$ vs.\ $\ProfErrPlusTwentyOpenWt\%$ open-loop); \texttt{N2} shedding (OFF) adds $+\NTwoSloGainPp\,\mathrm{pp}$ SLO and $-\NTwoEnergyDropPct\%$ $\mathrm{J/gT}$ under overload.
-Live runs use $8\times$L20/A800 ($100\%$ RAPL; hard caps future work); $98\%$ SAR cuts headroom ($\LiveRiftNinetyEightPass$ vs.\ $\LiveVllmNinetyEightPass$ L20; $\AEightCoreRiftNinetyEightPass$ vs.\ $\AEightCoreVllmNinetyEightPass$ vLLM, $\AEightCoreGrnNinetyEightPass$ Grn A800), needing tighter $(\sigma,\theta)$; 16--128~GPUs use DES ($\SimRealLTwentyAllJMape\%$/$\SimRealAEightAllJMape\%$ all-6, $\SimRealLTwentyRiftJMape\%$/$\SimRealAEightRiftJMape\%$ \sysname{}, signed $\SimRealLTwentyRiftJSigned\%$/$\SimRealAEightRiftJSigned\%$).
+\paragraph{Profile Error, Drift, and Overload Shedding.}
+Planning uses profiled curves and dimensionless utilization ratios rather than fragile constants, explaining low five-knob sensitivity (\S\ref{sec:eval_ablation}).
+Under $\pm 20\%$ profile error, closed-loop ACI holds $96.6\%$--$99.8\%$ SAR and lifts $+20\%$ worst-tenant SAR from $89.0\%$ (open-loop) to $92.4\%$.
+Under sustained overload, optional \texttt{N2} shedding (off in main runs) adds $+6.4$ percentage points of SAR and cuts $\mathrm{J/gT}$ by $8.9\%$ by dropping hopeless requests early.
+
+\paragraph{Scope and Limitations.}
+Live runs cover single-node $8\times$L20 and $8\times$A800 servers, while $16$--$128$~GPU scaling relies on calibrated DES.
+Because smooth simulated arrivals understate live shield activity by roughly $7\%$ in energy on \sysname{}, narrow DES gaps merit conservative reading.
+Tightening targets from $90\%$ to $98\%$ SAR cuts DVFS slack and narrows coverage below vLLM, requiring tighter $(\sigma, \theta)$ margins at lower savings.
+Soft capping manages average power well, yet strict breaker limits require hardware power caps as future work.

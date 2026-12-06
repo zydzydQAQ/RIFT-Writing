@@ -50,8 +50,10 @@ FORBIDDEN_EXACT_NAMES = frozenset({
     "HOTCRP_ABSTRACT.md",
     "AGENTS.md",
     ".gitignore",
+    "generated_metrics.tex",
 })
 FORBIDDEN_DIR_SEGMENTS = frozenset({
+    "generated",
     "scripts",
     "origin_data",
     "qa_pages",

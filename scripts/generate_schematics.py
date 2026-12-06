@@ -2,9 +2,10 @@
 """Generate publication-grade vector PDF schematic & architecture diagrams for RIFT (OSDI '27).
 
 Strictly aligned with default codebase HEAD (Power-Aware Selective Disaggregation):
-  1. figure/02-background/fig2_llm_dvfs_background.pdf     (3.335 x 2.18 in, merged paradigm + APC schematic)
-  2. figure/04-design/fig5_rift_architecture.pdf           (7.000 x 2.28 in)
-  3. figure/04-design/fig6_supervisor_shield.pdf           (3.335 x 2.38 in)
+  1. figure/01-introduction/fig1a_paradigms.pdf            (3.335 x 1.54 in, ultra-compact single-column NoDG/FuDG/SeDG schematic)
+  2. figure/02-background/fig2_llm_dvfs_background.pdf     (3.335 x 2.24 in, unified Dense/MoE LLM workflow)
+  3. figure/04-design/fig5_rift_architecture.pdf           (7.000 x 2.28 in)
+  4. figure/04-design/fig6_supervisor_shield.pdf           (3.335 x 2.38 in)
 """
 
 import argparse
@@ -16,7 +17,7 @@ import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
+from matplotlib.patches import Circle, FancyBboxPatch, FancyArrowPatch, Polygon, Rectangle
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -117,106 +118,530 @@ def save_pdf(fig, rel_path, force_draft: bool = False) -> bool:
 
 
 # ===========================================================================
-# Figure 2: Merged Two-Phase, APC & Serving Paradigm Schematic (3.335 x 2.16 in)
+# Figure 1(a): Serving Paradigms (NoDG, FuDG, SeDG) Schematic (3.335 x 1.54 in)
+# Compact single-column Visio (.vsdx) companion to Origin Fig. 1(b) Pareto plot
+# ===========================================================================
+def build_fig1a(force_draft: bool = False):
+    W_FIG, H_FIG = 3.335, 1.54
+    fig = plt.figure(figsize=(W_FIG, H_FIG), dpi=300)
+    ax_rect = [0.0, 0.102, 1.0, 0.890]
+    ax_a = fig.add_axes(ax_rect)
+    AW = ax_rect[2] * W_FIG
+    AH = ax_rect[3] * H_FIG
+    ax_a.set_xlim(0.0, AW)
+    ax_a.set_ylim(0.0, AH)
+    ax_a.axis("off")
+
+    CAT_STYLE = {
+        "nodg": {"color": "#D68910", "fill": "#FFFCF4", "text": "#7E5109"},
+        "fudg": {"color": "#16A085", "fill": "#F4FCFA", "text": "#0E6655"},
+        "sedg": {"color": "#1B4F72", "fill": "#F2F8FD", "text": "#154360"},
+    }
+    C_PREFILL = "#F1948A"   # Light coral (high luminance ~0.69 in grayscale)
+    C_DECODE = "#2E6B9E"    # Deep steel-blue (low luminance ~0.39 in grayscale)
+    C_SCHED_FC = "#FDF2E9"
+    C_SCHED_EC = "#9C640C"
+    C_MODEL_FC = "#FEF9E7"
+    C_MODEL_EC = "#7D6608"
+    C_INST_M_FC = "#F2F4F4"
+    C_INST_P_FC = "#FDEDEC"
+    C_INST_D_FC = "#EBF5FB"
+
+    def draw_kv_block_arrow(ax, x0, x1, yc, label_y=None):
+        head_w = min(0.068, (x1 - x0) * 0.36)
+        shaft_h = 0.026
+        head_h = 0.052
+        xm = x1 - head_w
+        pts = [
+            (x0, yc - shaft_h),
+            (xm, yc - shaft_h),
+            (xm, yc - head_h),
+            (x1, yc),
+            (xm, yc + head_h),
+            (xm, yc + shaft_h),
+            (x0, yc + shaft_h),
+        ]
+        poly = Polygon(pts, closed=True, facecolor="#E5E8E8", edgecolor="#4D5656", linewidth=0.58, zorder=5)
+        ax.add_patch(poly)
+        ly = label_y if label_y is not None else yc + 0.105
+        ax.text(
+            0.5 * (x0 + x1), ly, "KVCache\nTransfer",
+            ha="center", va="center", fontsize=4.8, color="#2C3E50",
+            linespacing=0.98, zorder=6,
+        )
+
+    def draw_instance_card(ax, x, y, w, h, title, fc, ec, pattern, stacked=False):
+        if stacked:
+            for k in (2, 1):
+                ox, oy = k * 0.025, k * 0.019
+                rbox(ax, x + ox, y + oy, w, h, fc=fc, ec=ec, lw=0.56, r=0.032, z=2 + (2 - k) * 0.2)
+        rbox(ax, x, y, w, h, fc=fc, ec=ec, lw=0.68, r=0.032, z=4)
+        ax.text(
+            x + 0.5 * w, y + h - 0.048, title,
+            ha="center", va="center", fontsize=5.3, fontweight="bold", color=C_INK, zorder=5,
+        )
+        mx = x + 0.042
+        mw = w - 0.084
+        my = y + h * 0.430
+        mh = 0.088
+        ax.add_patch(Rectangle((mx, my), mw, mh, facecolor=C_MODEL_FC, edgecolor=C_MODEL_EC, linewidth=0.54, zorder=5))
+        ax.text(
+            mx + 0.5 * mw, my + 0.5 * mh, "LLM Model",
+            ha="center", va="center", fontsize=4.9, fontweight="bold", color="#5D4037", zorder=6,
+        )
+        bx = x + 0.042
+        bw = w - 0.084
+        by = y + 0.032
+        bh = 0.080
+        n_slots = len(pattern)
+        sw = bw / n_slots
+        for idx, ch in enumerate(pattern):
+            cell_fc = C_PREFILL if ch == "P" else C_DECODE
+            ax.add_patch(Rectangle(
+                (bx + idx * sw, by), sw, bh,
+                facecolor=cell_fc, edgecolor="#1C2833", linewidth=0.38, zorder=5,
+            ))
+
+    def draw_scheduler(ax, x, y, w, h, req_label=True, req_len=0.21):
+        ax.add_patch(Rectangle((x, y), w, h, facecolor=C_SCHED_FC, edgecolor=C_SCHED_EC, linewidth=0.65, zorder=5))
+        ax.text(x + 0.5 * w, y + 0.5 * h, "Scheduler", ha="center", va="center",
+                fontsize=5.3, fontweight="bold", color="#5D3A00", zorder=6)
+        if req_label:
+            rx0 = x - req_len
+            ry = y + 0.58 * h
+            arrow(ax, (rx0, ry), (x - 0.012, ry), color=C_INK, lw=0.95, ms=3.9, z=6)
+            ax.text(0.5 * (rx0 + x - 0.01), y + 0.08 * h, "Reqs", ha="center", va="center",
+                    fontsize=4.7, color=C_INK, zorder=6)
+
+    def draw_cat_badge(ax, x, y, text, cat_key, w=0.35, h=0.105):
+        cs = CAT_STYLE[cat_key]
+        rbox(ax, x, y, w, h, fc=cs["color"], ec=cs["color"], lw=0.45, r=0.022, z=7)
+        ax.text(x + 0.5 * w, y + 0.5 * h, text, ha="center", va="center",
+                fontsize=5.4, fontweight="bold", color="#FFFFFF", zorder=8)
+
+    # --- Top-Left: NoDG Panel ---
+    nodg_x, nodg_y, nodg_w, nodg_h = 0.015, 0.705, 1.155, 0.655
+    rbox(ax_a, nodg_x, nodg_y, nodg_w, nodg_h,
+         fc=CAT_STYLE["nodg"]["fill"], ec=CAT_STYLE["nodg"]["color"], lw=0.88, r=0.032, z=1)
+    draw_cat_badge(ax_a, nodg_x + 0.028, nodg_y + nodg_h - 0.120, "NoDG", "nodg", w=0.335, h=0.102)
+    sch1_x, sch1_y, sch1_w, sch1_h = nodg_x + 0.59, nodg_y + 0.512, 0.525, 0.114
+    draw_scheduler(ax_a, sch1_x, sch1_y, sch1_w, sch1_h, req_label=True, req_len=0.19)
+    c1_x, c1_y, c1_w, c1_h = nodg_x + 0.090, nodg_y + 0.044, 0.865, 0.320
+    draw_instance_card(
+        ax_a, c1_x, c1_y, c1_w, c1_h, "Instance",
+        fc=C_INST_M_FC, ec="#4D5656", pattern="PDPDPDPD", stacked=True,
+    )
+    s1_bot = (sch1_x + 0.45 * sch1_w, sch1_y)
+    for tx, ty in [(c1_x + 0.34 * c1_w, c1_y + c1_h),
+                   (c1_x + 0.46 * c1_w + 0.025, c1_y + c1_h + 0.019),
+                   (c1_x + 0.58 * c1_w + 0.050, c1_y + c1_h + 0.038)]:
+        arrow(ax_a, s1_bot, (tx, ty + 0.005), color=C_INK, lw=0.58, ms=3.2, z=6)
+    ax_a.text(nodg_x + 0.960, nodg_y + 0.438, "Round robin", ha="center", va="center",
+              fontsize=4.7, color="#4A5568", zorder=6)
+
+    # --- Top-Right: FuDG Panel ---
+    fudg_x, fudg_y, fudg_w, fudg_h = 1.215, 0.705, 2.105, 0.655
+    rbox(ax_a, fudg_x, fudg_y, fudg_w, fudg_h,
+         fc=CAT_STYLE["fudg"]["fill"], ec=CAT_STYLE["fudg"]["color"], lw=0.88, r=0.032, z=1)
+    draw_cat_badge(ax_a, fudg_x + 0.028, fudg_y + fudg_h - 0.120, "FuDG", "fudg", w=0.335, h=0.102)
+    sch2_x, sch2_y, sch2_w, sch2_h = fudg_x + 0.88, fudg_y + 0.512, 0.545, 0.114
+    draw_scheduler(ax_a, sch2_x, sch2_y, sch2_w, sch2_h, req_label=True, req_len=0.22)
+    fp_x, fp_y, fp_w, fp_h = fudg_x + 0.052, fudg_y + 0.044, 0.760, 0.320
+    fd_x, fd_y, fd_w, fd_h = fudg_x + 1.240, fudg_y + 0.044, 0.760, 0.320
+    draw_instance_card(
+        ax_a, fp_x, fp_y, fp_w, fp_h, "Prefill Inst.",
+        fc=C_INST_P_FC, ec="#922B21", pattern="PPPPPPPP", stacked=True,
+    )
+    draw_instance_card(
+        ax_a, fd_x, fd_y, fd_w, fd_h, "Decode Inst.",
+        fc=C_INST_D_FC, ec="#1B4F72", pattern="DDDDDDDD", stacked=True,
+    )
+    draw_kv_block_arrow(ax_a, fp_x + fp_w + 0.082, fd_x - 0.028, fp_y + 0.128, label_y=fp_y + 0.258)
+    s2_bot = (sch2_x + 0.42 * sch2_w, sch2_y)
+    for tx, ty in [(fp_x + 0.40 * fp_w, fp_y + fp_h),
+                   (fp_x + 0.52 * fp_w + 0.025, fp_y + fp_h + 0.019),
+                   (fp_x + 0.64 * fp_w + 0.050, fp_y + fp_h + 0.038)]:
+        arrow(ax_a, s2_bot, (tx, ty + 0.005), color=C_INK, lw=0.58, ms=3.2, z=6)
+    ax_a.text(fudg_x + 1.26, fudg_y + 0.438, "Round robin", ha="center", va="center",
+              fontsize=4.7, color="#4A5568", zorder=6)
+
+    # --- Bottom-Left/Center: SeDG (RiftServe) Panel ---
+    sedg_x, sedg_y, sedg_w, sedg_h = 0.015, 0.012, 2.765, 0.655
+    rbox(ax_a, sedg_x, sedg_y, sedg_w, sedg_h,
+         fc=CAT_STYLE["sedg"]["fill"], ec=CAT_STYLE["sedg"]["color"], lw=1.02, r=0.032, z=1)
+    draw_cat_badge(ax_a, sedg_x + 0.028, sedg_y + sedg_h - 0.120, "SeDG (RiftServe)", "sedg", w=0.83, h=0.102)
+    sch3_x, sch3_y, sch3_w, sch3_h = sedg_x + 1.20, sedg_y + 0.522, 0.550, 0.112
+    draw_scheduler(ax_a, sch3_x, sch3_y, sch3_w, sch3_h, req_label=True, req_len=0.22)
+    sp_x, sp_y, sp_w, sp_h = sedg_x + 0.050, sedg_y + 0.125, 0.700, 0.312
+    sd_x, sd_y, sd_w, sd_h = sedg_x + 1.075, sedg_y + 0.125, 0.700, 0.312
+    sm_x, sm_y, sm_w, sm_h = sedg_x + 2.005, sedg_y + 0.125, 0.700, 0.312
+    draw_instance_card(
+        ax_a, sp_x, sp_y, sp_w, sp_h, "Prefill Inst.",
+        fc=C_INST_P_FC, ec="#922B21", pattern="PPPPPPPP", stacked=False,
+    )
+    draw_instance_card(
+        ax_a, sd_x, sd_y, sd_w, sd_h, "Decode Inst.",
+        fc=C_INST_D_FC, ec="#1B4F72", pattern="DDDDDDDD", stacked=False,
+    )
+    draw_instance_card(
+        ax_a, sm_x, sm_y, sm_w, sm_h, "Mixed Inst.",
+        fc=C_INST_M_FC, ec="#4D5656", pattern="PDPDPDPD", stacked=False,
+    )
+    draw_kv_block_arrow(ax_a, sp_x + sp_w + 0.028, sd_x - 0.028, sp_y + 0.118, label_y=sp_y + 0.242)
+
+    s3_bot_l = (sch3_x + 0.30 * sch3_w, sch3_y)
+    s3_bot_r = (sch3_x + 0.70 * sch3_w, sch3_y)
+    arrow(ax_a, s3_bot_l, (sp_x + 0.50 * sp_w, sp_y + sp_h + 0.005),
+          color=C_INK, lw=0.75, ms=3.5, ls="-", z=6)
+    arrow(ax_a, s3_bot_r, (sm_x + 0.50 * sm_w, sm_y + sm_h + 0.005),
+          color=CAT_STYLE["sedg"]["color"], lw=0.75, ms=3.5, ls="--", z=6)
+    ax_a.text(sedg_x + 1.86, sedg_y + 0.580, "Selective routing", ha="left", va="center",
+              fontsize=5.1, fontweight="bold", color=CAT_STYLE["sedg"]["text"], zorder=6)
+    ax_a.text(sedg_x + 0.52, sedg_y + 0.498, "Cold / long", ha="center", va="center",
+              fontsize=4.7, color="#34495E", style="italic", zorder=7)
+    ax_a.text(sedg_x + 2.36, sedg_y + 0.504, "Warm / short", ha="center", va="center",
+              fontsize=4.7, color=CAT_STYLE["sedg"]["text"], style="italic", zorder=7)
+
+    rail_y = sedg_y + 0.056
+    p_cx = sp_x + 0.5 * sp_w
+    d_cx = sd_x + 0.5 * sd_w
+    m_cx = sm_x + 0.5 * sm_w
+    for cx_card in (p_cx, m_cx):
+        ax_a.plot([cx_card, cx_card], [rail_y, sp_y - 0.005],
+                  color=CAT_STYLE["sedg"]["color"], ls="--", lw=0.68, zorder=5)
+    ax_a.plot([d_cx, d_cx], [rail_y + 0.032, sp_y - 0.005],
+              color=CAT_STYLE["sedg"]["color"], ls="--", lw=0.68, zorder=5)
+    arrow(ax_a, (p_cx, rail_y), (m_cx, rail_y),
+          color=CAT_STYLE["sedg"]["color"], lw=0.72, style="<|-|>", ms=3.4, ls="--", z=6)
+    ax_a.text(
+        d_cx, rail_y, " Elastic role switch (P \u2194 D \u2194 M) ",
+        ha="center", va="center", fontsize=5.0, fontweight="bold",
+        color=CAT_STYLE["sedg"]["text"],
+        bbox=dict(boxstyle="round,pad=0.06", fc=CAT_STYLE["sedg"]["fill"], ec="none"),
+        zorder=7,
+    )
+
+    # --- Bottom-Right Legend Box inside (a) ---
+    lg_x, lg_y, lg_w, lg_h = 2.825, 0.012, 0.495, 0.655
+    rbox(ax_a, lg_x, lg_y, lg_w, lg_h, fc="#FAFBFB", ec="#D5D8DC", lw=0.58, r=0.032, z=1)
+    ax_a.add_patch(Rectangle((lg_x + 0.045, lg_y + 0.495), 0.120, 0.088,
+                             facecolor=C_PREFILL, edgecolor="#1C2833", linewidth=0.48, zorder=4))
+    ax_a.text(lg_x + 0.192, lg_y + 0.539, "Prefill", ha="left", va="center",
+              fontsize=5.2, fontweight="bold", color=C_INK, zorder=5)
+    ax_a.add_patch(Rectangle((lg_x + 0.045, lg_y + 0.352), 0.120, 0.088,
+                             facecolor=C_DECODE, edgecolor="#1C2833", linewidth=0.48, zorder=4))
+    ax_a.text(lg_x + 0.192, lg_y + 0.396, "Decode", ha="left", va="center",
+              fontsize=5.2, fontweight="bold", color=C_INK, zorder=5)
+    ax_a.plot([lg_x + 0.045, lg_x + lg_w - 0.045], [lg_y + 0.292, lg_y + 0.292],
+              color="#D5D8DC", lw=0.52, zorder=3)
+    arrow(ax_a, (lg_x + 0.045, lg_y + 0.200), (lg_x + 0.180, lg_y + 0.200),
+          color=C_INK, lw=0.75, ms=3.3, ls="-", z=5)
+    ax_a.text(lg_x + 0.200, lg_y + 0.200, "PD\npath", ha="left", va="center",
+              fontsize=4.7, color="#2C3E50", linespacing=1.00, zorder=5)
+    arrow(ax_a, (lg_x + 0.045, lg_y + 0.078), (lg_x + 0.180, lg_y + 0.078),
+          color=CAT_STYLE["sedg"]["color"], lw=0.75, ms=3.3, ls="--", z=5)
+    ax_a.text(lg_x + 0.200, lg_y + 0.078, "Mixed\npath", ha="left", va="center",
+              fontsize=4.7, color=CAT_STYLE["sedg"]["text"], linespacing=1.00, zorder=5)
+
+    fig.text(
+        0.5, 0.012,
+        "(a) LLM Serving Paradigms (NoDG, FuDG, SeDG)",
+        ha="center", va="bottom", fontsize=7.0, fontweight="bold", color="#111111",
+    )
+    save_pdf(fig, "figure/01-introduction/fig1a_paradigms.pdf", force_draft=force_draft)
+
+
+# ===========================================================================
+# Figure 2: Unified Generative LLM Inference Workflow (Dense & MoE) + Metrics
+# Single-column unified diagram without subfigures (3.335 x 2.24 in)
 # ===========================================================================
 def build_fig2(force_draft: bool = False):
-    W, H = 3.335, 2.16
+    W, H = 3.335, 2.24
     fig, ax = make_canvas(W, H)
 
-    # Row (a): Co-Located Mixed + DVFS
-    y0, h0 = 1.66, 0.46
-    rbox(ax, 0.03, y0, W - 0.06, h0, fc=F_PANEL, ec=C_BORDER, lw=0.65, r=0.03, z=1)
-    ax.text(0.145, y0 + 0.23, "Req", ha="center", va="center", fontsize=6.4, fontweight="bold", color=C_INK, zorder=4)
-    arrow(ax, (0.25, y0 + 0.23), (0.335, y0 + 0.23), color=C_INK, lw=0.8, ms=4.8)
+    # -----------------------------------------------------------------------
+    # Geometry Constants
+    # -----------------------------------------------------------------------
+    # Left Single Transformer Layer zoom-in box (outside Prefill Stage)
+    zx0, zx1 = 0.025, 1.015
+    zw = zx1 - zx0
+    zy0, zy1 = 0.050, 2.210
+    zh = zy1 - zy0
 
-    rbox(ax, 0.345, y0 + 0.035, 1.66, 0.39, fc=F_AMBER, ec=C_AMBER, lw=0.85, r=0.03, z=2)
-    ax.text(1.175, y0 + 0.34, "Shared Clock $\\mathbf{f_M}$ (Compute + Mem-BW)", ha="center", va="center",
-            fontsize=5.8, fontweight="bold", color=T_AMBER, zorder=4)
-    tiles = [
-        (0.385, 0.40, F_RED,  C_RED,  T_RED,  "P chunk"),
-        (0.805, 0.36, F_BLUE, C_BLUE, T_BLUE, "D step"),
-        (1.185, 0.40, F_RED,  C_RED,  T_RED,  "P chunk"),
-        (1.605, 0.36, F_BLUE, C_BLUE, T_BLUE, "D step"),
+    # Right workflow columns (3 equal-width stacks + 2 wide KV channels)
+    bw = 0.485
+    cx0, cx1, cx2 = 1.418, 2.222, 3.032
+    cxs = (cx0, cx1, cx2)
+
+    pf_x0, pf_x1 = 1.135, 1.700
+    dc_x0, dc_x1 = 1.945, 3.310
+    y_st_bot, y_st_top = 0.455, 2.210
+    st_h = y_st_top - y_st_bot
+
+    # Block vertical layout inside workflow stacks (even rhythm from Embed to LM Head)
+    y_emb, h_emb = 1.500, 0.145
+    y_l1,  h_l1  = 1.265, 0.160
+    y_dots       = 1.190
+    y_ln,  h_ln  = 0.955, 0.160
+    y_lm,  h_lm  = 0.720, 0.145
+    y_out        = 0.545
+
+    # -----------------------------------------------------------------------
+    # Callout Cone & Dashed Lines: Left Zoom Box <-> Single "Layer 1" ONLY
+    # -----------------------------------------------------------------------
+    l1_left = cx0 - bw / 2.0
+    cone_pts = [
+        (zx1, zy1 - 0.035),
+        (l1_left, y_l1 + h_l1),
+        (l1_left, y_l1),
+        (zx1, zy0 + 0.035),
     ]
-    for tx, tw, fc, ec, tc, lbl in tiles:
-        rbox(ax, tx, y0 + 0.065, tw, 0.185, fc=fc, ec=ec, lw=0.7, r=0.02, z=3)
-        ax.text(tx + tw / 2, y0 + 0.158, lbl, ha="center", va="center", fontsize=6.3, fontweight="bold", color=tc, zorder=4)
+    ax.add_patch(Polygon(cone_pts, closed=True, facecolor=F_AMBER, edgecolor="none", alpha=0.28, zorder=0.5))
+    ax.plot([zx1, l1_left], [zy1 - 0.035, y_l1 + h_l1], color=C_AMBER, lw=0.78, ls="--", zorder=2.2)
+    ax.plot([zx1, l1_left], [zy0 + 0.035, y_l1], color=C_AMBER, lw=0.78, ls="--", zorder=2.2)
 
-    arrow(ax, (2.01, y0 + 0.23), (2.09, y0 + 0.23), color=C_RED, lw=0.9, ms=5.0)
-    rbox(ax, 2.10, y0 + 0.035, 1.18, 0.39, fc=F_RED, ec=C_RED, lw=0.8, r=0.03, z=2)
-    ax.text(2.69, y0 + 0.32, "Co-Location Energy Tax", ha="center", va="center", fontsize=6.2, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(2.69, y0 + 0.14, "Fused interf. (85\u2013100% at 4k)\n+ shared clock $f_M$", ha="center", va="center",
-            fontsize=5.6, color=C_INK, linespacing=1.15, zorder=4)
-    ax.text(W / 2, 1.565, "(a) Co-Located Mixed + DVFS (vLLM, DynamoLLM)", ha="center", va="center",
-            fontsize=6.8, fontweight="bold", color=C_INK, zorder=5)
+    # -----------------------------------------------------------------------
+    # Left Panel: Unified Single Transformer Layer (Dense vs. Sparse MoE)
+    # -----------------------------------------------------------------------
+    rbox(ax, zx0, zy0, zw, zh, fc="#FFFCF5", ec=C_AMBER, lw=0.92, r=0.035, z=1.5)
+    ax.text(0.5 * (zx0 + zx1), 2.132, "Transformer Layer", ha="center", va="center",
+            fontsize=5.65, fontweight="bold", color=T_AMBER, zorder=5)
 
-    # Row (b): Pure PD Disaggregation + Warm-APC Handoff
-    y1, h1 = 0.96, 0.49
-    rbox(ax, 0.03, y1, W - 0.06, h1, fc=F_PANEL, ec=C_BORDER, lw=0.65, r=0.03, z=1)
+    x_sp = 0.562
+    x_skip = 0.082
+    p_r = 0.050
 
-    # Mini warm-prefix APC bar on the left feeding P Pool
-    bx, by, bw, bh = 0.065, y1 + 0.17, 0.48, 0.16
-    rbox(ax, bx, by, 0.32, bh, fc=F_TEAL, ec=C_TEAL, lw=0.7, r=0.02, z=2)
-    ax.text(bx + 0.16, by + bh / 2, "APC", ha="center", va="center", fontsize=5.8, fontweight="bold", color=T_TEAL, zorder=4)
-    rbox(ax, bx + 0.33, by, 0.15, bh, fc=F_RED, ec=C_RED, lw=0.7, r=0.02, z=2)
-    ax.text(bx + 0.405, by + bh / 2, "$L_u$", ha="center", va="center", fontsize=5.7, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(bx + bw / 2, y1 + 0.41, "Prompt $L$", ha="center", va="center", fontsize=5.8, fontweight="bold", color=C_INK, zorder=4)
-    ax.text(bx + bw / 2, y1 + 0.085, "$L_u \\ll L$", ha="center", va="center", fontsize=5.7, color=T_TEAL, zorder=4)
-    arrow(ax, (bx + bw + 0.01, y1 + 0.25), (0.625, y1 + 0.25), color=C_INK, lw=0.75, ms=4.5)
+    # Input arrow into layer
+    arrow(ax, (x_sp, 2.045), (x_sp, 1.940), color=C_INK, lw=0.76, ms=3.5, z=4)
+    ax.text(x_sp + 0.085, 2.012, "In", ha="left", va="center", fontsize=4.85, fontweight="bold", color=C_INK, zorder=5)
 
-    rbox(ax, 0.635, y1 + 0.065, 0.46, 0.36, fc=F_RED, ec=C_RED, lw=0.85, r=0.03, z=2)
-    ax.text(0.865, y1 + 0.315, "P Pool", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(0.865, y1 + 0.16, "opt. $f_P$", ha="center", va="center", fontsize=6.1, color=C_INK, zorder=4)
+    # Self-Attention (GQA/MLA) + Side-mounted KV Cache R/W pill
+    sa_x, sa_w, sa_y, sa_h = 0.145, 0.835, 1.650, 0.285
+    rbox(ax, sa_x, sa_y, sa_w, sa_h, fc=F_BLUE, ec=C_BLUE, lw=0.80, r=0.028, z=3)
+    ax.text(sa_x + 0.245, sa_y + 0.186, "Self-Attn", ha="center", va="center",
+            fontsize=5.35, fontweight="bold", color=T_BLUE, zorder=4)
+    ax.text(sa_x + 0.245, sa_y + 0.086, "(GQA / MLA)", ha="center", va="center",
+            fontsize=4.70, color=C_INK, zorder=4)
 
-    arrow(ax, (1.105, y1 + 0.245), (1.585, y1 + 0.245), color=C_RED, lw=1.15, ms=5.4)
-    ax.text(1.345, y1 + 0.365, "Full-$\\mathbf{L}$ KV", ha="center", va="center", fontsize=6.1, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(1.345, y1 + 0.125, "PCIe/NVLink\nhandoff", ha="center", va="center", fontsize=5.7, color=T_RED, linespacing=1.06, zorder=4)
+    # Side-mounted KV Cache R/W pill inside Self-Attention block
+    kv_x, kv_w, kv_y, kv_h = sa_x + 0.575, 0.232, sa_y + 0.036, sa_h - 0.072
+    rbox(ax, kv_x, kv_y, kv_w, kv_h, fc=F_TEAL, ec=C_TEAL, lw=0.70, r=0.020, z=4)
+    ax.text(kv_x + kv_w / 2.0, kv_y + 0.145, "KV", ha="center", va="center",
+            fontsize=4.95, fontweight="bold", color=T_TEAL, zorder=5)
+    ax.text(kv_x + kv_w / 2.0, kv_y + 0.062, "R/W", ha="center", va="center",
+            fontsize=4.55, fontweight="bold", color=C_TEAL, zorder=5)
+    arrow(ax, (sa_x + 0.482, sa_y + sa_h / 2.0), (kv_x - 0.004, sa_y + sa_h / 2.0),
+          color=C_TEAL, lw=0.78, style="<|-|>", ms=3.2, z=5)
 
-    rbox(ax, 1.595, y1 + 0.065, 0.46, 0.36, fc=F_BLUE, ec=C_BLUE, lw=0.85, r=0.03, z=2)
-    ax.text(1.825, y1 + 0.315, "D Pool", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_BLUE, zorder=4)
-    ax.text(1.825, y1 + 0.16, "opt. $f_D$", ha="center", va="center", fontsize=6.1, color=C_INK, zorder=4)
+    # Residual Add (+) #1
+    p1_y = 1.525
+    arrow(ax, (x_sp, sa_y), (x_sp, p1_y + p_r + 0.004), color=C_INK, lw=0.76, ms=3.4, z=4)
+    ax.add_patch(Circle((x_sp, p1_y), p_r, facecolor="#FFFFFF", edgecolor=C_INK, linewidth=0.76, zorder=5))
+    ax.text(x_sp, p1_y - 0.002, "+", ha="center", va="center", fontsize=6.5, fontweight="bold", color=C_INK, zorder=6)
+    # Skip connection 1 around Self-Attention
+    ax.plot([x_sp, x_skip, x_skip], [2.000, 2.000, p1_y], color=C_GRAY, lw=0.68, zorder=3)
+    arrow(ax, (x_skip, p1_y), (x_sp - p_r - 0.004, p1_y), color=C_GRAY, lw=0.68, ms=3.3, z=4)
 
-    arrow(ax, (2.065, y1 + 0.245), (2.135, y1 + 0.245), color=C_RED, lw=0.9, ms=4.8)
-    rbox(ax, 2.145, y1 + 0.045, 1.135, 0.40, fc=F_RED, ec=C_RED, lw=0.8, r=0.03, z=2)
-    ax.text(2.712, y1 + 0.335, "Handoff & Silo Tax", ha="center", va="center", fontsize=6.2, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(2.712, y1 + 0.155, "Warm APC & short reqs\npay KV + rigid P/D split", ha="center", va="center",
-            fontsize=5.8, color=C_INK, linespacing=1.15, zorder=4)
-    ax.text(W / 2, 0.865, "(b) Pure PD Disaggregation + DVFS (DistServe, GreenLLM)", ha="center", va="center",
-            fontsize=6.8, fontweight="bold", color=C_INK, zorder=5)
+    # Unified FFN / MoE Dashed Container
+    ffn_x, ffn_w, ffn_y, ffn_h = 0.145, 0.835, 0.345, 1.035
+    arrow(ax, (x_sp, p1_y - p_r), (x_sp, ffn_y + ffn_h + 0.004), color=C_INK, lw=0.76, ms=3.4, z=4)
+    rbox(ax, ffn_x, ffn_y, ffn_w, ffn_h, fc="#FFFFFF", ec="#7F8C8D", lw=0.70, ls="--", r=0.028, z=2.5)
 
-    # Row (c): RiftServe Power-Aware SeDG + Slack DVFS + Warm-Standby (W)
-    y2, h2 = 0.17, 0.58
-    rbox(ax, 0.03, y2, W - 0.06, h2, fc="#F4F8FB", ec=C_BLUE, lw=0.85, r=0.03, z=1)
+    # Top Branch: Dense Full FFN
+    dn_x, dn_w, dn_y, dn_h = ffn_x + 0.036, ffn_w - 0.072, 1.065, 0.275
+    rbox(ax, dn_x, dn_y, dn_w, dn_h, fc=F_AMBER, ec=C_AMBER, lw=0.78, r=0.024, z=3)
+    rbox(ax, dn_x + 0.024, dn_y + 0.068, 0.275, 0.138, fc=C_AMBER, ec=C_AMBER, lw=0.4, r=0.018, z=4)
+    ax.text(dn_x + 0.162, dn_y + 0.137, "Dense", ha="center", va="center",
+            fontsize=4.95, fontweight="bold", color="#FFFFFF", zorder=5)
+    ax.text(dn_x + 0.525, dn_y + 0.180, "Full FFN", ha="center", va="center",
+            fontsize=5.35, fontweight="bold", color=T_AMBER, zorder=5)
+    ax.text(dn_x + 0.525, dn_y + 0.082, "(all weights)", ha="center", va="center",
+            fontsize=4.55, color=C_INK, zorder=5)
 
-    rbox(ax, 0.075, y2 + 0.06, 0.77, 0.46, fc=F_TEAL, ec=C_TEAL, lw=0.85, r=0.03, z=2)
-    ax.text(0.46, y2 + 0.40, "APC-Aware", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(0.46, y2 + 0.27, "SeDG Gate", ha="center", va="center", fontsize=6.4, fontweight="bold", color=T_TEAL, zorder=4)
-    ax.text(0.46, y2 + 0.13, "($\\tau$, $h_{\\mathrm{keep}}$)", ha="center", va="center", fontsize=6.0, color=C_INK, zorder=4)
+    # Subtle "or" divider
+    y_div = 1.005
+    ax.plot([ffn_x + 0.065, ffn_x + ffn_w - 0.065], [y_div, y_div], color="#D5D8DC", lw=0.62, ls=":", zorder=3)
+    ax.text(ffn_x + ffn_w / 2.0, y_div, "or", ha="center", va="center",
+            fontsize=4.75, fontweight="bold", color=C_GRAY,
+            bbox=dict(boxstyle="round,pad=0.07", fc="#FFFFFF", ec="none"), zorder=4)
 
-    arrow(ax, (0.85, y2 + 0.37), (1.005, y2 + 0.41), color=C_RED, lw=0.85, ms=4.8)
-    arrow(ax, (0.85, y2 + 0.20), (1.005, y2 + 0.165), color=C_AMBER, lw=0.85, ms=4.8)
+    # Bottom Branch: Sparse MoE (Router -> Top-k Experts)
+    mo_x, mo_w, mo_y, mo_h = ffn_x + 0.036, ffn_w - 0.072, 0.382, 0.560
+    rbox(ax, mo_x, mo_y, mo_w, mo_h, fc="#F2FBF9", ec=C_TEAL, lw=0.76, r=0.024, z=3)
+    # Row 1 inside MoE: MoE badge + Router (Top-k)
+    rbox(ax, mo_x + 0.024, mo_y + 0.375, 0.215, 0.142, fc=C_TEAL, ec=C_TEAL, lw=0.4, r=0.018, z=4)
+    ax.text(mo_x + 0.132, mo_y + 0.446, "MoE", ha="center", va="center",
+            fontsize=4.95, fontweight="bold", color="#FFFFFF", zorder=5)
+    rt_x, rt_w, rt_y, rt_h = mo_x + 0.262, 0.476, mo_y + 0.372, 0.148
+    rbox(ax, rt_x, rt_y, rt_w, rt_h, fc="#FFFFFF", ec=C_TEAL, lw=0.70, r=0.018, z=4)
+    ax.text(rt_x + rt_w / 2.0, rt_y + rt_h / 2.0, "Router (Top-k)", ha="center", va="center",
+            fontsize=4.75, fontweight="bold", color=T_TEAL, zorder=5)
 
-    rbox(ax, 1.015, y2 + 0.315, 0.68, 0.205, fc=F_RED, ec=C_RED, lw=0.8, r=0.025, z=2)
-    ax.text(1.355, y2 + 0.418, "P @ Slack $f_P$", ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_RED, zorder=4)
+    # Row 2 inside MoE: 4 Expert boxes (E1, E3 active; E2, E4 dimmed dashed)
+    exp_w, exp_h = 0.155, 0.175
+    exp_y = mo_y + 0.042
+    exp_xs = [mo_x + 0.034 + i * 0.180 for i in range(4)]
+    exp_active = [True, False, True, False]
+    bus_y = mo_y + 0.295
 
-    arrow(ax, (1.70, y2 + 0.418), (1.925, y2 + 0.418), color=C_BLUE, lw=0.85, ms=4.8)
-    ax.text(1.812, y2 + 0.488, "KV", ha="center", va="center", fontsize=6.2, fontweight="bold", color=T_BLUE, zorder=4)
+    # Routing bus from Router down exclusively to active Top-k experts (E1, E3)
+    rt_cx = rt_x + rt_w / 2.0
+    bus_x0 = min(exp_xs[0] + exp_w / 2.0, rt_cx)
+    bus_x1 = max(exp_xs[2] + exp_w / 2.0, rt_cx)
+    ax.plot([rt_cx, rt_cx], [rt_y, bus_y], color=C_TEAL, lw=0.76, zorder=4)
+    ax.plot([bus_x0, bus_x1], [bus_y, bus_y], color=C_TEAL, lw=0.76, zorder=4)
 
-    rbox(ax, 1.935, y2 + 0.315, 0.68, 0.205, fc=F_BLUE, ec=C_BLUE, lw=0.8, r=0.025, z=2)
-    ax.text(2.275, y2 + 0.418, "D @ Slack $f_D$", ha="center", va="center", fontsize=6.3, fontweight="bold", color=T_BLUE, zorder=4)
+    for i, (ex, is_act) in enumerate(zip(exp_xs, exp_active), start=1):
+        if is_act:
+            rbox(ax, ex, exp_y, exp_w, exp_h, fc=F_TEAL, ec=C_TEAL, lw=0.80, r=0.018, z=4)
+            ax.text(ex + exp_w / 2.0, exp_y + exp_h / 2.0, f"E{i}", ha="center", va="center",
+                    fontsize=5.15, fontweight="bold", color=T_TEAL, zorder=5)
+            arrow(ax, (ex + exp_w / 2.0, bus_y), (ex + exp_w / 2.0, exp_y + exp_h + 0.003),
+                  color=C_TEAL, lw=0.76, ms=3.1, z=5)
+        else:
+            rbox(ax, ex, exp_y, exp_w, exp_h, fc=F_GRAY, ec="#95A5A6", lw=0.64, ls="--", r=0.018, z=4)
+            ax.text(ex + exp_w / 2.0, exp_y + exp_h / 2.0, f"E{i}", ha="center", va="center",
+                    fontsize=5.05, color="#7F8C8D", zorder=5)
 
-    rbox(ax, 1.015, y2 + 0.06, 1.60, 0.215, fc=F_AMBER, ec=C_AMBER, lw=0.8, r=0.025, z=2)
-    ax.text(1.815, y2 + 0.168, "M @ Slack $f_M$ (Warm APC / Short)", ha="center", va="center",
-            fontsize=6.2, fontweight="bold", color=T_AMBER, zorder=4)
+    # Residual Add (+) #2 + Output arrow
+    p2_y = 0.220
+    arrow(ax, (x_sp, ffn_y), (x_sp, p2_y + p_r + 0.004), color=C_INK, lw=0.76, ms=3.4, z=4)
+    ax.add_patch(Circle((x_sp, p2_y), p_r, facecolor="#FFFFFF", edgecolor=C_INK, linewidth=0.76, zorder=5))
+    ax.text(x_sp, p2_y - 0.002, "+", ha="center", va="center", fontsize=6.5, fontweight="bold", color=C_INK, zorder=6)
+    # Skip connection 2 around FFN/MoE container
+    ax.plot([x_sp, x_skip, x_skip], [1.430, 1.430, p2_y], color=C_GRAY, lw=0.68, zorder=3)
+    arrow(ax, (x_skip, p2_y), (x_sp - p_r - 0.004, p2_y), color=C_GRAY, lw=0.68, ms=3.3, z=4)
 
-    rbox(ax, 2.665, y2 + 0.05, 0.60, 0.48, fc=F_GRAY, ec=C_GRAY, lw=0.85, ls="--", r=0.03, z=2)
-    ax.text(2.965, y2 + 0.445, "W (Standby)", ha="center", va="center", fontsize=5.7, fontweight="bold", color=T_GRAY, zorder=4)
-    ax.text(2.965, y2 + 0.328, "L20 / A800", ha="center", va="center", fontsize=5.5, fontweight="bold", color=T_GRAY, zorder=4)
-    ax.text(2.965, y2 + 0.212, "35 / 55 W", ha="center", va="center", fontsize=5.8, fontweight="bold", color=C_TEAL, zorder=4)
-    ax.text(2.965, y2 + 0.102, "32.9 / 5.7 ms", ha="center", va="center", fontsize=5.3, color=T_GRAY, zorder=4)
+    arrow(ax, (x_sp, p2_y - p_r), (x_sp, 0.072), color=C_INK, lw=0.76, ms=3.5, z=4)
+    ax.text(x_sp + 0.085, 0.112, "Out", ha="left", va="center", fontsize=4.85, fontweight="bold", color=C_INK, zorder=5)
 
-    ax.text(W / 2, 0.068, "(c) RiftServe: Power-Aware SeDG, Slack DVFS & Warm-Standby (W)", ha="center", va="center",
-            fontsize=6.15, fontweight="bold", color=T_BLUE, zorder=5)
+    # -----------------------------------------------------------------------
+    # Right Area: Two-Phase Autoregressive Inference Workflow
+    # -----------------------------------------------------------------------
+    rbox(ax, pf_x0, y_st_bot, pf_x1 - pf_x0, st_h, fc="#FFF8F6", ec=C_RED, lw=0.80, r=0.032, z=1.5)
+    rbox(ax, dc_x0, y_st_bot, dc_x1 - dc_x0, st_h, fc="#F4F9FD", ec=C_BLUE, lw=0.80, r=0.032, z=1.5)
+
+    # Stage Headers + Lightweight Bottleneck Subtitles
+    ax.text(cx0, 2.132, "Prefill", ha="center", va="center",
+            fontsize=6.0, fontweight="bold", color=T_RED, zorder=5)
+    ax.text(cx0, 2.036, "(L\u00d7L, Comp.)", ha="center", va="center",
+            fontsize=4.65, color=C_RED, zorder=5)
+
+    ax.text(0.5 * (cx1 + cx2), 2.132, "Decoding Stage", ha="center", va="center",
+            fontsize=6.0, fontweight="bold", color=T_BLUE, zorder=5)
+    ax.text(0.5 * (cx1 + cx2), 2.036, "(1 \u00d7 C, Mem-BW-bound)", ha="center", va="center",
+            fontsize=4.80, color=C_BLUE, zorder=5)
+
+    # Input tokens above Embed
+    ax.text(cx0, 1.835, "\"OSDI '27\nis held in\"", ha="center", va="center",
+            fontsize=4.95, fontweight="bold", color=C_INK, linespacing=1.08, zorder=5)
+    arrow(ax, (cx0, 1.748), (cx0, y_emb + h_emb + 0.005), color=C_INK, lw=0.70, ms=3.4, z=5)
+
+    ax.text(cx1, 1.800, "\"Baltimore\"", ha="center", va="center",
+            fontsize=4.95, fontweight="bold", color=T_RED, zorder=5)
+    arrow(ax, (cx1, 1.755), (cx1, y_emb + h_emb + 0.005), color=C_INK, lw=0.70, ms=3.4, z=5)
+
+    ax.text(cx2, 1.800, "\", MD\"", ha="center", va="center",
+            fontsize=5.05, fontweight="bold", color=T_BLUE, zorder=5)
+    arrow(ax, (cx2, 1.755), (cx2, y_emb + h_emb + 0.005), color=C_INK, lw=0.70, ms=3.4, z=5)
+
+    # Draw the 3 model stacks
+    for idx, cx in enumerate(cxs):
+        bx = cx - bw / 2.0
+        # Embed
+        rbox(ax, bx, y_emb, bw, h_emb, fc="#FFFFFF", ec="#7F8C8D", lw=0.66, r=0.024, z=3)
+        ax.text(cx, y_emb + h_emb / 2.0, "Embed", ha="center", va="center",
+                fontsize=5.25, color=C_INK, zorder=4)
+        arrow(ax, (cx, y_emb), (cx, y_l1 + h_l1 + 0.004), color=C_INK, lw=0.66, ms=3.3, z=4)
+
+        # Layer 1 (Prefill col highlighted to match left Transformer Layer zoom box)
+        if idx == 0:
+            rbox(ax, bx, y_l1, bw, h_l1, fc=F_AMBER, ec=C_AMBER, lw=1.08, r=0.024, z=3.5)
+            ax.text(cx, y_l1 + h_l1 / 2.0, "Layer 1", ha="center", va="center",
+                    fontsize=5.25, fontweight="bold", color=T_AMBER, zorder=4.5)
+        else:
+            rbox(ax, bx, y_l1, bw, h_l1, fc="#FEF5E7", ec="#C89D5C", lw=0.66, r=0.024, z=3)
+            ax.text(cx, y_l1 + h_l1 / 2.0, "Layer 1", ha="center", va="center",
+                    fontsize=5.25, color=C_INK, zorder=4)
+
+        # Ellipsis
+        for dy_dot in (0.028, 0.0, -0.028):
+            ax.add_patch(Circle((cx, y_dots + dy_dot), 0.009, facecolor=C_GRAY, edgecolor="none", zorder=4))
+
+        # Layer n
+        rbox(ax, bx, y_ln, bw, h_ln, fc="#FEF5E7", ec="#C89D5C", lw=0.66, r=0.024, z=3)
+        ax.text(cx, y_ln + h_ln / 2.0, "Layer n", ha="center", va="center",
+                fontsize=5.25, color=C_INK, zorder=4)
+        arrow(ax, (cx, y_ln), (cx, y_lm + h_lm + 0.004), color=C_INK, lw=0.66, ms=3.3, z=4)
+
+        # LM Head
+        rbox(ax, bx, y_lm, bw, h_lm, fc="#FFFFFF", ec="#7F8C8D", lw=0.66, r=0.024, z=3)
+        ax.text(cx, y_lm + h_lm / 2.0, "LM Head", ha="center", va="center",
+                fontsize=5.10, color=C_INK, zorder=4)
+
+    # Single newly generated output tokens below LM Head
+    out_specs = [
+        (cx0, "\"Baltimore\"", T_RED),
+        (cx1, "\", MD\"",       T_BLUE),
+        (cx2, "\", USA\"",      T_BLUE),
+    ]
+    for cx, tok_txt, tc in out_specs:
+        arrow(ax, (cx, y_lm), (cx, y_out + 0.048), color=C_INK, lw=0.64, ms=3.2, z=4)
+        ax.text(cx, y_out, tok_txt, ha="center", va="center",
+                fontsize=4.95, fontweight="bold", color=tc, zorder=5)
+
+    # Subtle continuation ellipsis on the far right of Decode 2
+    ax.text(3.268, y_out, "\u2026", ha="center", va="center", fontsize=6.0, fontweight="bold", color=C_GRAY, zorder=5)
+
+    # Autoregressive single-token feedback paths (routed cleanly outside KV pills & Decoding border)
+    def draw_feedback(x_start, x_stem, x_dst):
+        y_top_rail = 1.920
+        ax.plot([x_start, x_stem, x_stem, x_dst], [y_out, y_out, y_top_rail, y_top_rail],
+                color="#7F8C8D", lw=0.66, zorder=2.6)
+        arrow(ax, (x_dst, y_top_rail), (x_dst, 1.845), color="#7F8C8D", lw=0.66, ms=3.3, z=3)
+
+    draw_feedback(cx0 + 0.245, 1.912, cx1)
+    draw_feedback(cx1 + 0.155, 2.745, cx2)
+
+    # Per-layer horizontal KV Cache arrows (2-line compact pills: KV / (L) and KV / (L+1))
+    def draw_kv(x0, x1, yc, label, pill_cx):
+        arrow(ax, (x0, yc), (x1, yc), color=C_TEAL, lw=1.08, ms=4.0, z=5)
+        ax.text(
+            pill_cx, yc, label, ha="center", va="center",
+            fontsize=4.45, fontweight="bold", color=T_TEAL, linespacing=1.02,
+            bbox=dict(boxstyle="round,pad=0.10", fc=F_TEAL, ec=C_TEAL, lw=0.52),
+            zorder=6,
+        )
+
+    for yc_layer in (y_l1 + h_l1 / 2.0, y_ln + h_ln / 2.0):
+        draw_kv(cx0 + bw / 2.0 + 0.006, cx1 - bw / 2.0 - 0.006, yc_layer, "KV\n(L)", 1.790)
+        draw_kv(cx1 + bw / 2.0 + 0.006, cx2 - bw / 2.0 - 0.006, yc_layer, "KV\n(L+1)", 2.598)
+
+    # -----------------------------------------------------------------------
+    # Latency Metric Rulers (strictly under Prefill + Decoding ONLY!)
+    # -----------------------------------------------------------------------
+    def draw_metric_bar(x0, x1, yc, label, fc, ec, tc, fs=5.15):
+        ax.plot([x0, x0], [yc - 0.035, yc + 0.035], color=ec, lw=0.70, zorder=4)
+        ax.plot([x1, x1], [yc - 0.035, yc + 0.035], color=ec, lw=0.70, zorder=4)
+        arrow(ax, (x0, yc), (x1, yc), color=ec, lw=0.78, style="<|-|>", ms=3.6, z=4)
+        ax.text(
+            0.5 * (x0 + x1), yc, label, ha="center", va="center",
+            fontsize=fs, fontweight="bold", color=tc,
+            bbox=dict(boxstyle="round,pad=0.13", fc=fc, ec=ec, lw=0.52),
+            zorder=6,
+        )
+
+    y_m1 = 0.315
+    draw_metric_bar(pf_x0, pf_x1, y_m1, "TTFT", F_RED, C_RED, T_RED, fs=5.20)
+    draw_metric_bar(cx1 - bw / 2.0, cx1 + bw / 2.0, y_m1, "TBT", F_BLUE, C_BLUE, T_BLUE, fs=5.10)
+    draw_metric_bar(cx2 - bw / 2.0, cx2 + bw / 2.0, y_m1, "TBT", F_BLUE, C_BLUE, T_BLUE, fs=5.10)
+
+    y_m2 = 0.120
+    draw_metric_bar(
+        pf_x0, dc_x1, y_m2,
+        "E2E = TTFT + (K\u22121)\u00b7TPOT",
+        "#EEF2F5", C_INK, C_INK, fs=5.20,
+    )
 
     save_pdf(fig, "figure/02-background/fig2_llm_dvfs_background.pdf", force_draft=force_draft)
 
@@ -489,10 +914,11 @@ def main():
         help="Overwrite PDFs even if companion Visio (.vsdx/.vsd) source files exist.",
     )
     args = parser.parse_args()
+    build_fig1a(force_draft=args.force_draft)
     build_fig2(force_draft=args.force_draft)
     build_fig5(force_draft=args.force_draft)
     build_fig6(force_draft=args.force_draft)
-    print("All 3 vector schematic PDFs processed successfully.")
+    print("All 4 vector schematic PDFs processed successfully.")
 
 
 if __name__ == "__main__":

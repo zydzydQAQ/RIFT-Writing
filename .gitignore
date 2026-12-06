@@ -8,8 +8,6 @@
 *.fdb_latexmk
 *.synctex.gz
 body/*.aux
-generated/*.aux
-qa_pages/
 dist/
 __pycache__/
 *.pyc

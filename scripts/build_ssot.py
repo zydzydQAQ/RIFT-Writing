@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Single-Source-of-Truth (SSOT) generator for RIFT OSDI '27 paper.
+"""Single-Source-of-Truth (SSOT) generator for RiftServe OSDI '27 paper.
 
-Reads strictly read-only from:
-  - /data/rift-results/osdi27_v3/ (primary v3 profiles, exp0, exp1*, exp2c, exp6_scaleout*,
-    gate_live_3pt, live Stage 1 exp2_aligned_rate_scale, and live Stages 2-7 with transparent
-    des_preview fallback when live stages are pending)
-  - /data/rift-results/osdi27/{exp7_live_l2_tp_bench_{14b,30b_fp8}.json,E_temporal_window.csv,F_l2_tp_scale.csv,G_mismatch_25pct.csv} (Sec. 7 negative findings)
-  - /root/RIFT (git SHA and exact core LOC counts)
+Reads strictly read-only from the finalized dual-hardware experimental artifacts
+(structured `<RIFT>/artifacts/{l20,a800,motivation}` or legacy `/data/rift-results`)
+and codebase LOC statistics, enforcing scientific integrity guards C1--C4.
 
 Emits:
-  1. generated/generated_metrics.tex
-  2. 7 publication-grade 1:1 vector PDF data figures (fig1, fig3, fig4, fig7, fig8, fig9, fig10)
+  1. 7 publication-grade 1:1 vector PDF data figures (fig1b, fig3, fig4, fig7, fig8, fig9, fig10;
+     auto-locked when companion Origin .opju/.opj sources exist unless --force-draft is passed)
      + Origin-ready CSV bundles, checksums.json, and MANIFEST.md under origin_data/
+  2. dist/metrics_reference.txt (gitignored local-only plain-text `key = value` lookup table
+     for verifying prose and table numbers; NOT for LaTeX \\input)
 """
 
 from __future__ import annotations
@@ -175,32 +174,27 @@ def _stage_paths(filename: str) -> Tuple[Path, Path, Path, Path]:
         V3_DIURNAL_DIR / "exp4_des_preview_timeseries",
     )
 
-GEN_DIR = ROOT_DIR / "generated"
+DIST_DIR = ROOT_DIR / "dist"
 FIG_INTRO = ROOT_DIR / "figure/01-introduction"
 FIG_MOT = ROOT_DIR / "figure/03-motivation"
 FIG_EVAL = ROOT_DIR / "figure/06-evaluation"
 ORIGIN_DATA_DIR = ROOT_DIR / "origin_data"
 
-for d in [GEN_DIR, FIG_INTRO, FIG_MOT, FIG_EVAL, ORIGIN_DATA_DIR]:
+for d in [FIG_INTRO, FIG_MOT, FIG_EVAL, ORIGIN_DATA_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
 ORIGIN_FIG_SPECS = [
     {
-        "stem": "fig1_intro_pareto",
-        "pdf": "figure/01-introduction/fig1_intro_pareto.pdf",
-        "figsize_in": (7.000, 2.54),
-        "col_type": "Double-column (双栏)",
-        "title": "Fig. 1: LLM Serving Paradigms (NoDG/FuDG/SeDG) & Live 8×L20 Energy-SAR Pareto Frontier",
+        "stem": "fig1b_intro_pareto",
+        "pdf": "figure/01-introduction/fig1b_intro_pareto.pdf",
+        "figsize_in": (3.335, 1.62),
+        "col_type": "Single-column (单栏，与 Visio 图 1a 上下堆叠)",
+        "title": "Fig. 1(b): Live 8×L20 Energy-SAR Pareto Frontier (Origin .opju)",
         "panels": [
-            (
-                "(a) Serving Paradigms",
-                "pareto_systems.csv",
-                "EcoServe-style 2+1 scheduling topology schematic contrasting NoDG, FuDG, and SeDG (3-pool selective routing + elastic role switch).",
-            ),
             (
                 "(b) Live 8×L20 Pareto Frontier",
                 "pareto_systems.csv",
-                "2D scatter: SAR >= 90% coverage (%) vs. GPU energy saving (%) with paradigm outer rings, GPreempt-style categorized citations, prior-art frontier (GreenLLM -> DistServe), and RiftServe (SeDG) strict dominance.",
+                "2D scatter: SAR >= 90% pass rate (%) vs. passing-cell GPU energy saving (%) starting at 0%, with paradigm outer rings (NoDG/FuDG/SeDG), GPreempt-style black-framed reference box, prior-art frontier (GreenLLM -> DistServe), and RiftServe (SeDG) strict dominance.",
             ),
         ],
     },
@@ -551,21 +545,21 @@ def place_rich_text(
     return ab
 
 
-def build_fig1_composite(
+def build_fig1b_pareto(
     agg_rows: List[dict],
     prior_pts: List[Tuple[str, float, float]],
     frontier_ordered: List[Tuple[float, float, str]],
     force_draft: bool = False,
 ) -> None:
-    """Build Fig. 1 (7.000 x 2.54 in): (a) EcoServe-style NoDG/FuDG/SeDG + (b) Live L20 Pareto."""
+    """Build Fig. 1(b) (3.066 x 2.54 in, Origin .opju data panel): Live 8xL20 Pareto + classified refs."""
     cite_map = load_bibcite_map()
     c_num = lambda key: f"[{cite_map.get(key, '?')}]"
 
-    # Unified colorblind & grayscale-safe category accents (binding (a) <-> (b))
+    # Unified colorblind & grayscale-safe category accents (binding Fig. 1(a) Visio <-> Fig. 1(b) Origin)
     CAT_STYLE = {
-        "nodg": {"name": "NoDG", "color": "#D68910", "fill": "#FFFCF4", "text": "#7E5109"},
-        "fudg": {"name": "FuDG", "color": "#16A085", "fill": "#F4FCFA", "text": "#0E6655"},
-        "sedg": {"name": "SeDG", "color": "#1B4F72", "fill": "#F2F8FD", "text": "#154360"},
+        "nodg": {"name": "NoDG", "color": "#D68910", "text": "#7E5109"},
+        "fudg": {"name": "FuDG", "color": "#16A085", "text": "#0E6655"},
+        "sedg": {"name": "SeDG", "color": "#1B4F72", "text": "#154360"},
     }
     SYS_CAT = {
         "vllm": "nodg",
@@ -577,284 +571,19 @@ def build_fig1_composite(
     }
     C_CITE_RED = "#B03A2E"
     C_INK = "#1C2833"
-    C_PREFILL = "#F1948A"   # Light coral (high luminance ~0.69 in grayscale)
-    C_DECODE = "#2E6B9E"    # Deep steel-blue (low luminance ~0.39 in grayscale)
-    C_SCHED_FC = "#FDF2E9"
-    C_SCHED_EC = "#9C640C"
-    C_MODEL_FC = "#FEF9E7"
-    C_MODEL_EC = "#7D6608"
-    C_INST_M_FC = "#F2F4F4"
-    C_INST_P_FC = "#FDEDEC"
-    C_INST_D_FC = "#EBF5FB"
 
-    W_FIG, H_FIG = 7.000, 2.54
+    W_FIG, H_FIG = 3.335, 1.62
     fig = plt.figure(figsize=(W_FIG, H_FIG), dpi=300)
 
-    # =========================================================================
-    # Panel (a): EcoServe-style 2+1 Serving Paradigms Schematic (NoDG/FuDG/SeDG)
-    # =========================================================================
-    ax_a_rect = [0.004, 0.088, 0.546, 0.902]  # 3.822 x 2.291 in
-    ax_a = fig.add_axes(ax_a_rect)
-    AW = ax_a_rect[2] * W_FIG
-    AH = ax_a_rect[3] * H_FIG
-    ax_a.set_xlim(0.0, AW)
-    ax_a.set_ylim(0.0, AH)
-    ax_a.axis("off")
-
-    def rbox(ax, x, y, w, h, fc="#FFFFFF", ec="#5D6D7E", lw=0.75, ls="-", r=0.04, z=2):
-        pad = min(r, w * 0.28, h * 0.28)
-        patch = FancyBboxPatch(
-            (x + pad, y + pad),
-            max(w - 2 * pad, 1e-4),
-            max(h - 2 * pad, 1e-4),
-            boxstyle=f"round,pad={pad},rounding_size={pad}",
-            facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z,
-        )
-        ax.add_patch(patch)
-        return patch
-
-    def draw_arrow(ax, p0, p1, color=C_INK, lw=0.85, style="-|>", ms=5.0, ls="-", rad=0.0, z=6):
-        arr = FancyArrowPatch(
-            p0, p1, arrowstyle=style, mutation_scale=ms, color=color,
-            linewidth=lw, linestyle=ls, connectionstyle=f"arc3,rad={rad}",
-            shrinkA=0.0, shrinkB=0.0, zorder=z,
-        )
-        ax.add_patch(arr)
-        return arr
-
-    def draw_kv_block_arrow(ax, x0, x1, yc, label_y=None):
-        """EcoServe-style horizontal filled block arrow for KVCache Transfer."""
-        head_w = min(0.085, (x1 - x0) * 0.36)
-        shaft_h = 0.042
-        head_h = 0.082
-        xm = x1 - head_w
-        pts = [
-            (x0, yc - shaft_h),
-            (xm, yc - shaft_h),
-            (xm, yc - head_h),
-            (x1, yc),
-            (xm, yc + head_h),
-            (xm, yc + shaft_h),
-            (x0, yc + shaft_h),
-        ]
-        poly = Polygon(pts, closed=True, facecolor="#E5E8E8", edgecolor="#4D5656", linewidth=0.68, zorder=5)
-        ax.add_patch(poly)
-        ly = label_y if label_y is not None else yc + 0.145
-        ax.text(
-            0.5 * (x0 + x1), ly, "KVCache\nTransfer",
-            ha="center", va="center", fontsize=5.6, color="#2C3E50",
-            linespacing=1.02, zorder=6,
-        )
-
-    def draw_instance_card(ax, x, y, w, h, title, fc, ec, pattern, stacked=False):
-        """Draw single or 3-deep stacked EcoServe-style Instance card with LLM Model & P/D bar."""
-        if stacked:
-            for k in (2, 1):
-                ox, oy = k * 0.036, k * 0.030
-                rbox(ax, x + ox, y + oy, w, h, fc=fc, ec=ec, lw=0.65, r=0.045, z=2 + (2 - k) * 0.2)
-        rbox(ax, x, y, w, h, fc=fc, ec=ec, lw=0.78, r=0.045, z=4)
-        # Instance title
-        ax.text(
-            x + 0.5 * w, y + h - 0.072, title,
-            ha="center", va="center", fontsize=6.0, fontweight="bold", color=C_INK, zorder=5,
-        )
-        # LLM Model inner sharp box
-        mx = x + 0.055
-        mw = w - 0.110
-        my = y + h * 0.445
-        mh = 0.125
-        ax.add_patch(Rectangle((mx, my), mw, mh, facecolor=C_MODEL_FC, edgecolor=C_MODEL_EC, linewidth=0.62, zorder=5))
-        ax.text(
-            mx + 0.5 * mw, my + 0.5 * mh, "LLM Model",
-            ha="center", va="center", fontsize=5.6, fontweight="bold", color="#5D4037", zorder=6,
-        )
-        # Timeline bar (P / D slots)
-        bx = x + 0.055
-        bw = w - 0.110
-        by = y + 0.052
-        bh = 0.120
-        n_slots = len(pattern)
-        sw = bw / n_slots
-        for idx, ch in enumerate(pattern):
-            cell_fc = C_PREFILL if ch == "P" else C_DECODE
-            ax.add_patch(Rectangle(
-                (bx + idx * sw, by), sw, bh,
-                facecolor=cell_fc, edgecolor="#1C2833", linewidth=0.45, zorder=5,
-            ))
-
-    def draw_scheduler(ax, x, y, w, h, req_label=True):
-        ax.add_patch(Rectangle((x, y), w, h, facecolor=C_SCHED_FC, edgecolor=C_SCHED_EC, linewidth=0.72, zorder=5))
-        ax.text(x + 0.5 * w, y + 0.5 * h, "Scheduler", ha="center", va="center",
-                fontsize=6.0, fontweight="bold", color="#5D3A00", zorder=6)
-        if req_label:
-            rx0 = x - 0.29
-            ry = y + 0.56 * h
-            draw_arrow(ax, (rx0, ry), (x - 0.015, ry), color=C_INK, lw=1.15, ms=4.8, z=6)
-            ax.text(0.5 * (rx0 + x - 0.01), y + 0.12 * h, "Reqs", ha="center", va="center",
-                    fontsize=5.5, color=C_INK, zorder=6)
-
-    def draw_cat_badge(ax, x, y, text, cat_key, w=0.48, h=0.145):
-        cs = CAT_STYLE[cat_key]
-        rbox(ax, x, y, w, h, fc=cs["color"], ec=cs["color"], lw=0.5, r=0.032, z=7)
-        ax.text(x + 0.5 * w, y + 0.5 * h, text, ha="center", va="center",
-                fontsize=6.1, fontweight="bold", color="#FFFFFF", zorder=8)
-
-    # --- Top-Left: NoDG Panel ---
-    nodg_x, nodg_y, nodg_w, nodg_h = 0.02, 1.155, 1.32, 1.115
-    rbox(ax_a, nodg_x, nodg_y, nodg_w, nodg_h,
-         fc=CAT_STYLE["nodg"]["fill"], ec=CAT_STYLE["nodg"]["color"], lw=0.95, r=0.045, z=1)
-    draw_cat_badge(ax_a, nodg_x + 0.04, nodg_y + nodg_h - 0.165, "NoDG", "nodg", w=0.44, h=0.140)
-    # Scheduler inside NoDG
-    sch1_x, sch1_y, sch1_w, sch1_h = nodg_x + 0.62, nodg_y + 0.87, 0.62, 0.165
-    draw_scheduler(ax_a, sch1_x, sch1_y, sch1_w, sch1_h, req_label=True)
-    # Stacked Instance card
-    c1_x, c1_y, c1_w, c1_h = nodg_x + 0.13, nodg_y + 0.085, 0.96, 0.505
-    draw_instance_card(
-        ax_a, c1_x, c1_y, c1_w, c1_h, "Instance",
-        fc=C_INST_M_FC, ec="#4D5656", pattern="PDPDPDPD", stacked=True,
-    )
-    # Fan arrows (Round robin)
-    s1_bot = (sch1_x + 0.48 * sch1_w, sch1_y)
-    for tx, ty in [(c1_x + 0.34 * c1_w, c1_y + c1_h),
-                   (c1_x + 0.46 * c1_w + 0.036, c1_y + c1_h + 0.030),
-                   (c1_x + 0.58 * c1_w + 0.072, c1_y + c1_h + 0.060)]:
-        draw_arrow(ax_a, s1_bot, (tx, ty + 0.008), color=C_INK, lw=0.65, ms=3.8, z=6)
-    ax_a.text(nodg_x + 1.07, nodg_y + 0.745, "Round robin", ha="center", va="center",
-              fontsize=5.5, color="#4A5568", zorder=6)
-
-    # --- Top-Right: FuDG Panel ---
-    fudg_x, fudg_y, fudg_w, fudg_h = 1.40, 1.155, 2.40, 1.115
-    rbox(ax_a, fudg_x, fudg_y, fudg_w, fudg_h,
-         fc=CAT_STYLE["fudg"]["fill"], ec=CAT_STYLE["fudg"]["color"], lw=0.95, r=0.045, z=1)
-    draw_cat_badge(ax_a, fudg_x + 0.04, fudg_y + fudg_h - 0.165, "FuDG", "fudg", w=0.44, h=0.140)
-    # Scheduler inside FuDG
-    sch2_x, sch2_y, sch2_w, sch2_h = fudg_x + 1.02, fudg_y + 0.87, 0.64, 0.165
-    draw_scheduler(ax_a, sch2_x, sch2_y, sch2_w, sch2_h, req_label=True)
-    # Stacked Prefill Inst. & Stacked Decode Inst.
-    fp_x, fp_y, fp_w, fp_h = fudg_x + 0.07, fudg_y + 0.085, 0.86, 0.505
-    fd_x, fd_y, fd_w, fd_h = fudg_x + 1.41, fudg_y + 0.085, 0.86, 0.505
-    draw_instance_card(
-        ax_a, fp_x, fp_y, fp_w, fp_h, "Prefill Inst.",
-        fc=C_INST_P_FC, ec="#922B21", pattern="PPPPPPPPPP", stacked=True,
-    )
-    draw_instance_card(
-        ax_a, fd_x, fd_y, fd_w, fd_h, "Decode Inst.",
-        fc=C_INST_D_FC, ec="#1B4F72", pattern="DDDDDDDDDD", stacked=True,
-    )
-    # KVCache Transfer block arrow between stacks
-    draw_kv_block_arrow(ax_a, fp_x + fp_w + 0.105, fd_x - 0.035, fp_y + 0.215, label_y=fp_y + 0.39)
-    # Fan arrows from Scheduler to Prefill stack
-    s2_bot = (sch2_x + 0.42 * sch2_w, sch2_y)
-    for tx, ty in [(fp_x + 0.40 * fp_w, fp_y + fp_h),
-                   (fp_x + 0.52 * fp_w + 0.036, fp_y + fp_h + 0.030),
-                   (fp_x + 0.64 * fp_w + 0.072, fp_y + fp_h + 0.060)]:
-        draw_arrow(ax_a, s2_bot, (tx, ty + 0.008), color=C_INK, lw=0.65, ms=3.8, z=6)
-    ax_a.text(fudg_x + 1.44, fudg_y + 0.745, "Round robin", ha="center", va="center",
-              fontsize=5.5, color="#4A5568", zorder=6)
-
-    # --- Bottom-Left/Center: SeDG (RiftServe) Panel ---
-    sedg_x, sedg_y, sedg_w, sedg_h = 0.02, 0.02, 3.16, 1.075
-    rbox(ax_a, sedg_x, sedg_y, sedg_w, sedg_h,
-         fc=CAT_STYLE["sedg"]["fill"], ec=CAT_STYLE["sedg"]["color"], lw=1.15, r=0.045, z=1)
-    draw_cat_badge(ax_a, sedg_x + 0.04, sedg_y + sedg_h - 0.165, "SeDG (RiftServe)", "sedg", w=0.98, h=0.140)
-    # Scheduler centered top
-    sch3_x, sch3_y, sch3_w, sch3_h = sedg_x + 1.38, sedg_y + 0.870, 0.66, 0.160
-    draw_scheduler(ax_a, sch3_x, sch3_y, sch3_w, sch3_h, req_label=True)
-    # 3 Cards: Prefill Inst. -> (KV) -> Decode Inst.   |   Mixed Inst.
-    sp_x, sp_y, sp_w, sp_h = sedg_x + 0.065, sedg_y + 0.225, 0.80, 0.465
-    sd_x, sd_y, sd_w, sd_h = sedg_x + 1.245, sedg_y + 0.225, 0.80, 0.465
-    sm_x, sm_y, sm_w, sm_h = sedg_x + 2.295, sedg_y + 0.225, 0.80, 0.465
-    draw_instance_card(
-        ax_a, sp_x, sp_y, sp_w, sp_h, "Prefill Inst.",
-        fc=C_INST_P_FC, ec="#922B21", pattern="PPPPPPPP", stacked=False,
-    )
-    draw_instance_card(
-        ax_a, sd_x, sd_y, sd_w, sd_h, "Decode Inst.",
-        fc=C_INST_D_FC, ec="#1B4F72", pattern="DDDDDDDD", stacked=False,
-    )
-    draw_instance_card(
-        ax_a, sm_x, sm_y, sm_w, sm_h, "Mixed Inst.",
-        fc=C_INST_M_FC, ec="#4D5656", pattern="PDPDPDPD", stacked=False,
-    )
-    # KV Transfer between P and D in SeDG
-    draw_kv_block_arrow(ax_a, sp_x + sp_w + 0.035, sd_x - 0.035, sp_y + 0.185, label_y=sp_y + 0.355)
-
-    # Selective routing arrows from Scheduler
-    s3_bot_l = (sch3_x + 0.30 * sch3_w, sch3_y)
-    s3_bot_r = (sch3_x + 0.70 * sch3_w, sch3_y)
-    # Solid arrow to Prefill Inst. (PD path)
-    draw_arrow(ax_a, s3_bot_l, (sp_x + 0.50 * sp_w, sp_y + sp_h + 0.008),
-               color=C_INK, lw=0.85, ms=4.4, ls="-", z=6)
-    # Dashed arrow to Mixed Inst. (Aggregated/Mixed path)
-    draw_arrow(ax_a, s3_bot_r, (sm_x + 0.50 * sm_w, sm_y + sm_h + 0.008),
-               color=CAT_STYLE["sedg"]["color"], lw=0.85, ms=4.4, ls="--", z=6)
-    ax_a.text(sedg_x + 2.16, sedg_y + 0.950, "Selective routing", ha="left", va="center",
-              fontsize=5.8, fontweight="bold", color=CAT_STYLE["sedg"]["text"], zorder=6)
-    # Clean non-overlapping path labels positioned strictly off the arrows
-    ax_a.text(sedg_x + 0.68, sedg_y + 0.808, "Cold / long", ha="center", va="center",
-              fontsize=5.3, color="#34495E", style="italic", zorder=7)
-    ax_a.text(sedg_x + 2.66, sedg_y + 0.818, "Warm / short", ha="center", va="center",
-              fontsize=5.3, color=CAT_STYLE["sedg"]["text"], style="italic", zorder=7)
-
-    # Bottom Elastic Role Switch rail connecting P <-> D <-> M
-    rail_y = sedg_y + 0.098
-    p_cx = sp_x + 0.5 * sp_w
-    d_cx = sd_x + 0.5 * sd_w
-    m_cx = sm_x + 0.5 * sm_w
-    # Vertical dashed connectors from each card down to rail
-    for cx_card in (p_cx, m_cx):
-        ax_a.plot([cx_card, cx_card], [rail_y, sp_y - 0.008],
-                  color=CAT_STYLE["sedg"]["color"], ls="--", lw=0.78, zorder=5)
-    # Middle card short vertical dashed connector cleanly down to pill top
-    ax_a.plot([d_cx, d_cx], [rail_y + 0.055, sp_y - 0.008],
-              color=CAT_STYLE["sedg"]["color"], ls="--", lw=0.78, zorder=5)
-    # Horizontal bidirectional dashed arrows along rail
-    draw_arrow(ax_a, (p_cx, rail_y), (m_cx, rail_y),
-               color=CAT_STYLE["sedg"]["color"], lw=0.82, style="<|-|>", ms=4.2, ls="--", z=6)
-    ax_a.text(
-        d_cx, rail_y, " Elastic role switch (P \u2194 D \u2194 M) ",
-        ha="center", va="center", fontsize=5.7, fontweight="bold",
-        color=CAT_STYLE["sedg"]["text"],
-        bbox=dict(boxstyle="round,pad=0.10", fc=CAT_STYLE["sedg"]["fill"], ec="none"),
-        zorder=7,
-    )
-
-    # --- Bottom-Right Legend Box inside (a) (EcoServe Fig 1 placement) ---
-    lg_x, lg_y, lg_w, lg_h = 3.24, 0.02, 0.56, 1.075
-    rbox(ax_a, lg_x, lg_y, lg_w, lg_h, fc="#FAFBFB", ec="#D5D8DC", lw=0.65, r=0.04, z=1)
-    # Prefill swatch
-    ax_a.add_patch(Rectangle((lg_x + 0.055, lg_y + 0.80), 0.145, 0.125,
-                             facecolor=C_PREFILL, edgecolor="#1C2833", linewidth=0.55, zorder=4))
-    ax_a.text(lg_x + 0.235, lg_y + 0.862, "Prefill", ha="left", va="center",
-              fontsize=5.9, fontweight="bold", color=C_INK, zorder=5)
-    # Decode swatch
-    ax_a.add_patch(Rectangle((lg_x + 0.055, lg_y + 0.58), 0.145, 0.125,
-                             facecolor=C_DECODE, edgecolor="#1C2833", linewidth=0.55, zorder=4))
-    ax_a.text(lg_x + 0.235, lg_y + 0.642, "Decode", ha="left", va="center",
-              fontsize=5.9, fontweight="bold", color=C_INK, zorder=5)
-    # Divider
-    ax_a.plot([lg_x + 0.055, lg_x + lg_w - 0.055], [lg_y + 0.48, lg_y + 0.48],
-              color="#D5D8DC", lw=0.6, zorder=3)
-    # Solid arrow = PD path
-    draw_arrow(ax_a, (lg_x + 0.055, lg_y + 0.34), (lg_x + 0.215, lg_y + 0.34),
-               color=C_INK, lw=0.85, ms=4.0, ls="-", z=5)
-    ax_a.text(lg_x + 0.24, lg_y + 0.34, "PD\npath", ha="left", va="center",
-              fontsize=5.4, color="#2C3E50", linespacing=1.05, zorder=5)
-    # Dashed arrow = Mixed path
-    draw_arrow(ax_a, (lg_x + 0.055, lg_y + 0.13), (lg_x + 0.215, lg_y + 0.13),
-               color=CAT_STYLE["sedg"]["color"], lw=0.85, ms=4.0, ls="--", z=5)
-    ax_a.text(lg_x + 0.24, lg_y + 0.13, "Mixed\npath", ha="left", va="center",
-              fontsize=5.4, color=CAT_STYLE["sedg"]["text"], linespacing=1.05, zorder=5)
-
-    # =========================================================================
-    # Panel (b): Top GPreempt-Style Classified References + Live 8xL20 Pareto
-    # =========================================================================
-    # 1. Top compact 3-row paradigm reference key
-    ax_key = fig.add_axes([0.562, 0.778, 0.432, 0.210])
+    # 1. Top compact 3-row GPreempt-style reference legend: crisp white/transparent rectangular black frame
+    ax_key = fig.add_axes([0.008, 0.764, 0.984, 0.228])
     ax_key.set_xlim(0.0, 1.0)
     ax_key.set_ylim(0.0, 1.0)
     ax_key.axis("off")
-    rbox(ax_key, 0.005, 0.02, 0.990, 0.96, fc="#FAFBFD", ec="#CFD8DC", lw=0.65, r=0.06, z=1)
+    ax_key.add_patch(Rectangle(
+        (0.004, 0.03), 0.992, 0.94,
+        facecolor="#FFFFFF", edgecolor="#111111", linewidth=0.65, zorder=1,
+    ))
 
     def _ref_segments(cat_key: str, entries: List[Tuple[str, Optional[str]]]) -> List[Tuple[str, str, str]]:
         cs = CAT_STYLE[cat_key]
@@ -867,12 +596,11 @@ def build_fig1_composite(
                 segs.append((c_num(bibkey), C_CITE_RED, "normal"))
         return segs
 
-    # Row 1: NoDG
     y_r1, y_r2, y_r3 = 0.79, 0.50, 0.21
-    ax_key.scatter([0.036], [y_r1], s=36, marker="o", facecolors="none",
-                   edgecolors=CAT_STYLE["nodg"]["color"], linewidths=1.40, zorder=5)
+    ax_key.scatter([0.032], [y_r1], s=26, marker="o", facecolors="none",
+                   edgecolors=CAT_STYLE["nodg"]["color"], linewidths=1.25, zorder=5)
     place_rich_text(
-        ax_key, (0.062, y_r1),
+        ax_key, (0.056, y_r1),
         [_ref_segments("nodg", [
             ("vLLM", "kwon2023vllm"),
             ("Sarathi", "agrawal2024sarathi"),
@@ -880,51 +608,47 @@ def build_fig1_composite(
             ("EcoServe", "du2025ecoserve"),
             ("MuxWise", "chen2026muxwise"),
         ])],
-        fontsize=6.05, box_alignment=(0.0, 0.5), xycoords="data", zorder=6,
+        fontsize=5.65, box_alignment=(0.0, 0.5), xycoords="data", zorder=6,
     )
-    # Row 2: FuDG
-    ax_key.scatter([0.036], [y_r2], s=36, marker="o", facecolors="none",
-                   edgecolors=CAT_STYLE["fudg"]["color"], linewidths=1.40, zorder=5)
+    ax_key.scatter([0.032], [y_r2], s=26, marker="o", facecolors="none",
+                   edgecolors=CAT_STYLE["fudg"]["color"], linewidths=1.25, zorder=5)
     place_rich_text(
-        ax_key, (0.062, y_r2),
+        ax_key, (0.056, y_r2),
         [_ref_segments("fudg", [
             ("DistServe", "zhong2024distserve"),
             ("Mooncake", "qin2025mooncake"),
             ("GreenLLM", "greenllm2026"),
             ("VoltanaLLM", "yu2025voltanallm"),
         ])],
-        fontsize=6.05, box_alignment=(0.0, 0.5), xycoords="data", zorder=6,
+        fontsize=5.65, box_alignment=(0.0, 0.5), xycoords="data", zorder=6,
     )
-    # Row 3: SeDG
-    ax_key.scatter([0.036], [y_r3], s=48, marker="*", facecolors=CAT_STYLE["sedg"]["color"],
-                   edgecolors="#111111", linewidths=0.45, zorder=5)
+    ax_key.scatter([0.032], [y_r3], s=36, marker="*", facecolors=CAT_STYLE["sedg"]["color"],
+                   edgecolors="#111111", linewidths=0.40, zorder=5)
     place_rich_text(
-        ax_key, (0.062, y_r3),
+        ax_key, (0.056, y_r3),
         [[("SeDG: ", CAT_STYLE["sedg"]["text"], "bold"),
-          ("RiftServe (Ours)", C_INK, "bold"),
-          ("   (ring = paradigm, marker = system)", "#5D6D7E", "normal")]],
-        fontsize=6.00, box_alignment=(0.0, 0.5), xycoords="data", zorder=6,
+          ("RiftServe (Ours)", C_INK, "bold")]],
+        fontsize=5.65, box_alignment=(0.0, 0.5), xycoords="data", zorder=6,
     )
 
-    # 2. Main empirical Live 8xL20 2D Pareto scatter
-    ax_p = fig.add_axes([0.620, 0.215, 0.372, 0.540])
+    # 2. Main empirical Live 8xL20 2D Pareto scatter (Passing-cell J/gT saving, Y >= 0%)
+    ax_p = fig.add_axes([0.125, 0.258, 0.865, 0.464])
 
-    agg_by = {r["system"]: r for r in agg_rows}
     max_prior_cov = max(x_i for _, x_i, _ in prior_pts)
     max_prior_sav = max(y_i for _, _, y_i in prior_pts)
-    ws_rift = agg_by["rift"]["ws_sav"]
 
     x_lo, x_hi = 53.5, 91.5
-    y_lo, y_hi = -18.5, 36.0
+    y_lo, y_hi = -3.2, 37.5
+    # Subtle pale-blue upper-right strict dominance quadrant
     ax_p.axvspan(max_prior_cov, x_hi, ymin=(max_prior_sav - y_lo) / (y_hi - y_lo), ymax=1.0,
-                 color="#D4E6F1", alpha=0.48, zorder=1)
-    ax_p.axvline(max_prior_cov, color="#95A5A6", ls=":", lw=0.75, zorder=2)
-    ax_p.axhline(max_prior_sav, color="#95A5A6", ls=":", lw=0.75, zorder=2)
-    ax_p.axhline(0.0, color="#666666", ls="-", lw=0.55, zorder=2)
+                 color="#D4E6F1", alpha=0.36, zorder=1)
+    ax_p.axvline(max_prior_cov, color="#95A5A6", ls=":", lw=0.68, zorder=2)
+    ax_p.axhline(max_prior_sav, color="#95A5A6", ls=":", lw=0.68, zorder=2)
+    ax_p.axhline(0.0, color="#555555", ls="-", lw=0.55, zorder=2)
 
-    # Prior-art Pareto frontier line (GreenLLM -> DistServe)
+    # Prior-art Pareto frontier line (GreenLLM 63.0%/25.1% -> DistServe 79.0%/13.9%)
     ax_p.plot([t[0] for t in frontier_ordered], [t[1] for t in frontier_ordered],
-              color="#7F8C8D", ls="--", lw=1.0, zorder=3)
+              color="#7F8C8D", ls="--", lw=0.95, zorder=3)
 
     sys_bib = {
         "vllm": "kwon2023vllm",
@@ -934,114 +658,91 @@ def build_fig1_composite(
         "greenllm": "greenllm2026",
     }
 
-    # Plot all 6 live systems: keep SYS_STYLE colors/markers + add paradigm outer ring
     for r in agg_rows:
         s = r["system"]
         st = SYS_STYLE[s]
         cat_key = SYS_CAT[s]
         cat_col = CAT_STYLE[cat_key]["color"]
         cx = r["pass"] / r["total"] * 100.0
-        cy = r["gpu_sav"]
+        cy = r["pass_gpu_sav"]
         if s == "rift":
-            ax_p.scatter([cx], [cy], s=215, marker="o", facecolors="#D4E6F1", alpha=0.55,
-                         edgecolors=cat_col, linewidths=1.15, zorder=6)
-            ax_p.scatter([cx], [cy], s=105, marker="*", color=st["color"],
-                         edgecolor="#111111", lw=0.6, zorder=8)
-            txt = f"RiftServe (SeDG, {r['pass']}/{r['total']})\n{cy:.1f}% GPU / {ws_rift:.1f}% RAPL"
+            ax_p.scatter([cx], [cy], s=148, marker="o", facecolors="#D4E6F1", alpha=0.50,
+                         edgecolors=cat_col, linewidths=1.00, zorder=6)
+            ax_p.scatter([cx], [cy], s=76, marker="*", color=st["color"],
+                         edgecolor="#111111", lw=0.50, zorder=8)
             ax_p.annotate(
-                txt, xy=(cx - 1.0, cy), xytext=(cx - 2.6, cy + 3.0),
-                ha="right", va="center", fontsize=5.8, fontweight="bold", color="#154360",
-                arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.8, shrinkA=0, shrinkB=2),
-                bbox=dict(boxstyle="round,pad=0.20", fc="#F4F8FB", ec="#1B4F72", lw=0.72), zorder=9,
+                f"RiftServe ({cx:.1f}%, +{cy:.1f}%)",
+                xy=(cx - 1.2, cy), xytext=(cx - 2.9, cy + 0.6),
+                ha="right", va="center", fontsize=5.55, fontweight="bold", color="#154360",
+                arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.75, shrinkA=0, shrinkB=2),
+                zorder=9,
             )
         else:
-            # Outer paradigm ring (binds cleanly to Panel (a) & top reference box)
-            ax_p.scatter([cx], [cy], s=125, marker="o", facecolors="none",
-                         edgecolors=cat_col, linewidths=1.35, zorder=6)
-            # Inner SYS_STYLE marker (preserves paper-wide 6-system identity)
-            ax_p.scatter([cx], [cy], s=36, marker=st["marker"], color=st["color"],
-                         edgecolor="#222222", lw=0.50, zorder=7)
+            ax_p.scatter([cx], [cy], s=84, marker="o", facecolors="none",
+                         edgecolors=cat_col, linewidths=1.18, zorder=6)
+            ax_p.scatter([cx], [cy], s=24, marker=st["marker"], color=st["color"],
+                         edgecolor="#222222", lw=0.42, zorder=7)
 
             bref = c_num(sys_bib[s])
             if s == "greenllm":
                 place_rich_text(
-                    ax_p, (cx - 2.0, cy + 2.4),
-                    [
-                        [(st["label"], "#4D612C", "bold"), (bref, C_CITE_RED, "normal")],
-                        [(f"({r['pass']}/{r['total']}, {cy:.1f}%)", "#4D612C", "bold")],
-                    ],
-                    fontsize=5.7, box_alignment=(0.55, 0.0), v_align="center", zorder=8,
+                    ax_p, (cx - 1.5, cy + 3.4),
+                    [[(st["label"], "#4D612C", "bold"), (bref, C_CITE_RED, "normal")]],
+                    fontsize=5.35, box_alignment=(0.65, 0.0), zorder=8,
                 )
             elif s == "distserve":
                 place_rich_text(
-                    ax_p, (cx + 1.6, cy - 0.3),
-                    [
-                        [(st["label"], "#2471A3", "bold"), (bref, C_CITE_RED, "normal")],
-                        [(f"({r['pass']}/{r['total']}, {cy:.1f}%)", "#2471A3", "bold")],
-                    ],
-                    fontsize=5.65, box_alignment=(0.0, 0.5), v_align="left", zorder=8,
+                    ax_p, (cx + 1.5, cy),
+                    [[(st["label"], "#2471A3", "bold"), (bref, C_CITE_RED, "normal")]],
+                    fontsize=5.35, box_alignment=(0.0, 0.5), zorder=8,
                 )
             elif s == "vllm":
                 place_rich_text(
-                    ax_p, (cx - 1.8, cy - 2.3),
-                    [
-                        [(st["label"], "#4A5568", "bold"), (bref, C_CITE_RED, "normal"),
-                         (f" ({r['pass']}/{r['total']})", "#4A5568", "normal")],
-                    ],
-                    fontsize=5.65, box_alignment=(1.0, 1.0), v_align="right", zorder=8,
+                    ax_p, (cx, cy + 3.5),
+                    [[(st["label"], "#4A5568", "bold"), (bref, C_CITE_RED, "normal")]],
+                    fontsize=5.30, box_alignment=(0.5, 0.0), zorder=8,
                 )
             elif s == "dynamollm":
                 place_rich_text(
-                    ax_p, (cx + 1.9, cy - 1.0),
-                    [
-                        [(st["label"], C_INK, "normal"), (bref, C_CITE_RED, "normal")],
-                        [(f"({r['pass']}/{r['total']})", "#34495E", "normal")],
-                    ],
-                    fontsize=5.65, box_alignment=(0.0, 0.5), v_align="left", zorder=8,
+                    ax_p, (cx + 0.2, cy - 3.6),
+                    [[(st["label"], C_INK, "normal"), (bref, C_CITE_RED, "normal")]],
+                    fontsize=5.30, box_alignment=(0.35, 1.0), zorder=8,
                 )
             else:  # ecoserve
                 place_rich_text(
-                    ax_p, (cx + 1.8, cy + 0.2),
-                    [
-                        [(st["label"], C_INK, "normal"), (bref, C_CITE_RED, "normal"),
-                         (f" ({r['pass']}/{r['total']})", "#34495E", "normal")],
-                    ],
-                    fontsize=5.65, box_alignment=(0.0, 0.5), v_align="left", zorder=8,
+                    ax_p, (cx - 0.3, cy + 3.5),
+                    [[(st["label"], C_INK, "normal"), (bref, C_CITE_RED, "normal")]],
+                    fontsize=5.30, box_alignment=(0.55, 0.0), zorder=8,
                 )
 
     ax_p.annotate(
-        "Better", xy=(90.1, 34.0), xytext=(84.6, 31.6),
-        arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.85),
-        fontsize=5.9, fontweight="bold", color="#1B4F72", ha="center", va="center", zorder=8,
+        "Better", xy=(90.1, 35.0), xytext=(84.5, 32.5),
+        arrowprops=dict(arrowstyle="->", color="#1B4F72", lw=0.78),
+        fontsize=5.3, fontweight="bold", color="#1B4F72", ha="center", va="center", zorder=8,
     )
     ax_p.text(
-        71.2, 10.6, "Prior-Art Frontier", ha="center", va="center", fontsize=5.4,
-        color="#5D6D7E", style="italic", rotation=-8,
-        bbox=dict(boxstyle="round,pad=0.06", fc="#FFFFFF", ec="none", alpha=0.82), zorder=4,
+        70.8, 16.5, "Prior-Art Frontier", ha="center", va="center", fontsize=4.9,
+        color="#5D6D7E", style="italic", rotation=-14,
+        bbox=dict(boxstyle="round,pad=0.04", fc="#FFFFFF", ec="none", alpha=0.80), zorder=4,
     )
 
     style_axes(ax_p, grid_axis="both")
     ax_p.set_xlim(x_lo, x_hi)
     ax_p.set_xticks([55, 60, 65, 70, 75, 80, 85])
     ax_p.set_ylim(y_lo, y_hi)
-    ax_p.set_yticks([-10, 0, 10, 20, 30])
-    ax_p.tick_params(axis="both", labelsize=6.3)
-    ax_p.set_xlabel("SAR \u2265 90% Pass Rate (% of 81 Live 8\u00d7L20 Cells)", fontsize=6.7, labelpad=2.0)
-    ax_p.set_ylabel("GPU Energy Saving (%)", fontsize=6.7, labelpad=1.5)
+    ax_p.set_yticks([0, 10, 20, 30])
+    ax_p.tick_params(axis="both", labelsize=5.8)
+    ax_p.set_xlabel("SLO Attainment Pass Rate (%)", fontsize=6.0, labelpad=1.4)
+    ax_p.set_ylabel("GPU Energy Saving (%)", fontsize=5.7, labelpad=1.0)
+    ax_p.yaxis.set_label_coords(-0.108, 0.47)
 
-    # Bottom subcaptions centered beneath panels (a) and (b)
     fig.text(
-        ax_a_rect[0] + 0.5 * ax_a_rect[2], 0.015,
-        "(a) LLM Serving Paradigms (NoDG, FuDG, SeDG)",
-        ha="center", va="bottom", fontsize=7.8, fontweight="bold", color="#111111",
-    )
-    fig.text(
-        0.562 + 0.5 * 0.432, 0.015,
+        0.5, 0.012,
         "(b) Live 8\u00d7L20 Energy\u2013SAR Pareto Frontier",
-        ha="center", va="bottom", fontsize=7.8, fontweight="bold", color="#111111",
+        ha="center", va="bottom", fontsize=7.0, fontweight="bold", color="#111111",
     )
 
-    save_data_figure(fig, FIG_INTRO / "fig1_intro_pareto.pdf", force_draft=force_draft)
+    save_data_figure(fig, FIG_INTRO / "fig1b_intro_pareto.pdf", force_draft=force_draft)
 
 
 def resolve_stage_csv(
@@ -2735,9 +2436,9 @@ def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[
     M["LiveRiftMinCurveGpu"] = f"{df_cur['gpu_sav'].min():.1f}"
     M["LiveRiftMinCurveWs"] = f"{df_cur['ws_sav'].min():.1f}"
 
-    # Structured Origin CSV for Fig. 1 (compute true prior-art Pareto frontier dynamically!)
+    # Structured Origin CSV for Fig. 1(b) (compute prior-art Pareto frontier on passing-cell J/gT saving!)
     prior_pts = [
-        (r["system"], r["pass"] / r["total"] * 100.0, r["gpu_sav"])
+        (r["system"], r["pass"] / r["total"] * 100.0, r["pass_gpu_sav"])
         for r in agg_rows
         if r["system"] != "rift"
     ]
@@ -2754,26 +2455,42 @@ def process_exp0_and_live(M: Dict[str, str], force_draft: bool = False) -> Dict[
         [(x_i, y_i, s_i) for s_i, x_i, y_i in prior_pts if s_i in frontier_set],
         key=lambda t: t[0],
     )
+    cite_map_csv = load_bibcite_map()
+    sys_paradigm_meta = {
+        "vllm":      ("NoDG", "#D68910", "kwon2023vllm"),
+        "ecoserve":  ("NoDG", "#D68910", "du2025ecoserve"),
+        "dynamollm": ("NoDG", "#D68910", "stojkovic2025dynamollm"),
+        "distserve": ("FuDG", "#16A085", "zhong2024distserve"),
+        "greenllm":  ("FuDG", "#16A085", "greenllm2026"),
+        "rift":      ("SeDG", "#1B4F72", ""),
+    }
     fig1_rows = []
     for r in agg_rows:
         s = r["system"]
         st = SYS_STYLE[s]
+        p_name, p_hex, b_key = sys_paradigm_meta[s]
         fig1_rows.append({
             "system": s,
             "label": st["label"],
+            "paradigm": p_name,
+            "paradigm_color_hex": p_hex,
+            "cite_key": b_key,
+            "cite_num": cite_map_csv.get(b_key, "") if b_key else "",
             "coverage_pct": round(float(r["pass"]) / float(r["total"]) * 100.0, 4),
             "pass_cells": int(r["pass"]),
             "total_cells": int(r["total"]),
-            "gpu_saving_pct": round(float(r["gpu_sav"]), 4),
-            "rapl_saving_pct": round(float(r["ws_sav"]), 4),
+            "pass_gpu_saving_pct": round(float(r["pass_gpu_sav"]), 4),
+            "pass_rapl_saving_pct": round(float(r["pass_ws_sav"]), 4),
+            "all_cell_gpu_saving_pct": round(float(r["gpu_sav"]), 4),
+            "all_cell_rapl_saving_pct": round(float(r["ws_sav"]), 4),
             "is_frontier": s in frontier_set,
             "color_hex": st["color"],
             "marker": "*" if s == "rift" else st["marker"],
         })
-    write_origin_csv("fig1_intro_pareto", "pareto_systems.csv", pd.DataFrame(fig1_rows))
+    write_origin_csv("fig1b_intro_pareto", "pareto_systems.csv", pd.DataFrame(fig1_rows))
 
-    # --- Fig. 1 (Double-Column Composite): (a) NoDG/FuDG/SeDG Paradigms + (b) Live 8xL20 Pareto ---
-    build_fig1_composite(agg_rows, prior_pts, frontier_ordered, force_draft=force_draft)
+    # --- Fig. 1(b) (Origin .opju data panel): Live 8xL20 Pareto Frontier + Classified Refs ---
+    build_fig1b_pareto(agg_rows, prior_pts, frontier_ordered, force_draft=force_draft)
 
     # --- Fig. 7: Live 8xL20 Hardware Main Results ---
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.000, 2.02))
@@ -4918,27 +4635,26 @@ def process_dual_hardware_and_audit(M: Dict[str, str]):
     # LiveAllSixMatched*, LiveOracle*, and Live*NinetyFive/NinetyEightPass are computed directly from df2 in process_exp0_and_live() without vLLM-feasible filtering.
 
 
-def emit_generated_metrics(M: Dict[str, str]):
+def emit_metrics_reference(M: Dict[str, str]) -> Path:
+    """Write a local-only plain-text metric lookup reference under dist/ (gitignored, not for LaTeX \\input)."""
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = DIST_DIR / "metrics_reference.txt"
+    internal_only = {"CodeGitSha", "MainCodeGitSha"}
     lines = [
-        "% Auto-generated SSOT LaTeX metrics — DO NOT EDIT BY HAND.",
-        "% Regenerate via: make ssot",
+        "# Auto-generated SSOT metrics reference (local audit table — DO NOT EDIT BY HAND).",
+        "# Regenerate via: make ssot",
+        "# Gitignored under dist/; intended for author verification against prose/tables (NOT for LaTeX \\input).",
         "",
     ]
-    internal_only = {"CodeGitSha", "MainCodeGitSha"}
     n_emitted = 0
     for k in sorted(M.keys()):
         if k in internal_only:
             continue
-        if not k.isalpha():
-            raise ValueError(f"LaTeX macro name must be pure ASCII letters: {k}")
-        val = M[k]
-        # Escape thousands commas as {,} so integers, ranges, and >=1,000 decimals render cleanly in $...$ AND text mode
-        if re.search(r"\d,\d{3}", val):
-            val = re.sub(r"(?<=\d),(?=\d{3}\b)", "{,}", val)
-        lines.append(f"\\newcommand{{\\{k}}}{{{val}}}")
+        lines.append(f"{k} = {M[k]}")
         n_emitted += 1
-    (GEN_DIR / "generated_metrics.tex").write_text("\n".join(lines) + "\n")
-    print(f"Wrote {n_emitted} SSOT macros to {GEN_DIR / 'generated_metrics.tex'}")
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Wrote {n_emitted} verified SSOT metrics to {out_path}")
+    return out_path
 
 
 def emit_origin_checksums_and_manifest() -> None:
@@ -5173,7 +4889,7 @@ def main():
     process_negative_findings(M)
     process_dual_hardware_and_audit(M)
     emit_origin_checksums_and_manifest()
-    emit_generated_metrics(M)
+    emit_metrics_reference(M)
     print("SSOT build complete.")
 
 

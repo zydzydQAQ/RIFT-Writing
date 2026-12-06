@@ -4,25 +4,26 @@
 \subsection{Two-Phase LLM Inference and Prefix Caching}
 \label{sec:bg_llm}
 
-Autoregressive LLM inference runs two phases with opposing bottlenecks~\cite{yu2022orca,kwon2023vllm,dao2024flashattention2} (Fig.~\ref{fig:bg_workflow}(a)).
+Autoregressive LLM inference runs two phases with opposing bottlenecks~\cite{yu2022orca,kwon2023vllm,dao2024flashattention2} (Fig.~\ref{fig:bg_workflow}).
 \emph{Prefill} processes $L$ tokens in parallel via $O(L)$ projections and $O(L^2)$ attention~\cite{dao2024flashattention2} (compute-bound), populating KV cache and emitting Token~1.
 \emph{Decode} emits $K$ tokens sequentially over context $C{=}L{+}K/2$, streaming weights and $B{\cdot}C$ KV entries per step for batch $B$ (bandwidth-bound).
 
-Models span diverse compute and KV footprints: dense GQA Llama-3.1-8B~\cite{grattafiori2024llama3} ($\ProfLlamaKvBytes\,\mathrm{B/tok}$) and Qwen2.5-14B~\cite{qwen2024qwen25} ($\ProfQwenFourteenKvBytes\,\mathrm{B/tok}$) activate all weights; sparse MoEs activate selected experts---DeepSeek-V2-Lite~\cite{deepseek2024v2} uses MLA ($\ProfDeepSeekKvBytes\,\mathrm{B/tok}$, $\MlaVsGqaRatio\times$ smaller than Llama-8B) and Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 with $\ProfQwenThirtyKvBytes\,\mathrm{B/tok}$.
+Models span diverse compute and KV footprints (Fig.~\ref{fig:bg_workflow}, left): dense GQA Llama-3.1-8B~\cite{grattafiori2024llama3} ($131{,}072\,\mathrm{B/tok}$) and Qwen2.5-14B~\cite{qwen2024qwen25} ($196{,}608\,\mathrm{B/tok}$) activate all weights.
+Sparse MoEs activate selected experts---DeepSeek-V2-Lite~\cite{deepseek2024v2} uses MLA ($31{,}104\,\mathrm{B/tok}$, $4.2\times$ smaller than Llama-8B) and Qwen3-30B-A3B-FP8~\cite{qwen2025qwen3} pairs FP8 with $98{,}304\,\mathrm{B/tok}$.
 Degree-$g$ tensor parallelism (TP) splits $N$ GPUs into $S{=}N/g$ slots.
-In chat, RAG, and agents~\cite{zheng2024sglang,qin2025mooncake}, APC~\cite{kwon2023vllm,zheng2024sglang} hashes 16-tok.\ blocks: hit $h$ cuts prefill to $L_u{=}(1{-}h)L$; decode reads $C$.
+In chat, RAG, and agents~\cite{zheng2024sglang,qin2025mooncake}, APC~\cite{kwon2023vllm,zheng2024sglang} hashes 16-token blocks: hit rate $h$ shrinks prefill to $L_u{=}(1{-}h)L$, while decode reads $C$.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figure/02-background/fig2_llm_dvfs_background.pdf}
-  \caption{LLM serving paradigms, prefix caching, and GPU power states. (a)~Mixed serving interleaves prefill and decode on one clock $f_M$, paying a co-location tax. (b)~Pure PD isolates phases onto separate clocks, whereas warm-APC prompts ($L_u \ll L$) ship full-$L$ KV state across rigid silos. (c)~\sysname{} applies power-aware SeDG across \texttt{P}/\texttt{D}/\texttt{M}/\texttt{W} states.}
+  \caption{Unified generative LLM inference workflow and layer structure. Compute-bound prefill ($L{\times}L$) populates per-layer KV cache and emits Token~1 (\texttt{TTFT}); bandwidth-bound decode ($1{\times}C$) streams growing KV state step by step (\texttt{TBT}), yielding $\mathrm{E2E}{=}\mathrm{TTFT}{+}(K{-}1)\cdot\mathrm{TPOT}$. Expanding one layer (left) unifies \texttt{Self-Attn} (GQA/MLA) and KV R/W with dense full FFN or sparse MoE top-$k$ experts.}
   \label{fig:bg_workflow}
 \end{figure}
 
 \subsection{Serving Paradigms, DVFS, and Evaluation Metrics}
 \label{sec:bg_dvfs}
 
-At cluster arrival rate $r$, serving engines adopt colocated or disaggregated execution (Figure~\ref{fig:bg_workflow}(a)--(b)).
+At cluster arrival rate $r$, serving engines adopt colocated or disaggregated execution (Fig.~\ref{fig:intro_pareto}(a)).
 \emph{Mixed} engines~\cite{kwon2023vllm,agrawal2024sarathi} run iteration-level batching~\cite{yu2022orca} with chunked prefill ($\le c_M$ prefill tokens alongside $B$ decode sequences per GPU).
 \emph{PD-disaggregated} engines~\cite{zhong2024distserve,patel2024splitwise,qin2025mooncake} split prefill/decode pools (optionally retaining mixed pools~\cite{patel2024splitwise}), shipping KV blocks \texttt{P}$\to$\texttt{D} over PCIe, NVLink, or RDMA.
 

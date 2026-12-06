@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "figures": {
-    "fig1_intro_pareto": {
-      "pdf": "figure/01-introduction/fig1_intro_pareto.pdf",
-      "source": "figure/01-introduction/fig1_intro_pareto.opju",
-      "data_dir": "origin_data/fig1_intro_pareto",
+    "fig1b_intro_pareto": {
+      "pdf": "figure/01-introduction/fig1b_intro_pareto.pdf",
+      "source": "figure/01-introduction/fig1b_intro_pareto.opju",
+      "data_dir": "origin_data/fig1b_intro_pareto",
       "files": {
-        "pareto_systems.csv": "520b383169c7fd60d50557217e516acc114994fb4bd4e5ddf8de6fb0fdf114a0"
+        "pareto_systems.csv": "f6f72b8864ce9bc3f1586dcd5ec7f4364f48affb3464d7bd94265558b7be83a5"
       },
-      "bundle_sha256": "14dd7c564edd15d033d398bcc186ee5efdd91928eab759837c7bf165e11770e9",
+      "bundle_sha256": "79ff54b30c171a77d36f24dd4b19df16291d9a0a326f9ea56de0464392bf84db",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null

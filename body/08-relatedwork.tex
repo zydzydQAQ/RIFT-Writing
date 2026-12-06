@@ -2,13 +2,15 @@
 \label{sec:related}
 
 \paragraph{Batching and Multi-Tenant.}
-Serving engines such as Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, SGLang~\cite{zheng2024sglang}, vAttention~\cite{prabhu2025vattention}, LoongServe~\cite{wu2024loongserve}, and AlpaServe~\cite{li2023alpaserve} optimize batching, KV, and APC at peak clocks; EcoServe~\cite{du2025ecoserve} and MuxWise~\cite{chen2026muxwise} add temporal or intra-GPU multiplexing without DVFS.
-Llumnix~\cite{sun2024llumnix} migrates live requests/KV (burst contention, no DVFS/\texttt{W}), whereas \sysname{} flips \texttt{D}$\leftrightarrow$\texttt{M} zero-migration.
+Serving engines such as Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, SGLang~\cite{zheng2024sglang}, vAttention~\cite{prabhu2025vattention}, LoongServe~\cite{wu2024loongserve}, and AlpaServe~\cite{li2023alpaserve} optimize batching, KV management, and APC at peak clocks.
+EcoServe~\cite{du2025ecoserve} and MuxWise~\cite{chen2026muxwise} add temporal or intra-GPU multiplexing without DVFS.
+Llumnix~\cite{sun2024llumnix} migrates live requests and KV state during bursts without DVFS or Warm-Standby~\texttt{W}, whereas \sysname{} flips \texttt{D}$\leftrightarrow$\texttt{M} in place with zero migration.
 
 \paragraph{Disaggregated and Hybrid.}
-Static PD systems like DistServe~\cite{zhong2024distserve} and Mooncake~\cite{qin2025mooncake} pay full-$L$ warm-APC handoffs.
-Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, and Libra~\cite{ruan2025dynaserve} mix \texttt{P}/\texttt{D}/\texttt{M} at peak clocks without APC gating, DVFS, or \texttt{W}.
+Static PD systems like DistServe~\cite{zhong2024distserve} and Mooncake~\cite{qin2025mooncake} pay full-prompt KV handoffs under warm APC.
+Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, and Libra~\cite{ruan2025dynaserve} mix \texttt{P}/\texttt{D}/\texttt{M} at peak clocks without APC gating, DVFS, or Warm-Standby~\texttt{W}.
 
 \paragraph{GPU Energy and DVFS.}
-Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training; Clover~\cite{li2023clover} trades accuracy (\sysname{} keeps weights).
-POLCA~\cite{patel2024polca} caps power, $\mu$-Serve~\cite{qiu2024userve} omits SeDG, DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply Mixed DVFS, and GreenLLM~\cite{greenllm2026} and VoltanaLLM~\cite{yu2025voltanallm} apply PD DFS/DVFS without SeDG/\texttt{W}.
+Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training, and Clover~\cite{li2023clover} trades accuracy for lower power, whereas \sysname{} preserves model weights.
+POLCA~\cite{patel2024polca} enforces power caps, $\mu$-Serve~\cite{qiu2024userve} omits SeDG, and DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply Mixed DVFS.
+GreenLLM~\cite{greenllm2026} and VoltanaLLM~\cite{yu2025voltanallm} apply disaggregated DFS/DVFS without SeDG or Warm-Standby~\texttt{W}.

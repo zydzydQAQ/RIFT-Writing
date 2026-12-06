@@ -1,6 +1,8 @@
 \section{Conclusion}
 \label{sec:conc}
 
-Energy-efficient LLM serving couples topology, power states, and tail resilience: Mixed pays a co-location tax, whereas static PD suffers warm-APC handoffs, idle floors, and bursts.
-\sysname{} resolves this via power-aware SeDG---APC gating, separable B\&B over \texttt{P}/\texttt{D}/\texttt{M}/\texttt{W}, zero-migration \texttt{D}$\leftrightarrow$\texttt{M}, and deadband-isolated ACI.
-It leads all five prior-art baselines on live $8\times$L20 ($\LiveRiftPass$, $\LiveRiftMeanSlo\%$ SAR, $\LiveRiftGpuSav\%$ GPU / $\LiveRiftWsSav\%$ RAPL, $\TokEquivPct\%$ match), converges to Pure-PD on $8\times$A800 ($\AEightRateRiftSav\%$--$\AEightDiurnalRiftGpuSavTwo\%$ GPU, $\AEightRateRiftWsSav\%$--$\AEightDiurnalRiftWsSavTwo\%$ RAPL), and saves $\DesRiftSav\%$ on 8-GPU DES ($+\DesRiftOverFuDgExtraPass$ vs.\ FuDG+DVFS) and $\ScaleRiftMinSav\%$--$\ScaleRiftMaxSav\%$ (16--128~GPUs).
+Energy-efficient LLM serving couples topology, GPU power states, and tail resilience.
+Static Mixed pays a steep interference tax, whereas rigid PD suffers from warm-APC handoffs, idle floors, and bursts.
+\sysname{} resolves this via power-aware SeDG, uniting APC gating, separable \texttt{P}/\texttt{D}/\texttt{M}/\texttt{W} planning, zero-migration \texttt{D}$\leftrightarrow$\texttt{M} switching, and deadband-isolated control.
+On live $8\times$L20 and $8\times$A800 clusters, it leads all five baselines, saving $26.6\%$ GPU ($22.3\%$ RAPL) on L20 and up to $48.9\%$ GPU ($40.5\%$ RAPL) on A800.
+In DES, it hits $96.6\%$ pass rate and saves up to $40.6\%$ GPU energy at 128~GPUs.
