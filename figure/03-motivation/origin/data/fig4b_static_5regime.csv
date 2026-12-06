@@ -1,6 +1,0 @@
-cell_id,source,vllm_jgt,vllm_slo,mixed_jgt,mixed_slo,pd_jgt,pd_slo
-low_valley,live,10.0024,100.0,4.3077,100.0,4.5192,100.0
-med_cold,live,1.0103,100.0,0.646,100.0,0.4736,100.0
-long_cold_cot,live,1.6735,100.0,1.141,100.0,0.9544,100.0
-multi_tenant_burst,live,2.5797,89.38,2.4779,89.38,2.305,80.95
-small_2gpu_mt,live,2.488,96.15,2.2968,94.23,2.3889,67.31

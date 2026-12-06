@@ -2,12 +2,13 @@
 \label{sec:related}
 
 \paragraph{Batching and Multi-Tenant.}
-Orca~\cite{yu2022orca} introduced iteration batching, vLLM~\cite{kwon2023vllm} PagedAttention, Sarathi-Serve~\cite{agrawal2024sarathi} chunked prefill, and SGLang~\cite{zheng2024sglang} radix APC; vAttention~\cite{prabhu2025vattention}, LoongServe~\cite{wu2024loongserve}, AlpaServe~\cite{li2023alpaserve}, and Llumnix~\cite{sun2024llumnix} scale KV/multiplexing at peak clocks without DVFS or parking.
+Serving engines such as Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, SGLang~\cite{zheng2024sglang}, vAttention~\cite{prabhu2025vattention}, LoongServe~\cite{wu2024loongserve}, and AlpaServe~\cite{li2023alpaserve} optimize batching, KV, and APC at peak clocks; EcoServe~\cite{du2025ecoserve} and MuxWise~\cite{chen2026muxwise} add temporal or intra-GPU multiplexing without DVFS.
+Llumnix~\cite{sun2024llumnix} migrates live requests/KV (burst contention, no DVFS/\texttt{W}), whereas \sysname{} flips \texttt{D}$\leftrightarrow$\texttt{M} zero-migration.
 
 \paragraph{Disaggregated and Hybrid.}
-DistServe~\cite{zhong2024distserve}, Splitwise~\cite{patel2024splitwise}, and Mooncake~\cite{qin2025mooncake} isolate static pools (paying full-$L$ handoffs on warm APC); EcoServe~\cite{du2025ecoserve} adds temporal disaggregation without DVFS.
-Hybrid engines---TaiChi~\cite{wang2025taichi} and Libra~\cite{ruan2025dynaserve}---omit decoupled DVFS and L1 parking co-optimization.
+Static PD systems like DistServe~\cite{zhong2024distserve} and Mooncake~\cite{qin2025mooncake} pay full-$L$ warm-APC handoffs.
+Splitwise~\cite{patel2024splitwise}, TaiChi~\cite{wang2025taichi}, and Libra~\cite{ruan2025dynaserve} mix \texttt{P}/\texttt{D}/\texttt{M} at peak clocks without APC gating, DVFS, or \texttt{W}.
 
 \paragraph{GPU Energy and DVFS.}
-Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training; Clover~\cite{li2023clover} trades accuracy (\sysname{} keeps exact weights).
-POLCA~\cite{patel2024polca} caps power, $\mu$-Serve~\cite{qiu2024userve} omits SeDG, DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply DVFS on fixed Mixed, and GreenLLM~\cite{greenllm2026} and VoltanaLLM~\cite{yu2025voltanallm} apply DFS/DVFS on fixed PD without SeDG or L1 parking.
+Zeus~\cite{you2023zeus} and Perseus~\cite{chung2024perseus} target training; Clover~\cite{li2023clover} trades accuracy (\sysname{} keeps weights).
+POLCA~\cite{patel2024polca} caps power, $\mu$-Serve~\cite{qiu2024userve} omits SeDG, DynamoLLM~\cite{stojkovic2025dynamollm} and throttLL'eM~\cite{kakolyris2025throttllem} apply Mixed DVFS, and GreenLLM~\cite{greenllm2026} and VoltanaLLM~\cite{yu2025voltanallm} apply PD DFS/DVFS without SeDG/\texttt{W}.

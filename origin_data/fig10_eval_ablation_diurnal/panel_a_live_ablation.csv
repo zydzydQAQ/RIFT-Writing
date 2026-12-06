@@ -1,0 +1,13 @@
+config_label,workload_regime,iso_slo_saving_pct,min_slo_pct,pass_cells,total_cells,failed_90
+A1: NoDG,Steady_CV1,-0.9502,96.58,1,1,False
+A1: NoDG,Burst_CV2,1.0323,90.76,2,2,False
+A2: +SeDG/Pool,Steady_CV1,23.8896,96.58,1,1,False
+A2: +SeDG/Pool,Burst_CV2,3.1192,90.36,2,2,False
+A3: +InstDVFS,Steady_CV1,26.2516,94.52,1,1,False
+A3: +InstDVFS,Burst_CV2,4.6727,90.96,2,2,False
+A4: +SLO (No-Shld),Steady_CV1,27.8159,92.12,1,1,False
+A4: +SLO (No-Shld),Burst_CV2,4.8654,85.01,1,2,True
+Full RiftServe,Steady_CV1,26.9867,97.6,1,1,False
+Full RiftServe,Burst_CV2,2.8735,91.37,2,2,False
+FuDG+DVFS,Steady_CV1,21.4961,95.21,1,1,False
+FuDG+DVFS,Burst_CV2,0.7073,69.68,0,2,True

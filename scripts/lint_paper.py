@@ -23,7 +23,7 @@ BODY_DIR = ROOT / "body"
 REF_BIB = ROOT / "ref.bib"
 GEN_METRICS = ROOT / "generated/generated_metrics.tex"
 HOTCRP_MD = ROOT / "HOTCRP_ABSTRACT.md"
-ORIGIN_DATA_DIR = ROOT / "figure" / "origin_data"
+ORIGIN_DATA_DIR = ROOT / "origin_data"
 ORIGIN_CHECKSUMS_JSON = ORIGIN_DATA_DIR / "checksums.json"
 
 MAX_PARA_COMPILED_LINES = 15
@@ -33,7 +33,7 @@ MAX_SENT_CONTRASTS = 1
 # Canonical RiftServe figure registry: classifies every paper figure as Origin (.opju) or Visio (.vsdx)
 FIGURE_REGISTRY: Dict[str, Dict[str, str]] = {
     # Origin Data Figures (expects co-located .opju; warns on legacy .opj)
-    "figure/01-introduction/fig1_intro_pareto.pdf": {"kind": "origin", "span": "single"},
+    "figure/01-introduction/fig1_intro_pareto.pdf": {"kind": "origin", "span": "double"},
     "figure/03-motivation/fig3_clock_coupling_power.pdf": {"kind": "origin", "span": "double"},
     "figure/03-motivation/fig4_crossover_apc.pdf": {"kind": "origin", "span": "double"},
     "figure/06-evaluation/fig7_eval_live_main.pdf": {"kind": "origin", "span": "double"},
@@ -100,7 +100,15 @@ CONTRAST_RE = re.compile(
     re.IGNORECASE,
 )
 LEAK_RE = re.compile(
-    r"/root/|/data/|github\.com|gitlab\.com|ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8401eee|71ec6cf|d5aae61|8c7474a|5c295d7|dc7e023|fa70ed1|19b7d24|3abaea5|c3d2ec2|e3b9654",
+    r"/root/|/home/|/Users/|/data/|[A-Za-z]:\\Users\\|[A-Za-z]:/Users/|\\\\Users\\\\|\\Users\\|"
+    r"github\.com|gitlab\.com|bitbucket\.org|"
+    r"ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8401eee|71ec6cf|d5aae61|8c7474a|5c295d7|dc7e023|fa70ed1|19b7d24|3abaea5|c3d2ec2|e3b9654",
+    re.IGNORECASE,
+)
+ANON_SRC_RE = re.compile(
+    r"/root/|/home/|/Users/|/data/|[A-Za-z]:\\Users\\|[A-Za-z]:/Users/|\\\\Users\\\\|\\Users\\|"
+    r"github\.com|gitlab\.com|bitbucket\.org|\bHEAD:\s*[0-9a-f]{7,}\b|"
+    r"ee1c97f|4e96f0e|4ee51d9|d9c2ea5|4a66b7b|bae9841|c6fb8dd|752da9e|8401eee|71ec6cf|d5aae61|8c7474a|5c295d7|dc7e023|fa70ed1|19b7d24|3abaea5|c3d2ec2|e3b9654",
     re.IGNORECASE,
 )
 MATH_UNBRACED_COMMA_RE = re.compile(r"\$[^$]*\d,\d{3}[^$]*\$")
@@ -299,6 +307,21 @@ def expand_abstract_tex(tex: str, macros: Dict[str, str]) -> str:
 def lint_tex_and_hotcrp() -> List[str]:
     issues = []
     tex_files = sorted(BODY_DIR.glob("*.tex"))
+
+    # Double-blind anonymity check across main.tex, body/*.tex, and generated/generated_metrics.tex (INCLUDING comments)
+    anon_targets: List[Path] = []
+    main_tex = ROOT / "main.tex"
+    if main_tex.exists():
+        anon_targets.append(main_tex)
+    anon_targets.extend(tex_files)
+    if GEN_METRICS.exists():
+        anon_targets.append(GEN_METRICS)
+    for ap in anon_targets:
+        rel_ap = ap.relative_to(ROOT).as_posix()
+        for lineno, line in enumerate(ap.read_text(errors="ignore").splitlines(), 1):
+            for m in ANON_SRC_RE.finditer(line):
+                issues.append(f"[ANON] {rel_ap}:{lineno}: potential anonymity leak '{m.group(0)}'")
+
     for p in tex_files:
         raw = p.read_text(errors="ignore")
         txt = strip_comments(raw)
@@ -311,8 +334,6 @@ def lint_tex_and_hotcrp() -> List[str]:
             issues.append(f"[TABLE] {p.name} contains vertical rules in tabular")
         if r"\arraystretch" in txt:
             issues.append(f"[TABLE] {p.name} overrides \\arraystretch")
-        for m in LEAK_RE.finditer(txt):
-            issues.append(f"[ANONYMITY] {p.name}: potential leak '{m.group(0)}'")
         for m in ARXIV_RE.finditer(txt):
             issues.append(f"[ARXIV] {p.name}: forbidden arXiv reference '{m.group(0)}'")
         for m in LEGACY_METRIC_RE.finditer(txt):
@@ -1623,7 +1644,7 @@ def check_figures(strict_figures: bool = False) -> Tuple[List[str], List[str], d
                 code = "[FIG-OPJU-INVALID]" if kind == "origin" else "[FIG-VSDX-EDITABLE]"
                 errors.append(f"{code} {rel_src}: source file is empty (0 bytes)")
 
-            # Content-Hash Data Drift check for Origin figures via figure/origin_data/checksums.json
+            # Content-Hash Data Drift check for Origin figures via origin_data/checksums.json
             if kind == "origin":
                 cs_entry = checksums.get(stem) or checksums.get(rel_path)
                 if isinstance(cs_entry, dict):

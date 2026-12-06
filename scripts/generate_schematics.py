@@ -20,8 +20,8 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-fm.fontManager.addfont(os.path.join(ROOT, "arial.ttf"))
-fm.fontManager.addfont(os.path.join(ROOT, "arialbd.ttf"))
+fm.fontManager.addfont(os.path.join(ROOT, "scripts", "fonts", "arial.ttf"))
+fm.fontManager.addfont(os.path.join(ROOT, "scripts", "fonts", "arialbd.ttf"))
 
 plt.rcParams.update({
     "font.family": "sans-serif",
@@ -145,8 +145,8 @@ def build_fig2(force_draft: bool = False):
     arrow(ax, (2.01, y0 + 0.23), (2.09, y0 + 0.23), color=C_RED, lw=0.9, ms=5.0)
     rbox(ax, 2.10, y0 + 0.035, 1.18, 0.39, fc=F_RED, ec=C_RED, lw=0.8, r=0.03, z=2)
     ax.text(2.69, y0 + 0.32, "Co-Location Energy Tax", ha="center", va="center", fontsize=6.2, fontweight="bold", color=T_RED, zorder=4)
-    ax.text(2.69, y0 + 0.14, "Fused interference (85\u2013100%)\n+ shared clock $f_M$", ha="center", va="center",
-            fontsize=5.8, color=C_INK, linespacing=1.15, zorder=4)
+    ax.text(2.69, y0 + 0.14, "Fused interf. (85\u2013100% at 4k)\n+ shared clock $f_M$", ha="center", va="center",
+            fontsize=5.6, color=C_INK, linespacing=1.15, zorder=4)
     ax.text(W / 2, 1.565, "(a) Co-Located Mixed + DVFS (vLLM, DynamoLLM)", ha="center", va="center",
             fontsize=6.8, fontweight="bold", color=C_INK, zorder=5)
 
@@ -184,7 +184,7 @@ def build_fig2(force_draft: bool = False):
     ax.text(W / 2, 0.865, "(b) Pure PD Disaggregation + DVFS (DistServe, GreenLLM)", ha="center", va="center",
             fontsize=6.8, fontweight="bold", color=C_INK, zorder=5)
 
-    # Row (c): RiftServe Power-Aware SeDG + Slack DVFS + L1 Parking
+    # Row (c): RiftServe Power-Aware SeDG + Slack DVFS + Warm-Standby (W)
     y2, h2 = 0.17, 0.58
     rbox(ax, 0.03, y2, W - 0.06, h2, fc="#F4F8FB", ec=C_BLUE, lw=0.85, r=0.03, z=1)
 
@@ -210,13 +210,13 @@ def build_fig2(force_draft: bool = False):
             fontsize=6.2, fontweight="bold", color=T_AMBER, zorder=4)
 
     rbox(ax, 2.665, y2 + 0.05, 0.60, 0.48, fc=F_GRAY, ec=C_GRAY, lw=0.85, ls="--", r=0.03, z=2)
-    ax.text(2.965, y2 + 0.445, "ParkedL1", ha="center", va="center", fontsize=6.1, fontweight="bold", color=T_GRAY, zorder=4)
+    ax.text(2.965, y2 + 0.445, "W (Standby)", ha="center", va="center", fontsize=5.7, fontweight="bold", color=T_GRAY, zorder=4)
     ax.text(2.965, y2 + 0.328, "L20 / A800", ha="center", va="center", fontsize=5.5, fontweight="bold", color=T_GRAY, zorder=4)
     ax.text(2.965, y2 + 0.212, "35 / 55 W", ha="center", va="center", fontsize=5.8, fontweight="bold", color=C_TEAL, zorder=4)
     ax.text(2.965, y2 + 0.102, "32.9 / 5.7 ms", ha="center", va="center", fontsize=5.3, color=T_GRAY, zorder=4)
 
-    ax.text(W / 2, 0.068, "(c) RiftServe: Power-Aware SeDG, Slack DVFS & L1 Parking", ha="center", va="center",
-            fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=5)
+    ax.text(W / 2, 0.068, "(c) RiftServe: Power-Aware SeDG, Slack DVFS & Warm-Standby (W)", ha="center", va="center",
+            fontsize=6.15, fontweight="bold", color=T_BLUE, zorder=5)
 
     save_pdf(fig, "figure/02-background/fig2_llm_dvfs_background.pdf", force_draft=force_draft)
 
@@ -324,7 +324,7 @@ def build_fig5(force_draft: bool = False):
 
     rbox(ax, ax_c + 0.045, 1.03 + dy, aw_c - 0.09, 0.87, fc=F_BLUE, ec=C_BLUE, lw=0.85, r=0.025, z=3)
     ax.text(ax_c + aw_c / 2, 1.755 + dy, "LiveVllm\nAdapter", ha="center", va="center", fontsize=6.5, fontweight="bold", color=T_BLUE, linespacing=1.10, zorder=4)
-    ax.text(ax_c + aw_c / 2, 1.32 + dy, "NVML [210,f]\nL1 Park/Wake\nBoot NCCL\nSoft Drain", ha="center", va="center",
+    ax.text(ax_c + aw_c / 2, 1.32 + dy, "NVML [210,f]\nW Park/Wake\nBoot NCCL\nSoft Drain", ha="center", va="center",
             fontsize=6.4, color=C_INK, linespacing=1.20, zorder=4)
 
     rbox(ax, ax_c + 0.045, 0.26 + dy, aw_c - 0.09, 0.69, fc=F_GRAY, ec=C_GRAY, lw=0.8, ls="--", r=0.025, z=3)
@@ -344,18 +344,18 @@ def build_fig5(force_draft: bool = False):
             fontsize=6.4, color=C_INK, linespacing=1.16, zorder=4)
 
     cards = [
-        (1.35, 0.28, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",    ""),
-        (0.94, 0.28, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",    ""),
-        (0.59, 0.29, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · Slack $f_M$",    "Chunk $c_M$ = 2,048"),
-        (0.24, 0.29, F_GRAY,  C_GRAY,  T_GRAY,  "--", "ParkedL1 (L20 / A800)", "35/55 W · 32.9/5.7 ms"),
+        (1.35, 0.28, F_RED,   C_RED,   T_RED,   "-",  "P Pool · Slack $f_P$",          "",                      6.4),
+        (0.94, 0.28, F_BLUE,  C_BLUE,  T_BLUE,  "-",  "D Pool · Slack $f_D$",          "",                      6.4),
+        (0.59, 0.29, F_AMBER, C_AMBER, T_AMBER, "-",  "M Pool · Slack $f_M$",          "Chunk $c_M$ = 2,048",   6.4),
+        (0.24, 0.29, F_GRAY,  C_GRAY,  T_GRAY,  "--", "W · Warm-Standby (L20 / A800)", "35/55 W · 32.9/5.7 ms", 5.5),
     ]
-    for cy, ch, fc, ec, tc, ls, l1, l2 in cards:
+    for cy, ch, fc, ec, tc, ls, l1, l2, fs1 in cards:
         rbox(ax, gx + 0.05, cy + dy, gw - 0.10, ch, fc=fc, ec=ec, lw=0.8, ls=ls, r=0.025, z=3)
         if l2:
-            ax.text(gx + gw / 2, cy + dy + ch * 0.69, l1, ha="center", va="center", fontsize=6.4, fontweight="bold", color=tc, zorder=4)
-            ax.text(gx + gw / 2, cy + dy + ch * 0.27, l2, ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
+            ax.text(gx + gw / 2, cy + dy + ch * 0.69, l1, ha="center", va="center", fontsize=fs1, fontweight="bold", color=tc, zorder=4)
+            ax.text(gx + gw / 2, cy + dy + ch * 0.27, l2, ha="center", va="center", fontsize=6.2, color=C_INK, zorder=4)
         else:
-            ax.text(gx + gw / 2, cy + dy + ch / 2, l1, ha="center", va="center", fontsize=6.4, fontweight="bold", color=tc, zorder=4)
+            ax.text(gx + gw / 2, cy + dy + ch / 2, l1, ha="center", va="center", fontsize=fs1, fontweight="bold", color=tc, zorder=4)
 
     arrow(ax, (gx + gw / 2 - 0.25, 1.345 + dy), (gx + gw / 2 - 0.25, 1.225 + dy), color=C_RED, lw=0.95, ms=4.5)
     ax.text(gx + gw / 2 - 0.17, 1.285 + dy, "Async P2P KV", ha="left", va="center", fontsize=6.4, fontweight="bold", color=T_RED, zorder=5)
@@ -378,7 +378,7 @@ def build_fig6(force_draft: bool = False):
 
     rbox(ax, 0.08, ay0 + 0.22, 0.90, 0.33, fc=F_AMBER, ec=C_AMBER, lw=0.85, r=0.03, z=3)
     ax.text(0.53, ay0 + 0.445, "Pure-Mixed", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_AMBER, zorder=4)
-    ax.text(0.53, ay0 + 0.295, "$n_M = S - n_{L1}$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
+    ax.text(0.53, ay0 + 0.295, "$n_M = S - n_W$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
     rbox(ax, 1.13, ay0 + 0.71, 1.06, 0.30, fc=F_TEAL, ec=C_TEAL, lw=0.85, r=0.03, z=3)
     ax.text(1.66, ay0 + 0.92, "3-Pool Hybrid", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_TEAL, zorder=4)
@@ -386,7 +386,7 @@ def build_fig6(force_draft: bool = False):
 
     rbox(ax, 2.34, ay0 + 0.22, 0.91, 0.33, fc=F_BLUE, ec=C_BLUE, lw=0.85, r=0.03, z=3)
     ax.text(2.795, ay0 + 0.445, "Pure-PD", ha="center", va="center", fontsize=6.6, fontweight="bold", color=T_BLUE, zorder=4)
-    ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_{L1}$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
+    ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_W$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
     # Pure-Mixed <-> 3-Pool Hybrid: widely separated Gate 3 teal arc (top), Gate 2 red escape (middle), and dashed veto (bottom)
     arrow(ax, (0.28, ay0 + 0.555), (1.12, ay0 + 0.895), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.05)
@@ -410,8 +410,8 @@ def build_fig6(force_draft: bool = False):
 
     # Pure-Mixed -> Pure-PD dashed non-trapping veto (paired with M->H dashed veto above)
     arrow(ax, (0.99, ay0 + 0.275), (2.33, ay0 + 0.275), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
-    ax.text(W / 2, ay0 + 0.105, "Non-trapping veto (M\u2192PD/H: \u226555/70% $B_{\\max}$, \u226570/72% KV)", ha="center", va="center",
-            fontsize=6.4, fontweight="bold", color=T_GRAY, zorder=5)
+    ax.text(W / 2, ay0 + 0.105, "Non-trapping veto (dashed; M\u2192PD/H: \u226555/70% $B_{\\max}$, \u226570/72% KV)", ha="center", va="center",
+            fontsize=5.9, fontweight="bold", color=T_GRAY, zorder=5)
 
     ax.text(W / 2, 1.185, "(a) C++ PlanSupervisor 3-Gate Paradigm State Machine",
             ha="center", va="center", fontsize=7.0, fontweight="bold", color=C_INK, zorder=5)

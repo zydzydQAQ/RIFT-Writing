@@ -1,0 +1,11 @@
+stress_group,regime_label,system,iso_slo_saving_pct,matched_rift_saving_pct,pass_cells,total_cells
+SLO_Scale,"SLO Scale (0.8x, 1.0x, 1.5x)",rift,27.042,26.4625,5,6
+Burst_CV,"Burstiness CV (1.0, 2.0, 3.0, 4.0)",rift,9.7102,12.9809,5,8
+SLO_Scale,"SLO Scale (0.8x, 1.0x, 1.5x)",greenllm,20.9028,28.4679,4,6
+Burst_CV,"Burstiness CV (1.0, 2.0, 3.0, 4.0)",greenllm,-32.0506,26.9867,1,8
+SLO_Scale,"SLO Scale (0.8x, 1.0x, 1.5x)",dynamollm,9.6391,26.2061,3,6
+Burst_CV,"Burstiness CV (1.0, 2.0, 3.0, 4.0)",dynamollm,-1.4863,25.424,1,8
+SLO_Scale,"SLO Scale (0.8x, 1.0x, 1.5x)",distserve,8.7107,26.4625,5,6
+Burst_CV,"Burstiness CV (1.0, 2.0, 3.0, 4.0)",distserve,-18.5865,26.2095,2,8
+SLO_Scale,"SLO Scale (0.8x, 1.0x, 1.5x)",ecoserve,-0.0452,26.4625,6,6
+Burst_CV,"Burstiness CV (1.0, 2.0, 3.0, 4.0)",ecoserve,-5.3128,26.2095,2,8

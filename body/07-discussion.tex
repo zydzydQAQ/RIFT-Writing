@@ -2,15 +2,11 @@
 \label{sec:disc}
 
 \paragraph{Empirical Negative Findings (Dropped).}
-\emph{Mixed-Pool Temporal Windowing} paused decode on short prefills.
-Across $\NegTwPairedRuns$ DES pairs ($\NegTwPurePdRuns$ PD, $\NegTwMixedRuns$ Mixed/Hybrid, 0 triggers), energy stayed flat under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ NVML locks.
-\emph{Tier-2 CuMem TP Scaling} (\texttt{L2}) resharded $\mathrm{TP}{=}1\leftrightarrow 2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D, $\NegLTwoHostRamMin$--$\NegLTwoHostRamMax\,\mathrm{GB}$ RAM, $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$ VRAM).
-In 5 diurnal runs ($\NegLTwoTrigCount$ triggered), $\NegLTwoIsoTrigCount$ $\ge 90\%$ SAR runs regressed $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ and 1 overloaded $+\NegLTwoOvlDeltaPct\%$ ($\le \NegLTwoOvlMaxSlo\%$ SAR).
-\emph{Dynamic Mixed Chunking} ($c_M{=}2{,}048$ pinned; Prefill $\le 4{,}096$) hurt tail latency.
+\emph{Temporal Windowing} paused decode on short prefills across $\NegTwPairedRuns$ DES pairs ($\NegTwPurePdRuns$ PD, $\NegTwMixedRuns$ M/H, 0 trig.), leaving energy flat under $\FreqSwMinMs$--$\FreqSwMaxMs\,\mathrm{ms}$ locks.
+\emph{CuMem-Offload TP Scaling} resharded $\mathrm{TP}{=}1{\leftrightarrow}2$ in $\NegLTwoBenchMinS$--$\NegLTwoBenchMaxS\,\mathrm{s}$ ($\NegLTwoBenchEnergyMinKJ$--$\NegLTwoBenchEnergyMaxKJ\,\mathrm{kJ}$, $\NegLTwoPinnedGbMin$--$\NegLTwoPinnedGbMax\,\mathrm{GB}$ H2D, $\NegLTwoStandbyVram\,\mathrm{MB/GPU}$), regressing $\NegLTwoIsoTrigCount$ diurnal runs $+\NegLTwoIsoWorseMin$--$\NegLTwoIsoWorseMax\%$ and 1 overloaded $+\NegLTwoOvlDeltaPct\%$ ($\le\NegLTwoOvlMaxSlo\%$ SAR).
+\emph{Dynamic Chunking} ($c_M{=}2{,}048$; $\mathrm{P}{\le}4{,}096$) hurt tails.
 
 \paragraph{Sensitivity, Drift, Shedding, and Scope.}
-Rules use profile/dimensionless terms (SLO lanes, $G_{\mathrm{node}}$, $q_{78}$, $\hat{K}T_{\mathrm{tpot}}{\ge}36\,\mathrm{s}$).
-Sweeping 5 knobs $\pm 25$--$50\%$ ($\CtrlSensRuns$ runs, \S\ref{sec:eval_ablation}) shifts means $\le\!\CtrlSensMaxSloPp\,\mathrm{pp}$ / $\CtrlSensMaxJPct\%$ (max $\CtrlSensMaxRunSloPp\,\mathrm{pp}$ / $\CtrlSensMaxRunJPct\%$).
-Under $\pm 20\%$ DES profile error, \sysname{} holds $\ProfErrRiftSloMin\%$--$\ProfErrRiftSloMax\%$ SLO ($\ProfErrPlusTwentyRiftWt\%$ WT at $+20\%$ vs.\ $\ProfErrPlusTwentyOpenWt\%$ open-loop), alongside $+25\%$ drift.
-\texttt{N2} shedding (OFF) adds $+\NTwoSloGainPp\,\mathrm{pp}$ SLO and $-\NTwoEnergyDropPct\%$ $\mathrm{J/gT}$ under overload.
-Live runs use $8\times$L20/$8\times$A800 ($100\%$ RAPL; hard caps future work); 16--128~GPUs use DES ($\SimRealLTwentyAllJMape\%$/$\SimRealAEightAllJMape\%$ all-6, $\SimRealLTwentyRiftJMape\%$/$\SimRealAEightRiftJMape\%$ \sysname{}; signed $\SimRealLTwentyRiftJSigned\%$/$\SimRealAEightRiftJSigned\%$).
+Rules use profile/dimensionless terms (SLO lanes, $G_{\mathrm{node}}$, $q_{78}$, $\hat{K}T_{\mathrm{tpot}}{\ge}36\,\mathrm{s}$) plus guard heuristics; 5-knob $\pm 25$--$50\%$ sweeps (\S\ref{sec:eval_ablation}) shift means $\le\!\CtrlSensMaxSloPp\,\mathrm{pp}$ / $\CtrlSensMaxJPct\%$.
+Under $\pm 20\%$ profile error, \sysname{} holds $\ProfErrRiftSloMin\%$--$\ProfErrRiftSloMax\%$ SLO ($\ProfErrPlusTwentyRiftWt\%$ WT at $+20\%$ vs.\ $\ProfErrPlusTwentyOpenWt\%$ open-loop); \texttt{N2} shedding (OFF) adds $+\NTwoSloGainPp\,\mathrm{pp}$ SLO and $-\NTwoEnergyDropPct\%$ $\mathrm{J/gT}$ under overload.
+Live runs use $8\times$L20/A800 ($100\%$ RAPL; hard caps future work); $98\%$ SAR cuts headroom ($\LiveRiftNinetyEightPass$ vs.\ $\LiveVllmNinetyEightPass$ L20; $\AEightCoreRiftNinetyEightPass$ vs.\ $\AEightCoreVllmNinetyEightPass$ vLLM, $\AEightCoreGrnNinetyEightPass$ Grn A800), needing tighter $(\sigma,\theta)$; 16--128~GPUs use DES ($\SimRealLTwentyAllJMape\%$/$\SimRealAEightAllJMape\%$ all-6, $\SimRealLTwentyRiftJMape\%$/$\SimRealAEightRiftJMape\%$ \sysname{}, signed $\SimRealLTwentyRiftJSigned\%$/$\SimRealAEightRiftJSigned\%$).

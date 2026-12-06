@@ -45,6 +45,18 @@
 3. **干扰与污染口径显式隔离**：干净实测数据与受并发干扰或特定配置额外开销影响的数据必须物理隔离建档、严禁混算，并在正文中透明披露排除规则及额外开销来源。
 4. **来源可追溯与防冒充**：脚本须自动核验原始数据、profile 参数与验证产物的时间及版本同步性；严禁将仿真预览或占位数据冒充实机硬件实测结果（过渡期如存在预览数据须在图内与图注显式标注，终稿发布前必须清零）。
 
+### 1.5 清晰目录分层与 Overleaf 纯净打包规范（通用）
+
+- **职责分离的清晰目录分层**：论文仓库须按职责严格物理隔离，杜绝源码、图表、脚本与临时产物混放：
+  - **论文 LaTeX 源码层**：根目录仅保留主入口（如 `main.tex`）、官方会议样式（`.sty`/`.cls`）、参考文献库（`ref.bib`）及构建/规范文档；分章 `.tex` 集中于 `body/`，SSOT 自动生成宏集中于 `generated/`（生成文件头注释同样须满足双盲匿名，严禁写入本机路径）；
+  - **纯净图表目录层（`figure/`）**：仅存放按章节组织的 `.pdf` 成图及同目录同名并排的 `.opju`/`.vsdx` 原图，**严禁**混入绘图脚本、字体文件、数据导出目录、过期遗留目录或空子目录；
+  - **独立 Origin 数据交接层（`origin_data/`）**：供 Windows Origin 建模使用的结构化 `.csv` 数据表、`MANIFEST.md` 与 `checksums.json` 置于顶层独立目录 `origin_data/`，与 `figure/` 物理分离；
+  - **脚本与字体隔离层（`scripts/`）**：所有 SSOT 数据处理、示意图生成、自动化 Linter 与打包脚本收归 `scripts/`，绘图所需字体统一隔离于 `scripts/fonts/`；临时交付目录（`dist/`）与视觉检查渲染目录（`qa_pages/`）须纳入 `.gitignore`。
+- **Overleaf 纯净源码打包与洁净室验证（`make overleaf`）**：
+  - 提供自动化 `make overleaf` 目标，仅打包编译绝对必需的纯净源码（主 `.tex`、官方样式、参考文献库 `ref.bib`、全部被 `\input` 的 `.tex` 以及正文实际引用的图形 `.pdf`），**严格排除** `.bbl`/`.aux`/`.log` 与本地输出 `.pdf`、脚本、字体、`.opju`/`.vsdx` 原图、`origin_data/`、过程文档及 `.git`；
+  - **全量双盲匿名扫描**：打包前对每一份待打包文件（含 `.tex` 注释与图形 PDF 元数据）执行强制匿名扫描，硬拦截任何本机路径（如 `/root/`、`/data/`、`/home/`）、作者/机构信息或内部 git commit hash；
+  - **洁净室（Clean-Room）隔离编译门禁**：脚本自动将生成的 `.zip` 解压至全新隔离临时目录并完整执行 `pdflatex -> bibtex -> pdflatex -> pdflatex`，确认零错误独立编译通过后方可宣告源码包就绪。
+
 ---
 
 ## Part 2：图表、字体统一与表格规范（通用）
@@ -64,7 +76,7 @@
   - **1:1 物理栏宽**：绘图画布宽度严格 1:1 对齐目标会议模板的单栏宽度（`\columnwidth`）或通栏宽度（`\textwidth`），LaTeX 导入时仅绑定 `width=\columnwidth` 或 `width=\textwidth`，**严禁使用 `height=...` 强制拉伸变形**；Linter 对单/双栏 PDF 物理页宽执行合理容差校验。
   - **双盲元数据清零**：导出前及提交前必须清空 `.opju`、`.vsdx` 与导出 `.pdf` 中的 Windows `Author` / 用户名 / 公司 / 本机路径元数据（由 Linter 硬拦截非空 `Author`）。
 - **跨平台双阶段工作流（Linux SSOT + Windows Origin/Visio）**：
-  - **迭代草稿期**：允许 Linux 端 SSOT 脚本生成草稿预览 PDF，并同步为每张数据图导出结构化 UTF-8 `.csv` 数据表、内容哈希清单（`checksums.json`）与绘图规格卡（`MANIFEST.md`）。
+  - **迭代草稿期**：允许 Linux 端 SSOT 脚本生成草稿预览 PDF，并同步在独立顶层目录 `origin_data/`（与纯净的 `figure/` 目录物理分离）中为每张数据图导出结构化 UTF-8 `.csv` 数据表、内容哈希清单（`checksums.json`）与绘图规格卡（`MANIFEST.md`）。
   - **终稿锁定与防覆盖**：在 Windows Origin / Visio 完成可编辑原图并导出 `.pdf` 放回同目录后，**脚本检测到同名 `.opju`/`.vsdx` 即自动锁定该图跳过覆盖**（仅显式 `--force-draft` 可覆盖草稿）；后续实验数据变更时通过 CSV 内容 SHA256 追踪漂移并提示重新从 Origin 导出（文件系统 `mtime` 仅作提醒，防止 `git clone` 误报）。
   - **双档门禁**：日常 `make check` 对已锁定图执行硬校验、对尚未迁移的草稿图打印汇总清单；投稿终稿前必须执行 `make check-final`（`--strict-figures`），缺任一 `.opju`/`.vsdx` 或 PDF 仍非真实 Origin / Visio 导出即硬拦截失败。
 
@@ -164,18 +176,20 @@
 - **LaTeX 模板配置**：官方 `usenix-2020-09.sty` 配合 `\documentclass[letterpaper,twocolumn,10pt]{article}`，零篡改采用默认版式（`10pt` body / `12pt` leading Times Roman via `mathptmx` + `pslatex`，US Letter `8.5in x 11.0in`，版心 `7.0in x 9.0in`，左右边距 `0.75in`，上下边距 `1.0in`，栏间距 `0.33in`，单栏 `\columnwidth = 3.335in = 240.12pt`，双栏 `\textwidth = 7.000in = 504.0pt`）。
 - **页数上限与参考文献**：正文严格 **$\le 12.00$ 页**；正文末页后经 `\clearpage` 独立起页，采用 `\bibliographystyle{plain}` 与 `\bibliography{ref}` 始于第 13 页（或更早）。
 - **匿名与 AI 披露配置**：`\author{Anonymous OSDI '27 Submission \#XXX}`；`main.tex` 中定义 `\newif\ifshowaidisclosure\showaidisclosuretrue` 并在 `body/05-implementation.tex` 末尾渲染披露段，默认开启且计入 12 页正文页限。
+- **仓库五层目录布局**：根目录仅保留 `main.tex`、`usenix-2020-09.sty`、`ref.bib`、`Makefile`、`AGENTS.md`、`HOTCRP_ABSTRACT.md` 与 `.gitignore`；分章源码置于 `body/`，匿名脱敏的 SSOT 宏置于 `generated/`，纯净图表与并排 `.opju`/`.vsdx` 原图置于 `figure/`，Origin 交接数据包独立置于 `origin_data/`，全部脚本与字体隔离于 `scripts/`（字体位于 `scripts/fonts/`）；`dist/` 与 `qa_pages/` 为本地临时产物目录并已写入 `.gitignore`。
 - **Origin / Visio 源文件与数据交接包**：
-  - 全篇 10 张图实行**一图一源码同目录并排存放**：7 张数据图（`Fig. 1, 3, 4, 7, 8, 9, 10`）须配备同名 Origin 原图（`.opju`），3 张架构/原理示意图（`Fig. 2, 5, 6`）须配备同名 Visio 原图（`.vsdx`）；
-  - `scripts/build_ssot.py` 同步为每张数据图导出结构化 UTF-8 数据表至 `figure/origin_data/<fig_stem>/*.csv`，并生成绘图规格卡 `figure/origin_data/MANIFEST.md` 与 SHA256 内容哈希清单 `figure/origin_data/checksums.json`，用于 Windows 端 Origin 建模及数据漂移追踪；
-  - 绘图字体统一采用 **Arial**（Origin / Visio 导出全嵌 TrueType；Linux 草稿脚本加载仓库根目录 `arial.ttf` / `arialbd.ttf`，强制 `pdf.fonttype = 42`、`ps.fonttype = 42`），常规字号 `7.0--8.0pt`（紧凑刻度低至 `6.6pt`，均严格 `< 10pt`）。
+  - 全篇 10 张图实行**一图一源码同目录并排存放**：7 张数据图（`Fig. 1, 3, 4, 7, 8, 9, 10`）须配备同名 Origin 原图（`.opju`），3 张架构/原理示意图（`Fig. 2, 5, 6`）须配备同名 Visio 原图（`.vsdx`）；`figure/` 下仅保留各章节 `.pdf` 及并排 `.opju`/`.vsdx`，零脚本与零过期子目录；
+  - `scripts/build_ssot.py` 同步为每张数据图导出结构化 UTF-8 数据表至独立目录 `origin_data/<fig_stem>/*.csv`，并生成绘图规格卡 `origin_data/MANIFEST.md` 与 SHA256 内容哈希清单 `origin_data/checksums.json`，用于 Windows 端 Origin 建模及数据漂移追踪；
+  - 绘图字体统一采用 **Arial**（Origin / Visio 导出全嵌 TrueType；Linux 草稿脚本加载 `scripts/fonts/arial.ttf` / `scripts/fonts/arialbd.ttf`，强制 `pdf.fonttype = 42`、`ps.fonttype = 42`），常规字号 `7.0--8.0pt`（紧凑刻度低至 `6.6pt`，均严格 `< 10pt`）。
 - **OSDI PDF 物理栏宽容差与光栅白名单**：
   - 单栏图目标宽 **`240.12 pt`**（合法容差 **`210--265 pt`**），双栏通栏图目标宽 **`504.0 pt`**（合法容差 **`460--530 pt`**）；
   - 全部图形默认须满足 **`0` 张光栅位图**、**`0` 个 Type-3 字体**且 PDF `Author` 元数据为空；仅光栅白名单中的 `fig4_crossover_apc.pdf` 允许在热图面板光栅化时包含位图，且有效分辨率须 **$\ge 300\text{ DPI}$**。
 - **标准构建与校验流水线（`Makefile`）**：
-  - `make ssot`：运行 `scripts/build_ssot.py` 生成 `generated/generated_metrics.tex`、更新 `figure/origin_data/` 数据包及草稿数据图，并运行 `figure/generate_schematics.py` 生成草稿示意图；**自动锁定保护**：一旦检测到同目录已存在同名 `.opju`/`.vsdx`，脚本自动跳过覆盖该 `.pdf`（仅传入 `--force-draft` 或运行 `make ssot-force-draft` 时才强制覆盖草稿）；
+  - `make ssot`：运行 `scripts/build_ssot.py` 生成 `generated/generated_metrics.tex`（文件头注释已做双盲匿名脱敏）、更新 `origin_data/` 数据包及草稿数据图，并运行 `scripts/generate_schematics.py` 生成草稿示意图；**自动锁定保护**：一旦检测到同目录已存在同名 `.opju`/`.vsdx`，脚本自动跳过覆盖该 `.pdf`（仅传入 `--force-draft` 或运行 `make ssot-force-draft` 时才强制覆盖草稿）；
   - `make pdf`：执行 `pdflatex -> bibtex -> pdflatex -> pdflatex` 完整构建 `main.pdf`；
   - `make check`：运行 `scripts/lint_paper.py`（日常草稿兼容档），对全篇图形强制执行 PDF 字体嵌入、矢量/光栅白名单、单/双栏物理页宽容差与双盲元数据校验，对已存在 `.opju`/`.vsdx` 的锁定图执行来源与哈希硬校验，对尚未迁移的草稿图打印汇总清单；同时机械拦截禁用词、绝对词、段落转折数、GPU 缩写、数学模式未护逗号、负 `\vspace`、竖线/行距覆盖、匿名泄露、编译/BibTeX/`hyperref` 警告、12 页上限及 HotCRP 摘要一致率；
   - `make check-final`：运行 `scripts/lint_paper.py --strict-figures`（**投稿终稿强制门禁**），要求 7 张 `.opju` 与 3 张 `.vsdx` 原图齐备、全部导出 `.pdf` 为真实 Origin / Visio 矢量产物且无数据哈希漂移，否则硬拦截失败；
+  - `make overleaf`：运行 `scripts/package_overleaf.py` 生成纯净 Overleaf 源码包 `dist/riftserve_overleaf.zip`（仅打包 24 个编译必需源码文件：`main.tex`、`usenix-2020-09.sty`、`ref.bib`、10 个 `body/*.tex`、`generated/generated_metrics.tex` 与 10 张引用图 `.pdf`），并自动执行全量文件匿名泄露扫描与临时目录洁净室 `pdflatex -> bibtex -> pdflatex -> pdflatex` 编译验证；
   - `make qa`：调用 `pdftoppm -png -r 150 main.pdf qa_pages/page` 导出逐页 PNG 执行 Visual QA。
 
 ### A.2 论文标题、9 节结构与图表锚点映射

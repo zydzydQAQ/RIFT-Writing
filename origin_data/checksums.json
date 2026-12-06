@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "figures": {
+    "fig1_intro_pareto": {
+      "pdf": "figure/01-introduction/fig1_intro_pareto.pdf",
+      "source": "figure/01-introduction/fig1_intro_pareto.opju",
+      "data_dir": "origin_data/fig1_intro_pareto",
+      "files": {
+        "pareto_systems.csv": "520b383169c7fd60d50557217e516acc114994fb4bd4e5ddf8de6fb0fdf114a0"
+      },
+      "bundle_sha256": "14dd7c564edd15d033d398bcc186ee5efdd91928eab759837c7bf165e11770e9",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    },
+    "fig3_clock_coupling_power": {
+      "pdf": "figure/03-motivation/fig3_clock_coupling_power.pdf",
+      "source": "figure/03-motivation/fig3_clock_coupling_power.opju",
+      "data_dir": "origin_data/fig3_clock_coupling_power",
+      "files": {
+        "panel_a_l20_vf_curves.csv": "c457a45077a5aea0e0edf455f060c7c906c277d04edfbd8a4e64900484720008",
+        "panel_b_cross_gen_vf.csv": "5ae9ff13abb0940495fc9a03adb0d69b5010c4565128081eb581714a0471e636",
+        "panel_c_idle_power_floor.csv": "79caab02354042aa4ea86ade4c4e70349f123763d976e534fdea5553a0604fb7"
+      },
+      "bundle_sha256": "8cd4fc536d2ca2bef55aa113336691e9047638c90858cce4a3533ff547967970",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    },
+    "fig4_crossover_apc": {
+      "pdf": "figure/03-motivation/fig4_crossover_apc.pdf",
+      "source": "figure/03-motivation/fig4_crossover_apc.opju",
+      "data_dir": "origin_data/fig4_crossover_apc",
+      "files": {
+        "panel_a_heatmap_a800_hit50.csv": "e7040989d0f0b0c16e589b11e7c403e419d20e0a534c0b650fd7eefe2d5294af",
+        "panel_a_heatmap_l20_hit0.csv": "b0bda38976130491c9ba4a7ad69583ce9b18e084e0c9bac41b20ef2f0d126580",
+        "panel_a_heatmap_l20_hit50.csv": "8c99b352f41b037bd740df01c21b90ab6a302cf22c8791646547f08a0f884489",
+        "panel_b_5regime_crossover.csv": "bf5bf1c4d57548e00afdeaa4df9410c341f24d2c93dcacc339e5e94df40cf2b5"
+      },
+      "bundle_sha256": "5fc96f57b719460b0582b925512130f2e2fb87c28ac2d85d411fc2c240f49f05",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    },
+    "fig7_eval_live_main": {
+      "pdf": "figure/06-evaluation/fig7_eval_live_main.pdf",
+      "source": "figure/06-evaluation/fig7_eval_live_main.opju",
+      "data_dir": "origin_data/fig7_eval_live_main",
+      "files": {
+        "panel_a_l20_system_summary.csv": "86e3456d452cab711f1309bd8068e5e01b57502ff725b829881072fcb49ca3c2",
+        "panel_b_l20_curves_and_a800_diurnal.csv": "1f76663e4e0e296ddf4418111319367ad95277c37a968f0ad9dabd1369462ec6"
+      },
+      "bundle_sha256": "769fa0a526578a60e8b7964a57ec150ed57870973ea871b6ae3521cdb6eea4e4",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    },
+    "fig8_eval_des_ratesweep": {
+      "pdf": "figure/06-evaluation/fig8_eval_des_ratesweep.pdf",
+      "source": "figure/06-evaluation/fig8_eval_des_ratesweep.opju",
+      "data_dir": "origin_data/fig8_eval_des_ratesweep",
+      "files": {
+        "panel_a_saving_vs_load.csv": "a8d8b12f81c850dd1005438f275213e08b0470a5a910829c10400fefff641c03",
+        "panel_b_per_workload_saving.csv": "0fa0d0f19003a49919f9982c379297d285dbb502023190c3edfb55e1b14812d0"
+      },
+      "bundle_sha256": "48cb6a88c99fa1a043825cb90770c86042a6033e213c51b20e7fb67de81f70c8",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    },
+    "fig9_eval_scaleout": {
+      "pdf": "figure/06-evaluation/fig9_eval_scaleout.pdf",
+      "source": "figure/06-evaluation/fig9_eval_scaleout.opju",
+      "data_dir": "origin_data/fig9_eval_scaleout",
+      "files": {
+        "panel_a_scaleout_des.csv": "f2b57d392f36166b1dd32b6bab5e6e24e3d3fa6ca63c099dfa9bead6f46bb772",
+        "panel_b_live_stress.csv": "daa592f277cffa2e67d09573bb810001a69f1524cece1a4c287d09738c4124f3"
+      },
+      "bundle_sha256": "e36b770ca1a092b67f827ab9f8160f157d4014f0ae5bf683f7d6816283a9a3e6",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    },
+    "fig10_eval_ablation_diurnal": {
+      "pdf": "figure/06-evaluation/fig10_eval_ablation_diurnal.pdf",
+      "source": "figure/06-evaluation/fig10_eval_ablation_diurnal.opju",
+      "data_dir": "origin_data/fig10_eval_ablation_diurnal",
+      "files": {
+        "panel_a_live_ablation.csv": "7085a2663d57b32d2c2701f1f816ac2afb42e0b9089ae8e0af7ff3adeef57a64",
+        "panel_b_diurnal_timeseries.csv": "0129255432458c368f36aa13e9767d2596db4bbe6773657269508574a2cca767"
+      },
+      "bundle_sha256": "0ef7f9b09cb337bc98f981c93afdf4971ec27f212eaa039fe984911a87732b1e",
+      "locked": false,
+      "locked_bundle_sha256": null,
+      "locked_pdf_sha256": null
+    }
+  }
+}

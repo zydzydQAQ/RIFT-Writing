@@ -1,0 +1,7 @@
+system,label,coverage_pct,pass_cells,total_cells,gpu_saving_pct,rapl_saving_pct,is_frontier,color_hex,marker
+vllm,vLLM,76.5432,62,81,0.0,0.0,False,#5D6D7E,s
+ecoserve,EcoServe,67.9012,55,81,-13.6986,-13.7944,False,#16A085,v
+dynamollm,DynamoLLM,58.0247,47,81,8.8995,6.3967,False,#D68910,D
+distserve,DistServe,79.0123,64,81,10.5207,8.5235,True,#5499C7,^
+greenllm,GreenLLM,62.963,51,81,15.4381,9.7826,True,#7D9B4E,P
+rift,RiftServe,80.2469,65,81,26.6309,22.3188,False,#1B4F72,*

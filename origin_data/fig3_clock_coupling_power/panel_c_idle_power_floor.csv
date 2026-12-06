@@ -1,6 +1,6 @@
 hardware,state,power_w,wake_p50_ms,wake_p95_ms
 L20,Active_Idle_P0,78.02,,
-L20,Parked_L1,34.95,32.89,36.57
+L20,Warm_Standby_W,34.95,32.89,36.57
 A800,Active_Idle_P0,78.54,,
 A800,Unlocked_Idle_P8,63.39,,
-A800,Parked_L1,55.21,5.7,10.11
+A800,Warm_Standby_W,55.21,5.7,10.11
