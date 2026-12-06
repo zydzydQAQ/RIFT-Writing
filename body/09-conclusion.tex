@@ -4,5 +4,5 @@
 Energy-efficient LLM serving couples topology, power, and tail resilience.
 Static Mixed pays an interference tax, whereas rigid PD suffers warm-APC handoffs, idle floors, and bursts.
 \sysname{} resolves this via power-aware SeDG, uniting APC gating, separable \texttt{P}/\texttt{D}/\texttt{M}/\texttt{W} planning, zero-migration \texttt{D}$\leftrightarrow$\texttt{M} flips, and deadband-isolated control.
-On live $8\times$L20, it leads all five prior-art baselines ($65/81$; $26.6\%$ GPU, $22.3\%$ RAPL); on live $8\times$A800, it leads rate sweeps ($12/15$; $39.5\%$ GPU, $33.7\%$ RAPL) and saves up to $48.9\%$ GPU ($40.5\%$ RAPL) on diurnal traffic.
+On live $8\times$L20, it leads all five prior-art baselines ($65/81$; $26.6\%$ GPU, $22.3\%$ RAPL); on live $8\times$A800, it ties top pass coverage ($12/15$, vs.\ $11/15$ vLLM), leads sweep energy ($39.5\%$ GPU, $33.7\%$ RAPL), and saves $48.9\%$ GPU ($40.5\%$ RAPL) on diurnal traffic.
 In DES, it hits $96.6\%$ pass rate and up to $40.6\%$ saving at 128~GPUs.

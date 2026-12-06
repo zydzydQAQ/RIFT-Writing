@@ -220,7 +220,7 @@
 
 所有实验产物位于只读目录 `/root/RIFT/artifacts`（`l20/`、`a800/`、`motivation/`），`scripts/build_ssot.py` 强制执行四项数据完整性守卫：
 
-- **`C1` 干净 TP=1 RAPL 过滤与污染隔离**：排除被并发 64-worker CPU DES 污染的 `gate_live_3pt.csv` 整机 RAPL；`exp2_aligned_rate_scale.csv` 标定行严格过滤至干净 TP=1 实测行（`host_w <= 395.0 W`，482 条干净实测位于 `333.8--394.1 W`，仅 4 条高负载实测——3 条 GreenLLM 与 1 条 DistServe——达 `<= 405.0 W`）；在正文中单独透明披露 TP=2 Diurnal 下 Ray/NCCL 轮询引入的 `+40--57 W` 额外主机功耗；$8\times$A800 全部 `268/268` 行均采用 100% 实测 Intel RAPL。
+- **`C1` 干净 TP=1 RAPL 匹配口径与污染隔离**：排除被并发 64-worker CPU DES 污染的 `gate_live_3pt.csv` 整机 RAPL；`exp2_aligned_rate_scale.csv` 全部 `486/486` 行均具备真实 Intel RAPL（`host_cpu_dram_kj > 0`，`host_w <= 405.0 W`，其中 `399.1--405.0 W` 的 4 行属高 RPS `azure_code` PD 正常主机内存 DMA 功耗），6 套系统强制使用完全匹配的 `81/81` 分母（严禁按系统做非对称 `<= 395 W` 截断）；在正文中单独透明披露 TP=2 Diurnal 下 Ray/NCCL 轮询引入的 `+40--57 W` 额外主机功耗；$8\times$A800 全部 `268/268` 行均采用 100% 实测 Intel RAPL。
 - **`C2` 交叉表 `-1.0` / `NaN` 四分划断言**：`exp1_crossover_*` 与 `exp1b_interconnect_*` 中 SLO 不可行单元同时兼容旧版 `-1.0` 哨兵与 IEEE-754 `NaN`，强制以 `np.isfinite(x) & (x > 0)` 判定可行性，并对每个交叉矩阵执行完备四分划守恒断言（`Mixed Wins`、`PD Energy`、`PD M-Infeas.`、`Both Infeas.`）。
 - **`C3` 零 `des_preview` 回退**：Stage 1--7 全部实测图表（Figs. 4, 7, 9b, 10a, 10b）均直接绑定定稿双硬件实测产物，彻底移除占位预览回退路径。
 - **`C4` Profile 与 Validation 时间戳同步守卫**：对全部 L20 与 A800 硬件 profile 强制校验 `|mtime(profile) - mtime(validation)| <= 3600s`，防止跨版本参数与验证结果失配。

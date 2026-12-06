@@ -1,9 +1,6 @@
-\section{Implementation}
-\label{sec:impl}
-
 \begin{table*}[t]
   \centering
-  \caption{Hardware-calibrated model profiles and holdout validation accuracy across nine L20 SM clock tiers ($600$--$2{,}520\,\mathrm{MHz}$). Idle power lists strict $2{,}520\,\mathrm{MHz}$ / $[210, f]$ ceiling-cap / Warm-Standby (\texttt{W}) baselines.}
+  \caption{Hardware-calibrated model profiles and holdout validation accuracy across nine L20 SM clock tiers ($600$--$2{,}520\,\mathrm{MHz}$). Idle power lists strict $2{,}520\,\mathrm{MHz}$ / lowest-tier $210$--$600\,\mathrm{MHz}$ ceiling-cap ($P_{\mathrm{idle}}^{\min}$) / Warm-Standby (\texttt{W}) baselines.}
   \label{tab:eval_profiles}
   \footnotesize
   \begin{tabular}{@{}lcrrrrrrr@{}}
@@ -19,7 +16,10 @@
   \end{tabular}
 \end{table*}
 
-\sysname{} spans ${\sim}29\,\mathrm{K}$ non-blank LOC for the serving stack (${\sim}49\,\mathrm{K}$ incl.\ profiler, DES, and tests) across C++17, Python, and a two-file vLLM~V1 overlay, keeping models and CUDA graphs unchanged.
+\section{Implementation}
+\label{sec:impl}
+
+\sysname{} spans ${\sim}28\,\mathrm{K}$ non-blank LOC for the serving stack (${\sim}67\,\mathrm{K}$ incl.\ profiler, DES, tests; ${\sim}70\,\mathrm{K}$ incl.\ baselines) across C++17, Python, and a two-file vLLM~V1 overlay, keeping models and CUDA graphs unchanged.
 Latency-critical modules (\texttt{PoolPlanner}, \texttt{OnlineScheduler}/\texttt{EP-DCE}, \texttt{PlanSupervisor}, \texttt{Shield}, \texttt{NvmlEngine}) run in C++17 via \texttt{pybind11} for live/DES parity; Python hosts ACI, \texttt{SMDP-DVFS}, and proxy control beside the SHA256-checked P2P overlay.
 
 \paragraph{Owner-Thread V1 Control.}

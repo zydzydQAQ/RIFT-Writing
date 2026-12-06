@@ -6,9 +6,9 @@
       "source": "figure/01-introduction/fig1b_intro_pareto.opju",
       "data_dir": "origin_data/fig1b_intro_pareto",
       "files": {
-        "pareto_systems.csv": "f6f72b8864ce9bc3f1586dcd5ec7f4364f48affb3464d7bd94265558b7be83a5"
+        "pareto_systems.csv": "04ded3e4f1c31b93c94a2c055f642865f2376682d3c45e91fd0a21c7db5a781a"
       },
-      "bundle_sha256": "79ff54b30c171a77d36f24dd4b19df16291d9a0a326f9ea56de0464392bf84db",
+      "bundle_sha256": "fd6ef3e32cc5d84e12071f8c0f2167c64a3fa14bb4185a0f0df2ab01873bad88",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -20,9 +20,9 @@
       "files": {
         "panel_a_l20_vf_curves.csv": "c457a45077a5aea0e0edf455f060c7c906c277d04edfbd8a4e64900484720008",
         "panel_b_cross_gen_vf.csv": "5ae9ff13abb0940495fc9a03adb0d69b5010c4565128081eb581714a0471e636",
-        "panel_c_idle_power_floor.csv": "79caab02354042aa4ea86ade4c4e70349f123763d976e534fdea5553a0604fb7"
+        "panel_c_idle_power_floor.csv": "f7d14f8d63b06d102a80873bea0a9eb1058200f6c8c88a9bc4c5de47ef4db5d7"
       },
-      "bundle_sha256": "8cd4fc536d2ca2bef55aa113336691e9047638c90858cce4a3533ff547967970",
+      "bundle_sha256": "e4dee9c773b9c86e2679373917c4741e062e6cb6727d7c70cfba5b9e26dcf777",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -32,12 +32,12 @@
       "source": "figure/03-motivation/fig4_crossover_apc.opju",
       "data_dir": "origin_data/fig4_crossover_apc",
       "files": {
-        "panel_a_heatmap_a800_hit50.csv": "e7040989d0f0b0c16e589b11e7c403e419d20e0a534c0b650fd7eefe2d5294af",
-        "panel_a_heatmap_l20_hit0.csv": "b0bda38976130491c9ba4a7ad69583ce9b18e084e0c9bac41b20ef2f0d126580",
-        "panel_a_heatmap_l20_hit50.csv": "8c99b352f41b037bd740df01c21b90ab6a302cf22c8791646547f08a0f884489",
+        "panel_a_heatmap_a800_hit50.csv": "7def49619e755b04f4bca02618deeb5bc47243b2f6c84a58c2fd458079a45438",
+        "panel_a_heatmap_l20_hit0.csv": "8289b49469a4abbcf946c02b89481f0cc083ad3daa47c29072e4403033b82120",
+        "panel_a_heatmap_l20_hit50.csv": "806396012c3aa3d79f96e382019b1ba9c96f8530e10d91f9a72c20999d537b58",
         "panel_b_5regime_crossover.csv": "bf5bf1c4d57548e00afdeaa4df9410c341f24d2c93dcacc339e5e94df40cf2b5"
       },
-      "bundle_sha256": "5fc96f57b719460b0582b925512130f2e2fb87c28ac2d85d411fc2c240f49f05",
+      "bundle_sha256": "b5fa4dc525f200b9cb860f49e52dcea1ac136aa6543dac612459b29ea470ceeb",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null
@@ -47,10 +47,10 @@
       "source": "figure/06-evaluation/fig7_eval_live_main.opju",
       "data_dir": "origin_data/fig7_eval_live_main",
       "files": {
-        "panel_a_l20_system_summary.csv": "86e3456d452cab711f1309bd8068e5e01b57502ff725b829881072fcb49ca3c2",
+        "panel_a_l20_system_summary.csv": "a023d9b7c3ed291b99b6e22f9c9439d832046b3eadec6a7957a3d07bbd49e691",
         "panel_b_l20_curves_and_a800_diurnal.csv": "1f76663e4e0e296ddf4418111319367ad95277c37a968f0ad9dabd1369462ec6"
       },
-      "bundle_sha256": "769fa0a526578a60e8b7964a57ec150ed57870973ea871b6ae3521cdb6eea4e4",
+      "bundle_sha256": "088ac36df9a862ecb8d3dac19f09255325c5e6eba5fa9e627d96d8430d99b85e",
       "locked": false,
       "locked_bundle_sha256": null,
       "locked_pdf_sha256": null

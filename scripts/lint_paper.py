@@ -301,6 +301,7 @@ def expand_abstract_tex(tex: str, macros: Optional[Dict[str, str]] = None) -> st
     s = s.replace("{,}", ",").replace("~", " ").replace(r"\,", " ")
     s = s.replace(r"\%", "%").replace(r"\ ", " ").replace(r"\_", "_").replace(r"\&", "&")
     s = s.replace(r"\times", "x").replace(r"{\sim}", "~")
+    s = s.replace(r"\geq", ">=").replace(r"\ge", ">=").replace(r"\leq", "<=").replace(r"\le", "<=")
     s = s.replace(r"\mu\mathrm{s}", "us")
     s = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", s)
     s = s.replace(r"\sigma", "sigma").replace(r"\theta", "theta")

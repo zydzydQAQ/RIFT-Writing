@@ -2,6 +2,6 @@ system,label,paradigm,paradigm_color_hex,cite_key,cite_num,coverage_pct,pass_cel
 vllm,vLLM,NoDG,#D68910,kwon2023vllm,11,76.5432,62,81,0.0,0.0,0.0,0.0,False,#5D6D7E,s
 ecoserve,EcoServe,NoDG,#D68910,du2025ecoserve,7,67.9012,55,81,-0.0186,-0.1518,-13.6986,-13.7944,False,#16A085,v
 dynamollm,DynamoLLM,NoDG,#D68910,stojkovic2025dynamollm,25,58.0247,47,81,17.139,14.1434,8.8995,6.3967,False,#D68910,D
-distserve,DistServe,FuDG,#16A085,zhong2024distserve,35,79.0123,64,81,13.9333,11.8055,10.5207,8.5235,True,#5499C7,^
-greenllm,GreenLLM,FuDG,#16A085,greenllm2026,14,62.963,51,81,25.1394,20.8962,15.4381,9.7826,True,#7D9B4E,P
+distserve,DistServe,FuDG,#16A085,zhong2024distserve,35,79.0123,64,81,13.9333,12.2273,10.5207,8.9104,True,#5499C7,^
+greenllm,GreenLLM,FuDG,#16A085,greenllm2026,14,62.963,51,81,25.1394,20.948,15.4381,11.1907,True,#7D9B4E,P
 rift,RiftServe,SeDG,#1B4F72,,,80.2469,65,81,31.1722,26.2457,26.6309,22.3188,False,#1B4F72,*

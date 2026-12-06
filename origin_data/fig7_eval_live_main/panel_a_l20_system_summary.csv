@@ -1,6 +1,6 @@
 system,gpu_saving_geomean_pct,rapl_saving_geomean_pct,pass_cells,total_cells,vllm_pass_cells
 ecoserve,-13.6986,-13.7944,55,81,62
 dynamollm,8.8995,6.3967,47,81,62
-distserve,10.5207,8.5235,64,81,62
-greenllm,15.4381,9.7826,51,81,62
+distserve,10.5207,8.9104,64,81,62
+greenllm,15.4381,11.1907,51,81,62
 rift,26.6309,22.3188,65,81,62

@@ -814,14 +814,15 @@ def build_fig6(force_draft: bool = False):
     ax.text(2.795, ay0 + 0.295, "$n_P + n_D = S - n_W$", ha="center", va="center", fontsize=6.4, color=C_INK, zorder=4)
 
     # Pure-Mixed <-> 3-Pool Hybrid: widely separated Gate 3 teal arc (top), Gate 2 red escape (middle), and dashed veto (bottom)
-    arrow(ax, (0.24, ay0 + 0.555), (1.12, ay0 + 0.905), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.085)
-    arrow(ax, (1.12, ay0 + 0.785), (0.56, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.0)
-    arrow(ax, (0.89, ay0 + 0.555), (1.13, ay0 + 0.700), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.14)
-    ax.text(0.40, ay0 + 0.960, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
-            fontsize=5.9, fontweight="bold", color=T_TEAL, linespacing=1.04, zorder=5)
-    ax.text(0.84, ay0 + 0.670, "G2", ha="center", va="center",
-            fontsize=6.0, fontweight="bold", color=T_RED,
-            bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.96), zorder=6)
+    arrow(ax, (0.20, ay0 + 0.555), (1.12, ay0 + 0.920), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=-0.10)
+    arrow(ax, (1.12, ay0 + 0.800), (0.50, ay0 + 0.555), color=C_RED, lw=0.85, style="-|>", ms=4.4, rad=0.0)
+    arrow(ax, (0.91, ay0 + 0.555), (1.24, ay0 + 0.705), color=C_GRAY, lw=0.85, ls="--", style="-|>", ms=4.4, rad=0.18)
+    ax.text(0.44, ay0 + 0.935, "Gate 3: 3% hyst.\n15 s cd · 2/3-strk", ha="center", va="center",
+            fontsize=5.8, fontweight="bold", color=T_TEAL, linespacing=1.04, zorder=5)
+    # Offset red G2 cleanly above-left of the red H->M arrow so dashed M->H veto arrow is 100% unobscured
+    ax.text(0.69, ay0 + 0.705, "G2", ha="center", va="center",
+            fontsize=5.8, fontweight="bold", color=T_RED,
+            bbox=dict(boxstyle="round,pad=0.04", fc="white", ec="none", alpha=0.92), zorder=6)
 
     # Pure-PD <-> 3-Pool Hybrid: Gate 3 symmetric teal (Gate 1 goes Pure-PD -> Pure-Mixed!)
     arrow(ax, (2.86, ay0 + 0.555), (2.20, ay0 + 0.89), color=C_TEAL, lw=0.9, style="<|-|>", ms=4.5, rad=0.18)
@@ -829,12 +830,18 @@ def build_fig6(force_draft: bool = False):
             fontsize=6.4, fontweight="bold", color=T_TEAL, linespacing=1.08, zorder=5)
 
     # Pure-PD -> Pure-Mixed emergency escape: Gate 2 (KV / batch / ITL) runs before Gate 1 (rho_fab >= 0.88) in C++
-    arrow(ax, (2.33, ay0 + 0.415), (0.99, ay0 + 0.415), color=C_RED, lw=1.05, ms=4.8)
-    ax.text(1.66, ay0 + 0.555, "Gate 2 (KV/batch/ITL)\nGate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)", ha="center", va="center",
-            fontsize=6.4, fontweight="bold", color=T_RED, linespacing=1.10, zorder=6)
+    arrow(ax, (2.33, ay0 + 0.470), (0.99, ay0 + 0.470), color=C_RED, lw=1.00, ms=4.6)
+    ax.text(1.66, ay0 + 0.585, "Gate 2 (KV/batch/ITL)\nGate 1 ($\\rho_{\\mathrm{fab}}\\geq 0.88$)", ha="center", va="center",
+            fontsize=5.9, fontweight="bold", color=T_RED, linespacing=1.06, zorder=6)
+
+    # Direct blue Gate 3 Pure-Mixed <-> Pure-PD edge (standard hysteresis transition)
+    arrow(ax, (0.99, ay0 + 0.360), (2.33, ay0 + 0.360), color=C_BLUE, lw=0.95, style="<|-|>", ms=4.4)
+    ax.text(1.66, ay0 + 0.360, "Gate 3 (M $\\leftrightarrow$ PD)", ha="center", va="center",
+            fontsize=5.35, fontweight="bold", color=T_BLUE,
+            bbox=dict(boxstyle="round,pad=0.06", fc="white", ec="none", alpha=0.95), zorder=6)
 
     # Pure-Mixed -> Pure-PD dashed non-trapping veto (paired with M->H dashed veto above)
-    arrow(ax, (0.99, ay0 + 0.275), (2.33, ay0 + 0.275), color=C_GRAY, lw=0.9, ls="--", ms=4.6)
+    arrow(ax, (0.99, ay0 + 0.250), (2.33, ay0 + 0.250), color=C_GRAY, lw=0.88, ls="--", ms=4.4)
     ax.text(W / 2, ay0 + 0.105, "Non-trapping veto (dashed; M\u2192PD/H: \u226555/70% $B_{\\max}$, \u226570/72% KV)", ha="center", va="center",
             fontsize=5.9, fontweight="bold", color=T_GRAY, zorder=5)
 
